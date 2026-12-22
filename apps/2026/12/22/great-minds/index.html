@@ -1,0 +1,1724 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Great Minds - __MAIN_SITE_NAME__</title>
+
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=__GA_MEASUREMENT_ID__"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag('js', new Date());
+      gtag('config', '__GA_MEASUREMENT_ID__');
+    </script>
+
+    <meta name="voa-main-site-url" content="__MAIN_SITE_URL__" />
+    <meta name="voa-main-site-name" content="__MAIN_SITE_NAME__" />
+    <meta name="voa-github-url" content="__GITHUB_URL__" />
+    <meta name="voa-social-x-url" content="__SOCIAL_X_URL__" />
+    <meta name="voa-social-facebook-url" content="__SOCIAL_FACEBOOK_URL__" />
+    <meta name="voa-social-instagram-url" content="__SOCIAL_INSTAGRAM_URL__" />
+    <meta name="application-name" content="Great Minds" />
+    <meta name="voa-app-id" content="2026/12/22/great-minds" />
+    <script src="/apps/shared/app-shell.js" defer></script>
+
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='36' cy='50' r='26' fill='%23f97316'/%3E%3Ccircle cx='64' cy='50' r='26' fill='%2314b8a6' fill-opacity='.85'/%3E%3C/svg%3E"
+    />
+
+    <style>
+      :root {
+        --bg: #0f172a;
+        --text: #f9fafb;
+        --surface: #1e293b;
+      }
+      [data-theme='light'] {
+        --bg: #ffffff;
+        --text: #1f2937;
+        --surface: #f3f4f6;
+      }
+
+      /* App palette: warm orange + teal, "two minds overlapping" */
+      :root {
+        --gm-accent: #f97316;
+        --gm-accent-dark: #c2410c;
+        --gm-teal: #14b8a6;
+        --gm-gold: #eab308;
+        --gm-muted: #94a3b8;
+        --gm-border: #334155;
+        --gm-card-back: linear-gradient(135deg, #f97316 0%, #db2777 100%);
+        --gm-glow: rgba(249, 115, 22, 0.35);
+      }
+      [data-theme='light'] {
+        --gm-muted: #64748b;
+        --gm-border: #d1d5db;
+        --gm-glow: rgba(249, 115, 22, 0.22);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, -apple-system, sans-serif;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #app {
+        max-width: 560px;
+        margin: 0 auto;
+        padding: 16px 16px 28px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      h1,
+      h2,
+      h3 {
+        margin: 0;
+      }
+      .muted {
+        color: var(--gm-muted);
+      }
+      .center {
+        text-align: center;
+      }
+      .stack > * + * {
+        margin-top: 14px;
+      }
+
+      /* ---------- Title ---------- */
+      .logo {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+      }
+      .logo-mark {
+        position: relative;
+        width: 46px;
+        height: 32px;
+        flex: none;
+      }
+      .logo-mark span {
+        position: absolute;
+        top: 0;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+      }
+      .logo-mark span:first-child {
+        left: 0;
+        background: var(--gm-accent);
+      }
+      .logo-mark span:last-child {
+        right: 0;
+        background: var(--gm-teal);
+        opacity: 0.85;
+      }
+      .logo h1 {
+        font-size: clamp(1.8rem, 7vw, 2.4rem);
+        letter-spacing: -0.02em;
+        background: linear-gradient(90deg, var(--gm-accent), var(--gm-teal));
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .tagline {
+        text-align: center;
+        margin: 6px 0 0;
+        line-height: 1.4;
+      }
+
+      /* ---------- Generic UI ---------- */
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--gm-border);
+        border-radius: 18px;
+        padding: 16px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 48px;
+        padding: 10px 18px;
+        border-radius: 14px;
+        border: 2px solid transparent;
+        font: inherit;
+        font-weight: 700;
+        font-size: 1.05rem;
+        cursor: pointer;
+        transition:
+          transform 0.12s ease,
+          background 0.2s ease,
+          opacity 0.2s ease;
+        touch-action: manipulation;
+      }
+      .btn:active {
+        transform: scale(0.97);
+      }
+      .btn:focus-visible,
+      .card-btn:focus-visible,
+      .group:focus-visible {
+        outline: 3px solid var(--gm-teal);
+        outline-offset: 2px;
+      }
+      .btn-primary {
+        background: var(--gm-accent);
+        color: #fff;
+        box-shadow: 0 6px 18px var(--gm-glow);
+      }
+      .btn-primary:hover {
+        background: var(--gm-accent-dark);
+      }
+      .btn-ghost {
+        background: transparent;
+        color: var(--text);
+        border-color: var(--gm-border);
+      }
+      .btn-teal {
+        background: var(--gm-teal);
+        color: #04201d;
+      }
+      .btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+        box-shadow: none;
+      }
+      .btn-block {
+        width: 100%;
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+      }
+      .row > .btn {
+        flex: 1;
+      }
+
+      .rule-chips {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .chip {
+        border-radius: 12px;
+        padding: 8px 4px;
+        text-align: center;
+        font-size: 0.85rem;
+        background: var(--bg);
+        border: 1px solid var(--gm-border);
+      }
+      .chip b {
+        display: block;
+        font-size: 1.25rem;
+      }
+      .chip.pair b {
+        color: var(--gm-accent);
+      }
+      .chip.crowd b {
+        color: var(--gm-teal);
+      }
+
+      /* ---------- Avatars ---------- */
+      .avatar {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        color: #fff;
+        flex: none;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+        font-size: 0.95rem;
+      }
+      .avatar.lg {
+        width: 84px;
+        height: 84px;
+        font-size: 2rem;
+      }
+      .avatar.sm {
+        width: 28px;
+        height: 28px;
+        font-size: 0.75rem;
+      }
+
+      /* ---------- Setup ---------- */
+      .player-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+      .player-row input {
+        flex: 1;
+        min-width: 0;
+        min-height: 46px;
+        padding: 0 12px;
+        border-radius: 12px;
+        border: 1px solid var(--gm-border);
+        background: var(--bg);
+        color: var(--text);
+        font: inherit;
+        font-size: 1rem;
+      }
+      .icon-btn {
+        width: 46px;
+        height: 46px;
+        border-radius: 12px;
+        border: 1px solid var(--gm-border);
+        background: transparent;
+        color: var(--gm-muted);
+        font-size: 1.2rem;
+        cursor: pointer;
+        flex: none;
+      }
+      .icon-btn:disabled {
+        opacity: 0.3;
+        cursor: not-allowed;
+      }
+      .toggle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 48px;
+        cursor: pointer;
+      }
+      .toggle input {
+        appearance: none;
+        -webkit-appearance: none;
+        width: 52px;
+        height: 30px;
+        border-radius: 15px;
+        background: var(--gm-border);
+        position: relative;
+        cursor: pointer;
+        transition: background 0.2s;
+        flex: none;
+        margin: 0;
+      }
+      .toggle input::after {
+        content: '';
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: #fff;
+        transition: transform 0.2s;
+      }
+      .toggle input:checked {
+        background: var(--gm-teal);
+      }
+      .toggle input:checked::after {
+        transform: translateX(22px);
+      }
+      .toggle input:focus-visible {
+        outline: 3px solid var(--gm-teal);
+        outline-offset: 2px;
+      }
+      .toggle small {
+        display: block;
+      }
+
+      /* ---------- Prompt card ---------- */
+      .hud {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.9rem;
+        font-weight: 700;
+      }
+      .prompt-card {
+        position: relative;
+        border-radius: 22px;
+        padding: 28px 18px;
+        text-align: center;
+        background:
+          radial-gradient(circle at 20% 10%, rgba(249, 115, 22, 0.25), transparent 55%),
+          radial-gradient(circle at 85% 90%, rgba(20, 184, 166, 0.25), transparent 55%), var(--surface);
+        border: 1px solid var(--gm-border);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+        animation: pop 0.35s ease;
+      }
+      .prompt-cat {
+        display: inline-block;
+        font-size: 0.75rem;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: var(--bg);
+        color: var(--gm-accent);
+        margin-bottom: 12px;
+      }
+      .prompt-text {
+        font-size: clamp(1.6rem, 7.5vw, 2.4rem);
+        font-weight: 800;
+        line-height: 1.15;
+        overflow-wrap: anywhere;
+      }
+      .prompt-text.long {
+        font-size: clamp(1.3rem, 5.6vw, 1.8rem);
+      }
+      @keyframes pop {
+        from {
+          transform: scale(0.92);
+          opacity: 0;
+        }
+        to {
+          transform: scale(1);
+          opacity: 1;
+        }
+      }
+
+      /* ---------- Handoff ---------- */
+      .handoff {
+        min-height: 52vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        text-align: center;
+      }
+      .handoff h2 {
+        font-size: clamp(1.6rem, 7vw, 2.2rem);
+      }
+      .dots {
+        display: flex;
+        gap: 6px;
+        justify-content: center;
+        flex-wrap: wrap;
+      }
+      .dots span {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--gm-border);
+      }
+      .dots span.done {
+        background: var(--gm-teal);
+      }
+
+      /* ---------- Answer ---------- */
+      .answer-form input {
+        width: 100%;
+        min-height: 58px;
+        padding: 0 16px;
+        border-radius: 14px;
+        border: 2px solid var(--gm-border);
+        background: var(--bg);
+        color: var(--text);
+        font: inherit;
+        font-size: 1.35rem;
+        font-weight: 700;
+        text-align: center;
+      }
+      .answer-form input:focus {
+        outline: none;
+        border-color: var(--gm-accent);
+        box-shadow: 0 0 0 4px var(--gm-glow);
+      }
+      .timer {
+        position: relative;
+        width: 64px;
+        height: 64px;
+        margin: 0 auto;
+      }
+      .timer svg {
+        transform: rotate(-90deg);
+      }
+      .timer circle {
+        fill: none;
+        stroke-width: 6;
+      }
+      .timer .track {
+        stroke: var(--gm-border);
+      }
+      .timer .ring {
+        stroke: var(--gm-teal);
+        stroke-linecap: round;
+        transition:
+          stroke-dashoffset 0.25s linear,
+          stroke 0.3s;
+      }
+      .timer.low .ring {
+        stroke: #ef4444;
+      }
+      .timer span {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        font-size: 1.2rem;
+      }
+
+      /* ---------- Reveal (card flip) ---------- */
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+        gap: 10px;
+      }
+      .card-btn {
+        border: 0;
+        padding: 0;
+        background: none;
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        perspective: 800px;
+        height: 112px;
+        border-radius: 16px;
+      }
+      .card-inner {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        transition: transform 0.55s cubic-bezier(0.2, 0.8, 0.3, 1.2);
+        transform-style: preserve-3d;
+      }
+      .card-btn.flipped .card-inner {
+        transform: rotateY(180deg);
+      }
+      .face {
+        position: absolute;
+        inset: 0;
+        border-radius: 16px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 8px;
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+      }
+      .face.front {
+        background: var(--gm-card-back);
+        color: #fff;
+        font-weight: 800;
+      }
+      .face.front .q {
+        font-size: 1.8rem;
+        line-height: 1;
+        opacity: 0.85;
+      }
+      .face.back {
+        transform: rotateY(180deg);
+        background: var(--surface);
+        border: 2px solid var(--gm-border);
+      }
+      .face .who {
+        font-size: 0.8rem;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        max-width: 100%;
+      }
+      .face .who span:last-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .face .ans {
+        font-size: 1.1rem;
+        font-weight: 800;
+        text-align: center;
+        overflow-wrap: anywhere;
+      }
+
+      /* ---------- Groups ---------- */
+      .groups {
+        display: grid;
+        gap: 10px;
+      }
+      .group {
+        width: 100%;
+        text-align: left;
+        font: inherit;
+        color: inherit;
+        background: var(--surface);
+        border: 2px solid var(--gm-border);
+        border-radius: 16px;
+        padding: 12px 14px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        cursor: pointer;
+        min-height: 60px;
+        transition:
+          border-color 0.2s,
+          transform 0.2s;
+      }
+      .group.enter {
+        animation: pop 0.3s ease both;
+      }
+      .group.selected {
+        border-color: var(--gm-accent);
+        box-shadow: 0 0 0 4px var(--gm-glow);
+      }
+      .group.blank {
+        cursor: default;
+        opacity: 0.7;
+      }
+      .group .g-main {
+        flex: 1;
+        min-width: 0;
+      }
+      .group .g-label {
+        font-weight: 800;
+        font-size: 1.1rem;
+        overflow-wrap: anywhere;
+      }
+      .group .g-alts {
+        font-size: 0.8rem;
+        overflow-wrap: anywhere;
+      }
+      .group .g-avatars {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-top: 6px;
+      }
+      .pts {
+        font-weight: 900;
+        font-size: 1.15rem;
+        min-width: 48px;
+        text-align: center;
+        border-radius: 10px;
+        padding: 6px 4px;
+        background: var(--bg);
+      }
+      .pts.p3 {
+        color: var(--gm-accent);
+      }
+      .pts.p1 {
+        color: var(--gm-teal);
+      }
+      .pts.p0 {
+        color: var(--gm-muted);
+      }
+
+      /* ---------- Scores ---------- */
+      .standings {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 8px;
+      }
+      .standings li {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: var(--surface);
+        border: 1px solid var(--gm-border);
+        border-radius: 14px;
+        padding: 10px 12px;
+      }
+      .standings .rank {
+        width: 30px;
+        text-align: center;
+        font-weight: 800;
+        flex: none;
+      }
+      .standings .name {
+        flex: 1;
+        min-width: 0;
+        font-weight: 700;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .standings .delta {
+        font-size: 0.85rem;
+        font-weight: 800;
+        color: var(--gm-teal);
+        min-width: 30px;
+        text-align: right;
+      }
+      .standings .total {
+        font-weight: 900;
+        font-size: 1.2rem;
+        min-width: 32px;
+        text-align: right;
+      }
+      .bar {
+        height: 6px;
+        border-radius: 3px;
+        background: var(--gm-border);
+        overflow: hidden;
+        margin-top: 4px;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+        background: linear-gradient(90deg, var(--gm-accent), var(--gm-teal));
+        transition: width 0.6s ease;
+      }
+      .banner {
+        text-align: center;
+        font-weight: 800;
+        padding: 10px;
+        border-radius: 12px;
+        background: rgba(234, 179, 8, 0.15);
+        color: var(--gm-gold);
+      }
+
+      /* ---------- Game over ---------- */
+      .winner {
+        text-align: center;
+        padding: 24px 12px;
+      }
+      .winner .crown {
+        font-size: 2.6rem;
+        line-height: 1;
+      }
+      .winner h2 {
+        font-size: clamp(1.6rem, 7vw, 2.3rem);
+        margin-top: 8px;
+      }
+      .confetti {
+        position: fixed;
+        top: 64px;
+        width: 10px;
+        height: 14px;
+        border-radius: 2px;
+        pointer-events: none;
+        z-index: 5;
+        animation: fall linear forwards;
+      }
+      @keyframes fall {
+        to {
+          transform: translateY(105vh) rotate(720deg);
+          opacity: 0.6;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          transition-duration: 0.01ms !important;
+        }
+        .confetti {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="app">
+      <!-- ===================== SETUP ===================== -->
+      <section id="screen-setup" class="stack" aria-labelledby="title">
+        <div>
+          <div class="logo">
+            <div class="logo-mark" aria-hidden="true"><span></span><span></span></div>
+            <h1 id="title">Great Minds</h1>
+          </div>
+          <p class="tagline muted">
+            Everyone answers the same prompt in secret. Match the family &mdash; but not too much of it!
+          </p>
+        </div>
+
+        <div class="rule-chips" aria-label="Scoring rules">
+          <div class="chip pair"><b>+3</b>Exactly 2 match</div>
+          <div class="chip crowd"><b>+1</b>3 or more match</div>
+          <div class="chip"><b>0</b>Nobody matches</div>
+        </div>
+
+        <div class="panel">
+          <h2 style="font-size: 1.1rem; margin-bottom: 12px">
+            Players <span class="muted" id="player-count" style="font-weight: 600"></span>
+          </h2>
+          <div id="player-list"></div>
+          <button class="btn btn-ghost btn-block" id="add-player" type="button">+ Add player</button>
+        </div>
+
+        <div class="panel">
+          <label class="toggle">
+            <span>
+              <b>Kids mode</b>
+              <small class="muted">Simpler prompts for younger players</small>
+            </span>
+            <input type="checkbox" id="opt-kids" />
+          </label>
+          <label class="toggle">
+            <span>
+              <b>30-second timer</b>
+              <small class="muted">Answer before time runs out</small>
+            </span>
+            <input type="checkbox" id="opt-timer" />
+          </label>
+        </div>
+
+        <button class="btn btn-primary btn-block" id="start-game" type="button">Start game</button>
+        <p class="center muted" style="font-size: 0.85rem; margin-top: 8px">
+          First to <b id="target-label">15</b> points wins &middot; one phone, 3&ndash;10 players
+        </p>
+      </section>
+
+      <!-- ===================== ROUND INTRO ===================== -->
+      <section id="screen-intro" class="stack" hidden>
+        <div class="hud">
+          <span id="intro-round">Round 1</span>
+          <span class="muted">First to 15</span>
+        </div>
+        <div class="prompt-card" id="intro-card"></div>
+        <p class="center muted">
+          Read it aloud, then pass the phone. Everyone types one answer in secret.
+        </p>
+        <button class="btn btn-primary btn-block" id="begin-answers" type="button">
+          Start answering
+        </button>
+        <div class="row">
+          <button class="btn btn-ghost" id="skip-prompt" type="button">Skip prompt</button>
+          <button class="btn btn-ghost" id="quit-game" type="button">End game</button>
+        </div>
+      </section>
+
+      <!-- ===================== HANDOFF (privacy screen) ===================== -->
+      <section id="screen-handoff" hidden>
+        <div class="handoff">
+          <div class="dots" id="handoff-dots" aria-hidden="true"></div>
+          <p class="muted" id="handoff-kicker">Pass the phone to</p>
+          <div id="handoff-avatar"></div>
+          <h2 id="handoff-name"></h2>
+          <button class="btn btn-primary btn-block" id="handoff-go" type="button"></button>
+          <p class="muted" style="font-size: 0.85rem" id="handoff-hint">
+            No peeking &mdash; answers stay hidden until the reveal.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================== ANSWER ===================== -->
+      <section id="screen-answer" class="stack" hidden>
+        <div class="hud">
+          <span id="answer-who"></span>
+          <span class="muted" id="answer-progress"></span>
+        </div>
+        <div class="prompt-card" id="answer-card"></div>
+        <div class="timer" id="timer" hidden aria-live="off">
+          <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+            <circle class="track" cx="32" cy="32" r="28" />
+            <circle class="ring" id="timer-ring" cx="32" cy="32" r="28" />
+          </svg>
+          <span id="timer-text">30</span>
+        </div>
+        <form class="answer-form stack" id="answer-form" autocomplete="off">
+          <label for="answer-input" class="center muted" style="display: block">
+            One word or short phrase
+          </label>
+          <input
+            id="answer-input"
+            type="text"
+            maxlength="30"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
+            enterkeyhint="done"
+            placeholder="Your answer"
+          />
+          <button class="btn btn-primary btn-block" type="submit" id="answer-submit">
+            Lock it in
+          </button>
+        </form>
+      </section>
+
+      <!-- ===================== REVEAL ===================== -->
+      <section id="screen-reveal" class="stack" hidden>
+        <div class="prompt-card" id="reveal-card" style="padding: 18px"></div>
+        <p class="center muted">Tap each card to flip it &mdash; or flip them all at once.</p>
+        <div class="cards" id="cards"></div>
+        <div class="row">
+          <button class="btn btn-ghost" id="flip-all" type="button">Flip all</button>
+          <button class="btn btn-primary" id="to-groups" type="button" disabled>Find matches</button>
+        </div>
+      </section>
+
+      <!-- ===================== GROUPS (tap to merge) ===================== -->
+      <section id="screen-groups" class="stack" hidden>
+        <div class="prompt-card" id="groups-card" style="padding: 18px"></div>
+        <p class="center muted" id="groups-hint">
+          Close enough? Tap two groups to merge them (e.g. &ldquo;snowman&rdquo; and &ldquo;snowmen&rdquo;).
+        </p>
+        <div class="groups" id="groups" aria-live="polite"></div>
+        <div class="row">
+          <button class="btn btn-ghost" id="reset-groups" type="button">Reset</button>
+          <button class="btn btn-primary" id="score-round" type="button">Score round</button>
+        </div>
+      </section>
+
+      <!-- ===================== SCORES ===================== -->
+      <section id="screen-scores" class="stack" hidden>
+        <div class="hud">
+          <span id="scores-round"></span>
+          <span class="muted">First to 15</span>
+        </div>
+        <h2 class="center">Standings</h2>
+        <div class="banner" id="tie-banner" hidden>
+          Tie at the top! Sudden-death round &mdash; play until there&rsquo;s one leader.
+        </div>
+        <ol class="standings" id="standings"></ol>
+        <button class="btn btn-primary btn-block" id="next-round" type="button">Next round</button>
+      </section>
+
+      <!-- ===================== GAME OVER ===================== -->
+      <section id="screen-over" class="stack" hidden>
+        <div class="panel winner">
+          <div class="crown" aria-hidden="true">&#127942;</div>
+          <h2 id="winner-name"></h2>
+          <p class="muted" id="winner-sub"></p>
+        </div>
+        <ol class="standings" id="final-standings"></ol>
+        <button class="btn btn-teal btn-block" id="share-btn" type="button">Share result</button>
+        <div class="row">
+          <button class="btn btn-primary" id="play-again" type="button">Play again</button>
+          <button class="btn btn-ghost" id="new-players" type="button">New players</button>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      /**
+       * Great Minds — a pass-and-play crowd-matching word game.
+       *
+       * Flow: setup → round intro → (handoff → answer) × players → card-flip reveal →
+       * group answers (auto-matched, tap-to-merge) → score → standings → … → game over.
+       *
+       * Scoring is by the size of the group your answer lands in:
+       *   exactly 2 players = 3 pts each, 3+ players = 1 pt each, alone = 0.
+       * First player to TARGET_SCORE wins; a tie at the top triggers sudden-death rounds.
+       */
+      (() => {
+        'use strict';
+
+        const APP_NAME = 'Great Minds';
+        const TARGET_SCORE = 15;
+        const MIN_PLAYERS = 3;
+        const MAX_PLAYERS = 10;
+        const TIMER_SECONDS = 30;
+        const AVATAR_COLORS = [
+          '#f97316',
+          '#14b8a6',
+          '#8b5cf6',
+          '#ec4899',
+          '#ca8a04',
+          '#3b82f6',
+          '#16a34a',
+          '#ef4444',
+          '#0891b2',
+          '#a855f7',
+        ];
+
+        /**
+         * Prompt deck. Each entry: [category, text, kidFriendly].
+         * Kids mode draws only from entries flagged kidFriendly (1).
+         * "___" marks the blank players fill in.
+         */
+        const PROMPTS = [
+          // Fill the blank — compound words & phrases
+          ['Fill the Blank', 'SNOW ___', 1],
+          ['Fill the Blank', '___ BALL', 1],
+          ['Fill the Blank', 'FIRE ___', 1],
+          ['Fill the Blank', '___ CAKE', 1],
+          ['Fill the Blank', 'SUN ___', 1],
+          ['Fill the Blank', '___ HOUSE', 1],
+          ['Fill the Blank', 'BIRTHDAY ___', 1],
+          ['Fill the Blank', '___ TREE', 1],
+          ['Fill the Blank', 'ICE ___', 1],
+          ['Fill the Blank', '___ FISH', 1],
+          ['Fill the Blank', 'POP ___', 1],
+          ['Fill the Blank', '___ BOX', 1],
+          ['Fill the Blank', 'RAIN ___', 1],
+          ['Fill the Blank', '___ DOG', 1],
+          ['Fill the Blank', 'STAR ___', 1],
+          ['Fill the Blank', '___ PIE', 1],
+          ['Fill the Blank', 'HOT ___', 1],
+          ['Fill the Blank', '___ LIGHT', 0],
+          ['Fill the Blank', 'MOON ___', 0],
+          ['Fill the Blank', '___ BOOK', 0],
+          ['Fill the Blank', 'WATER ___', 1],
+          ['Fill the Blank', '___ BOARD', 0],
+          ['Fill the Blank', 'SAND ___', 1],
+          ['Fill the Blank', '___ CREAM', 0],
+          ['Fill the Blank', 'GOLD ___', 0],
+          ['Fill the Blank', '___ BEAR', 1],
+          ['Fill the Blank', 'BACK ___', 0],
+          ['Fill the Blank', '___ CORN', 1],
+          ['Fill the Blank', 'TOOTH ___', 1],
+          ['Fill the Blank', '___ PARTY', 1],
+          ['Fill the Blank', 'CHOCOLATE ___', 1],
+          ['Fill the Blank', '___ STORM', 0],
+          ['Fill the Blank', 'PEANUT ___', 1],
+          ['Fill the Blank', '___ SHIP', 0],
+          ['Fill the Blank', 'BUTTER ___', 0],
+          ['Fill the Blank', '___ TIME', 0],
+          ['Fill the Blank', 'GINGER ___', 0],
+          ['Fill the Blank', '___ BELL', 0],
+          ['Fill the Blank', 'GRAND ___', 0],
+          ['Fill the Blank', '___ CHAIR', 0],
+          ['Fill the Blank', 'HEAD ___', 0],
+          ['Fill the Blank', '___ BAG', 0],
+          ['Fill the Blank', 'FOOT ___', 1],
+          ['Fill the Blank', '___ ROOM', 0],
+          ['Fill the Blank', 'TABLE ___', 0],
+          ['Fill the Blank', '___ WORM', 1],
+          ['Fill the Blank', 'SEA ___', 1],
+          ['Fill the Blank', '___ CAR', 0],
+          ['Fill the Blank', 'CANDY ___', 1],
+          ['Fill the Blank', '___ HAT', 1],
+          ['Fill the Blank', 'APPLE ___', 1],
+          ['Fill the Blank', '___ PAPER', 0],
+          // Finish the phrase — sayings and similes
+          ['Finish the Phrase', 'AS COLD AS ___', 1],
+          ['Finish the Phrase', 'AS BUSY AS A ___', 0],
+          ['Finish the Phrase', 'AS QUIET AS A ___', 1],
+          ['Finish the Phrase', 'LIKE TWO PEAS IN A ___', 0],
+          ['Finish the Phrase', 'PIECE OF ___', 0],
+          ['Finish the Phrase', 'HAPPY AS A ___', 0],
+          ['Finish the Phrase', 'AS SLOW AS A ___', 1],
+          ['Finish the Phrase', 'SLEEP LIKE A ___', 0],
+          ['Finish the Phrase', 'EAT LIKE A ___', 1],
+          ['Finish the Phrase', 'AS SWEET AS ___', 1],
+          ['Finish the Phrase', 'AS BIG AS A ___', 1],
+          ['Finish the Phrase', 'AS FAST AS A ___', 1],
+          ['Finish the Phrase', 'AS LIGHT AS A ___', 0],
+          ['Finish the Phrase', 'AS OLD AS ___', 0],
+          ['Finish the Phrase', 'AS STRONG AS AN ___', 0],
+          ['Finish the Phrase', 'A BIRD IN THE ___', 0],
+          // Name one — everyday
+          ['Name One', 'Something you pack for the beach', 1],
+          ['Name One', 'A pizza topping', 1],
+          ['Name One', 'A breakfast food', 1],
+          ['Name One', 'Something in a junk drawer', 0],
+          ['Name One', 'Something that always goes missing at home', 0],
+          ['Name One', 'Something you find in a garage', 0],
+          ['Name One', 'Something at a birthday party', 1],
+          ['Name One', 'A school subject', 1],
+          ['Name One', 'Something sticky', 1],
+          ['Name One', 'Something that is red', 1],
+          ['Name One', 'Something with wheels', 1],
+          ['Name One', 'A word that rhymes with CAT', 1],
+          ['Name One', 'A farm animal', 1],
+          ['Name One', 'Something in the fridge', 1],
+          ['Name One', 'Something you do on a road trip', 0],
+          ['Name One', 'A crayon color', 1],
+          ['Name One', 'Something with buttons', 0],
+          ['Name One', 'A job you would love to try', 0],
+          ['Name One', 'A sport played with a ball', 1],
+          ['Name One', 'A fruit', 1],
+          ['Name One', 'A vegetable kids avoid', 1],
+          ['Name One', 'Something you wear in winter', 1],
+          ['Name One', 'A musical instrument', 1],
+          ['Name One', 'Something in a backpack', 1],
+          ['Name One', 'A zoo animal', 1],
+          ['Name One', 'Something that is cold', 1],
+          ['Name One', 'Something that flies', 1],
+          ['Name One', 'A kind of weather', 1],
+          ['Name One', 'Something round', 1],
+          ['Name One', 'Something you bring camping', 0],
+          ['Name One', 'Something you put on a sandwich', 1],
+          ['Name One', 'A dessert', 1],
+          ['Name One', 'A superpower', 1],
+          ['Name One', 'Something in the bathroom', 1],
+          ['Name One', 'A popular name for a dog', 1],
+          ['Name One', 'Something you plant in a garden', 1],
+          ['Name One', 'A room in a house', 1],
+          ['Name One', 'A sea creature', 1],
+          ['Name One', 'A bug', 1],
+          ['Name One', 'Something at the movie theater', 0],
+          ['Name One', 'Something in a toolbox', 0],
+          ['Name One', 'A way to get to school', 1],
+          ['Name One', 'Something that is soft', 1],
+          ['Name One', 'Something that is loud', 1],
+          ['Name One', 'Something with stripes', 1],
+          ['Name One', 'A word that means happy', 0],
+          ['Name One', 'A chore nobody likes', 0],
+          ['Name One', 'Something you find at a playground', 1],
+          ['Name One', 'Something that lives in the car', 0],
+          ['Name One', 'An ice cream topping', 1],
+          ['Name One', 'Something you bake', 1],
+          ['Name One', 'A shape', 1],
+          ['Name One', 'Something that has keys', 0],
+          ['Name One', 'Something that comes in pairs', 0],
+          ['Name One', 'An excuse for being late', 0],
+          ['Name One', 'Something you say to a baby', 0],
+          ['Name One', 'A dinosaur', 1],
+          ['Name One', 'A kind of bird', 1],
+          ['Name One', 'Something in the sky', 1],
+          ['Name One', 'A kitchen tool', 0],
+          ['Name One', 'Something with a tail', 1],
+          ['Name One', 'Something that is hot', 1],
+          ['Name One', 'A country you would like to visit', 0],
+          ['Name One', 'A famous landmark', 0],
+          ['Name One', 'A breakfast drink', 1],
+          ['Name One', 'Something at the dentist', 0],
+          ['Name One', 'Something you yell at a sports game', 0],
+          ['Name One', 'Something that smells good', 1],
+          ['Name One', 'Something that smells bad', 1],
+          ['Name One', 'A pet you could keep in a bedroom', 1],
+          ['Name One', 'Something with a lid', 0],
+          ['Name One', 'Something that bounces', 1],
+          ['Name One', 'Something you turn on and off', 0],
+          ['Name One', 'A thing found in the ocean', 1],
+          ['Name One', 'A game played outside', 1],
+          ['Name One', 'Something you collect', 0],
+          ['Name One', 'A soup', 0],
+          ['Name One', 'A cheese', 0],
+          ['Name One', 'Something that is yellow', 1],
+          ['Name One', 'Something that is green', 1],
+          ['Name One', 'Something in a doctor bag', 0],
+          ['Name One', 'A word that starts with Z', 1],
+          ['Name One', 'Something you can climb', 1],
+          ['Name One', 'Something that melts', 1],
+          ['Name One', 'Something you find in a forest', 1],
+          ['Name One', 'A snack food', 1],
+          ['Name One', 'Something on a farm', 1],
+          ['Name One', 'A fairy tale character', 1],
+          ['Name One', 'Something with wings', 1],
+          ['Name One', 'Something that is spicy', 0],
+          // Family & holidays — made for get-togethers
+          ['Family Time', 'A dish at a holiday dinner', 0],
+          ['Family Time', 'Something you see at a family reunion', 0],
+          ['Family Time', 'A gift everyone has received', 0],
+          ['Family Time', 'Something Grandma always has', 0],
+          ['Family Time', 'A winter holiday tradition', 0],
+          ['Family Time', 'Something on the kids table', 1],
+          ['Family Time', 'A board game', 1],
+          ['Family Time', 'A card game', 0],
+          ['Family Time', 'Something you do after a big meal', 0],
+          ['Family Time', 'A family vacation spot', 0],
+          ['Family Time', 'Something that gets passed around the table', 0],
+          ['Family Time', 'A leftover you love', 0],
+          ['Family Time', 'Something you hang on a wall', 0],
+          ['Family Time', 'A pie flavor', 1],
+          ['Family Time', 'Something in a stocking', 1],
+          ['Family Time', 'A cookie', 1],
+          ['Family Time', 'Something you wrap', 1],
+          ['Family Time', 'A holiday', 1],
+          ['Family Time', 'Something that needs batteries', 0],
+          ['Family Time', 'Something you take photos of', 0],
+        ];
+
+        /* ------------------------------------------------------------------
+         * State
+         * ------------------------------------------------------------------ */
+        const state = {
+          players: [], // { name, color, score, last }
+          kids: false,
+          timer: false,
+          round: 0,
+          deck: [], // shuffled prompt indexes still to draw
+          prompt: null, // current [category, text, kid]
+          answers: [], // raw answer string per player (same index as players)
+          turn: 0, // whose answer turn it is
+          groups: [], // [{ members: [playerIdx], blank: bool }]
+          selected: -1, // group index selected for merging
+          flipped: [], // per-player card flipped?
+        };
+        let setupNames = ['', '', ''];
+        let timerId = null;
+
+        /* ------------------------------------------------------------------
+         * Helpers
+         * ------------------------------------------------------------------ */
+        const $ = (id) => document.getElementById(id);
+
+        /** Create an element with optional class and text content. */
+        function el(tag, cls, text) {
+          const node = document.createElement(tag);
+          if (cls) node.className = cls;
+          if (text !== undefined) node.textContent = text;
+          return node;
+        }
+
+        /** Show exactly one screen (callers move focus to the screen's primary control). */
+        function show(name) {
+          document.querySelectorAll('#app > section').forEach((s) => {
+            s.hidden = s.id !== 'screen-' + name;
+          });
+          window.scrollTo({ top: 0 });
+        }
+
+        /** Fisher–Yates shuffle (returns a new array). */
+        function shuffle(arr) {
+          const a = arr.slice();
+          for (let i = a.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [a[i], a[j]] = [a[j], a[i]];
+          }
+          return a;
+        }
+
+        /** Initials for an avatar: first letter of up to two words. */
+        function initials(name) {
+          const parts = name.trim().split(/\s+/).filter(Boolean);
+          return (parts[0][0] + (parts[1] ? parts[1][0] : '')).toUpperCase();
+        }
+
+        /** Build an avatar bubble for a player. */
+        function avatar(player, size) {
+          const a = el('span', 'avatar' + (size ? ' ' + size : ''), initials(player.name));
+          a.style.background = player.color;
+          // Large avatars get a coloured ring matching the player's colour.
+          if (size === 'lg') a.style.boxShadow = `0 0 0 6px var(--surface), 0 0 0 9px ${player.color}`;
+          a.setAttribute('aria-hidden', 'true');
+          return a;
+        }
+
+        /** Render the current prompt into a prompt card container. */
+        function renderPrompt(container) {
+          container.textContent = '';
+          const [cat, text] = state.prompt;
+          container.append(el('span', 'prompt-cat', cat));
+          const p = el('div', 'prompt-text' + (text.length > 22 ? ' long' : ''), text);
+          container.append(p);
+        }
+
+        /**
+         * Fair ("standard competition") ranking: tied scores share a rank and
+         * the next distinct score skips the occupied places (1, 1, 3 …).
+         */
+        function rankPlayers() {
+          const sorted = state.players
+            .map((p, i) => ({ p, i }))
+            .sort((a, b) => b.p.score - a.p.score || a.i - b.i);
+          return sorted.map((entry) => ({
+            ...entry,
+            rank: 1 + sorted.filter((o) => o.p.score > entry.p.score).length,
+          }));
+        }
+
+        /* ------------------------------------------------------------------
+         * Answer matching
+         * ------------------------------------------------------------------ */
+
+        /**
+         * Candidate match keys for an answer. Case, punctuation, spacing and a
+         * leading article are ignored ("Snow Man" = "snowman" = "a snowman").
+         * The last word gets plural variants so "cookies"/"cookie" and
+         * "berries"/"berry" collide on at least one key.
+         */
+        function matchKeys(raw) {
+          const words = raw
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/[^a-z0-9\s]/g, ' ')
+            .split(/\s+/)
+            .filter(Boolean);
+          if (words.length > 1 && ['a', 'an', 'the'].includes(words[0])) words.shift();
+          if (!words.length) return [];
+          const last = words.pop();
+          const stem = words.join('');
+          const variants = new Set([last]);
+          if (last.length > 3 && last.endsWith('s') && !last.endsWith('ss')) {
+            variants.add(last.slice(0, -1)); // cats → cat, cookies → cookie
+          }
+          if (last.length > 4 && last.endsWith('es')) variants.add(last.slice(0, -2)); // boxes → box
+          if (last.length > 4 && last.endsWith('ies')) variants.add(last.slice(0, -3) + 'y'); // berries → berry
+          return [...variants].map((v) => stem + v);
+        }
+
+        /**
+         * Group players whose answers share any match key (union–find).
+         * Blank answers never match anything.
+         */
+        function autoGroup() {
+          const n = state.players.length;
+          const parent = [...Array(n).keys()];
+          const find = (x) => (parent[x] === x ? x : (parent[x] = find(parent[x])));
+          const owner = new Map();
+          state.answers.forEach((ans, i) => {
+            matchKeys(ans).forEach((k) => {
+              if (owner.has(k)) parent[find(i)] = find(owner.get(k));
+              else owner.set(k, i);
+            });
+          });
+          const buckets = new Map();
+          for (let i = 0; i < n; i++) {
+            const root = find(i);
+            if (!buckets.has(root)) buckets.set(root, []);
+            buckets.get(root).push(i);
+          }
+          state.groups = [...buckets.values()]
+            .map((members) => ({ members, blank: !state.answers[members[0]].trim() }))
+            .sort((a, b) => a.blank - b.blank || b.members.length - a.members.length);
+          state.selected = -1;
+        }
+
+        /** Points for a group of the given size: pair 3, crowd 1, solo 0. */
+        function pointsFor(size) {
+          if (size === 2) return 3;
+          if (size >= 3) return 1;
+          return 0;
+        }
+
+        /* ------------------------------------------------------------------
+         * Setup screen
+         * ------------------------------------------------------------------ */
+        function renderSetup() {
+          const list = $('player-list');
+          list.textContent = '';
+          setupNames.forEach((name, i) => {
+            const row = el('div', 'player-row');
+            const fake = { name: name.trim() || `Player ${i + 1}`, color: AVATAR_COLORS[i] };
+            row.append(avatar(fake));
+            const input = el('input');
+            input.type = 'text';
+            input.maxLength = 16;
+            input.value = name;
+            input.placeholder = `Player ${i + 1}`;
+            input.setAttribute('aria-label', `Player ${i + 1} name`);
+            input.addEventListener('input', () => {
+              setupNames[i] = input.value;
+              const av = row.querySelector('.avatar');
+              av.textContent = initials(input.value.trim() || `Player ${i + 1}`);
+            });
+            input.addEventListener('keydown', (e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                const next = list.querySelectorAll('input')[i + 1];
+                if (next) next.focus();
+              }
+            });
+            const remove = el('button', 'icon-btn', '\u2715');
+            remove.type = 'button';
+            remove.disabled = setupNames.length <= MIN_PLAYERS;
+            remove.setAttribute('aria-label', `Remove player ${i + 1}`);
+            remove.addEventListener('click', () => {
+              setupNames.splice(i, 1);
+              renderSetup();
+            });
+            row.append(input, remove);
+            list.append(row);
+          });
+          $('add-player').disabled = setupNames.length >= MAX_PLAYERS;
+          $('player-count').textContent = `(${setupNames.length}/${MAX_PLAYERS})`;
+        }
+
+        $('add-player').addEventListener('click', () => {
+          if (setupNames.length >= MAX_PLAYERS) return;
+          setupNames.push('');
+          renderSetup();
+          const inputs = $('player-list').querySelectorAll('input');
+          inputs[inputs.length - 1].focus();
+        });
+
+        $('start-game').addEventListener('click', () => {
+          state.players = setupNames.map((n, i) => ({
+            name: n.trim() || `Player ${i + 1}`,
+            color: AVATAR_COLORS[i],
+            score: 0,
+            last: 0,
+          }));
+          state.kids = $('opt-kids').checked;
+          state.timer = $('opt-timer').checked;
+          startGame();
+        });
+
+        /* ------------------------------------------------------------------
+         * Game flow
+         * ------------------------------------------------------------------ */
+        function startGame() {
+          state.round = 0;
+          state.players.forEach((p) => {
+            p.score = 0;
+            p.last = 0;
+          });
+          state.deck = [];
+          nextRound();
+        }
+
+        /** Draw the next unused prompt for the current mode, reshuffling when exhausted. */
+        function drawPrompt() {
+          if (!state.deck.length) {
+            const pool = PROMPTS.map((_, i) => i).filter((i) => !state.kids || PROMPTS[i][2]);
+            state.deck = shuffle(pool);
+          }
+          state.prompt = PROMPTS[state.deck.pop()];
+        }
+
+        function nextRound() {
+          state.round += 1;
+          drawPrompt();
+          showIntro();
+        }
+
+        function showIntro() {
+          $('intro-round').textContent = `Round ${state.round}`;
+          renderPrompt($('intro-card'));
+          show('intro');
+          $('begin-answers').focus();
+        }
+
+        $('skip-prompt').addEventListener('click', () => {
+          drawPrompt();
+          showIntro();
+        });
+
+        $('quit-game').addEventListener('click', () => {
+          if (window.confirm('End this game and return to setup?')) {
+            renderSetup();
+            show('setup');
+          }
+        });
+
+        $('begin-answers').addEventListener('click', () => {
+          state.answers = state.players.map(() => '');
+          state.turn = 0;
+          showHandoff();
+        });
+
+        /** Privacy screen between players (and before the reveal). */
+        function showHandoff() {
+          const dots = $('handoff-dots');
+          dots.textContent = '';
+          state.players.forEach((_, i) => {
+            dots.append(el('span', i < state.turn ? 'done' : ''));
+          });
+          const av = $('handoff-avatar');
+          av.textContent = '';
+          const done = state.turn >= state.players.length;
+          if (done) {
+            $('handoff-kicker').textContent = 'Everyone is locked in!';
+            $('handoff-name').textContent = 'Gather round';
+            $('handoff-go').textContent = 'Reveal answers';
+            $('handoff-hint').textContent = 'Put the phone where everyone can see it.';
+          } else {
+            const p = state.players[state.turn];
+            av.append(avatar(p, 'lg'));
+            $('handoff-kicker').textContent = 'Pass the phone to';
+            $('handoff-name').textContent = p.name;
+            $('handoff-go').textContent = `I'm ${p.name} \u2014 show me`;
+            $('handoff-hint').textContent = 'No peeking \u2014 answers stay hidden until the reveal.';
+          }
+          show('handoff');
+          $('handoff-go').focus();
+        }
+
+        $('handoff-go').addEventListener('click', () => {
+          if (state.turn >= state.players.length) showReveal();
+          else showAnswer();
+        });
+
+        function showAnswer() {
+          const p = state.players[state.turn];
+          const who = $('answer-who');
+          who.textContent = '';
+          who.style.display = 'flex';
+          who.style.alignItems = 'center';
+          who.style.gap = '8px';
+          who.append(avatar(p, 'sm'), el('span', '', p.name));
+          $('answer-progress').textContent = `${state.turn + 1} of ${state.players.length}`;
+          renderPrompt($('answer-card'));
+          const input = $('answer-input');
+          input.value = '';
+          show('answer');
+          input.focus();
+          if (state.timer) startTimer();
+          else $('timer').hidden = true;
+        }
+
+        /** Optional 30s countdown ring; auto-submits whatever is typed at zero. */
+        function startTimer() {
+          stopTimer();
+          const ring = $('timer-ring');
+          const circumference = 2 * Math.PI * 28;
+          ring.style.strokeDasharray = circumference;
+          $('timer').hidden = false;
+          const endsAt = Date.now() + TIMER_SECONDS * 1000;
+          const tick = () => {
+            const left = Math.max(0, endsAt - Date.now());
+            const secs = Math.ceil(left / 1000);
+            $('timer-text').textContent = secs;
+            ring.style.strokeDashoffset = circumference * (1 - left / (TIMER_SECONDS * 1000));
+            $('timer').classList.toggle('low', secs <= 5);
+            if (left <= 0) submitAnswer();
+          };
+          tick();
+          timerId = setInterval(tick, 250);
+        }
+
+        function stopTimer() {
+          if (timerId) clearInterval(timerId);
+          timerId = null;
+        }
+
+        function submitAnswer() {
+          stopTimer();
+          state.answers[state.turn] = $('answer-input').value.trim();
+          $('answer-input').value = '';
+          $('answer-input').blur();
+          state.turn += 1;
+          showHandoff();
+        }
+
+        $('answer-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          if (!$('answer-input').value.trim() && !window.confirm('Lock in a blank answer?')) return;
+          submitAnswer();
+        });
+
+        /* ------------------------------------------------------------------
+         * Reveal (card flip)
+         * ------------------------------------------------------------------ */
+        function showReveal() {
+          renderPrompt($('reveal-card'));
+          state.flipped = state.players.map(() => false);
+          const wrap = $('cards');
+          wrap.textContent = '';
+          state.players.forEach((p, i) => {
+            const btn = el('button', 'card-btn');
+            btn.type = 'button';
+            btn.setAttribute('aria-label', `Flip ${p.name}'s card`);
+            const inner = el('div', 'card-inner');
+            const front = el('div', 'face front');
+            front.append(el('span', 'q', '?'));
+            const fw = el('div', 'who');
+            fw.append(avatar(p, 'sm'), el('span', '', p.name));
+            front.append(fw);
+            const back = el('div', 'face back');
+            const bw = el('div', 'who');
+            bw.append(avatar(p, 'sm'), el('span', '', p.name));
+            const ans = state.answers[i];
+            const ansEl = el('div', 'ans', ans || '(no answer)');
+            if (!ans) ansEl.classList.add('muted');
+            back.append(bw, ansEl);
+            inner.append(front, back);
+            btn.append(inner);
+            btn.addEventListener('click', () => flipCard(i));
+            wrap.append(btn);
+          });
+          $('to-groups').disabled = true;
+          show('reveal');
+          wrap.querySelector('button').focus();
+        }
+
+        function flipCard(i) {
+          if (state.flipped[i]) return;
+          state.flipped[i] = true;
+          const btn = $('cards').children[i];
+          btn.classList.add('flipped');
+          btn.setAttribute('aria-label', `${state.players[i].name}: ${state.answers[i] || 'no answer'}`);
+          if (state.flipped.every(Boolean)) $('to-groups').disabled = false;
+        }
+
+        $('flip-all').addEventListener('click', () => {
+          state.players.forEach((_, i) => setTimeout(() => flipCard(i), i * 120));
+        });
+
+        $('to-groups').addEventListener('click', () => {
+          autoGroup();
+          renderPrompt($('groups-card'));
+          renderGroups(true);
+          show('groups');
+        });
+
+        /* ------------------------------------------------------------------
+         * Groups (tap-to-merge)
+         * ------------------------------------------------------------------ */
+
+        /** Distinct raw answers in a group, most common first. */
+        function groupLabels(group) {
+          const counts = new Map();
+          group.members.forEach((i) => {
+            const a = state.answers[i];
+            const key = a.toLowerCase();
+            const entry = counts.get(key) || { text: a, n: 0 };
+            entry.n += 1;
+            counts.set(key, entry);
+          });
+          return [...counts.values()].sort((a, b) => b.n - a.n).map((e) => e.text);
+        }
+
+        /** Render group cards; `animate` plays the entrance only when the screen first opens. */
+        function renderGroups(animate) {
+          const wrap = $('groups');
+          wrap.textContent = '';
+          state.groups.forEach((g, gi) => {
+            const btn = el('button', 'group' + (g.blank ? ' blank' : '') + (animate ? ' enter' : ''));
+            btn.type = 'button';
+            if (animate) btn.style.animationDelay = `${gi * 60}ms`;
+            if (gi === state.selected) btn.classList.add('selected');
+            const main = el('div', 'g-main');
+            const labels = g.blank ? ['(no answer)'] : groupLabels(g);
+            main.append(el('div', 'g-label', labels[0]));
+            if (labels.length > 1) main.append(el('div', 'g-alts muted', 'also: ' + labels.slice(1).join(', ')));
+            const avs = el('div', 'g-avatars');
+            g.members.forEach((i) => avs.append(avatar(state.players[i], 'sm')));
+            main.append(avs);
+            const pts = g.blank ? 0 : pointsFor(g.members.length);
+            const badge = el('div', `pts p${pts}`, `+${pts}`);
+            btn.append(main, badge);
+            const names = g.members.map((i) => state.players[i].name).join(', ');
+            btn.setAttribute(
+              'aria-label',
+              `${labels[0]}: ${names}. ${pts} points each.` + (g.blank ? '' : ' Tap to select for merging.')
+            );
+            if (g.blank) btn.disabled = true;
+            else btn.addEventListener('click', () => tapGroup(gi));
+            wrap.append(btn);
+          });
+          $('groups-hint').textContent =
+            state.selected >= 0
+              ? 'Now tap the group to merge it with (or tap it again to cancel).'
+              : 'Close enough? Tap two groups to merge them (e.g. \u201csnowman\u201d and \u201csnowmen\u201d).';
+        }
+
+        /** First tap selects a group; second tap on another group merges them. */
+        function tapGroup(gi) {
+          if (state.selected === -1) {
+            state.selected = gi;
+          } else if (state.selected === gi) {
+            state.selected = -1;
+          } else {
+            const target = state.groups[state.selected];
+            target.members.push(...state.groups[gi].members);
+            state.groups.splice(gi, 1);
+            state.groups.sort((a, b) => a.blank - b.blank || b.members.length - a.members.length);
+            state.selected = -1;
+          }
+          renderGroups();
+          const sel = $('groups').querySelector('.selected') || $('groups').querySelector('.group');
+          if (sel) sel.focus();
+        }
+
+        $('reset-groups').addEventListener('click', () => {
+          autoGroup();
+          renderGroups();
+        });
+
+        /* ------------------------------------------------------------------
+         * Scoring & standings
+         * ------------------------------------------------------------------ */
+        $('score-round').addEventListener('click', () => {
+          state.players.forEach((p) => (p.last = 0));
+          state.groups.forEach((g) => {
+            const pts = g.blank ? 0 : pointsFor(g.members.length);
+            g.members.forEach((i) => {
+              state.players[i].last = pts;
+              state.players[i].score += pts;
+            });
+          });
+          showScores();
+        });
+
+        /** Render ranked standings (fair ranking) into a list element. */
+        function renderStandings(list, showDelta) {
+          list.textContent = '';
+          const max = Math.max(TARGET_SCORE, ...state.players.map((p) => p.score));
+          rankPlayers().forEach(({ p, rank }) => {
+            const li = el('li');
+            li.append(el('span', 'rank', rank === 1 ? '\ud83e\udd47' : rank === 2 ? '\ud83e\udd48' : rank === 3 ? '\ud83e\udd49' : `${rank}`));
+            li.append(avatar(p));
+            const mid = el('div', 'name');
+            mid.append(el('div', '', p.name));
+            const bar = el('div', 'bar');
+            const fill = el('i');
+            fill.style.width = '0%';
+            bar.append(fill);
+            mid.append(bar);
+            li.append(mid);
+            requestAnimationFrame(() => (fill.style.width = `${Math.min(100, (p.score / max) * 100)}%`));
+            if (showDelta) li.append(el('span', 'delta', p.last ? `+${p.last}` : ''));
+            li.append(el('span', 'total', String(p.score)));
+            li.setAttribute('aria-label', `Rank ${rank}: ${p.name}, ${p.score} points`);
+            list.append(li);
+          });
+        }
+
+        /** Returns 'win' (unique leader at target), 'tie' (shared lead at target) or 'play'. */
+        function gameStatus() {
+          const top = Math.max(...state.players.map((p) => p.score));
+          if (top < TARGET_SCORE) return 'play';
+          return state.players.filter((p) => p.score === top).length === 1 ? 'win' : 'tie';
+        }
+
+        function showScores() {
+          $('scores-round').textContent = `After round ${state.round}`;
+          renderStandings($('standings'), true);
+          const status = gameStatus();
+          $('tie-banner').hidden = status !== 'tie';
+          $('next-round').textContent = status === 'win' ? 'See the winner' : 'Next round';
+          show('scores');
+          $('next-round').focus();
+        }
+
+        $('next-round').addEventListener('click', () => {
+          if (gameStatus() === 'win') showGameOver();
+          else nextRound();
+        });
+
+        /* ------------------------------------------------------------------
+         * Game over
+         * ------------------------------------------------------------------ */
+        function showGameOver() {
+          const [{ p: winner }] = rankPlayers();
+          $('winner-name').textContent = `${winner.name} wins!`;
+          $('winner-sub').textContent = `${winner.score} points in ${state.round} rounds \u2014 truly a great mind.`;
+          renderStandings($('final-standings'), false);
+          show('over');
+          confetti();
+          $('play-again').focus();
+        }
+
+        /** Short burst of DOM confetti (no canvas, so it renders everywhere). */
+        function confetti() {
+          const colors = ['#f97316', '#14b8a6', '#eab308', '#ec4899', '#8b5cf6'];
+          for (let i = 0; i < 40; i++) {
+            const c = el('div', 'confetti');
+            c.style.left = `${Math.random() * 100}vw`;
+            c.style.background = colors[i % colors.length];
+            c.style.animationDuration = `${1.8 + Math.random() * 1.6}s`;
+            c.style.animationDelay = `${Math.random() * 0.4}s`;
+            document.body.append(c);
+            setTimeout(() => c.remove(), 4000);
+          }
+        }
+
+        $('share-btn').addEventListener('click', () => {
+          const [{ p: winner }] = rankPlayers();
+          if (window.voaShare) {
+            window.voaShare({
+              text: `${winner.name} won ${APP_NAME} with ${winner.score} points! Can your family think alike?`,
+            });
+          }
+        });
+
+        $('play-again').addEventListener('click', startGame);
+
+        $('new-players').addEventListener('click', () => {
+          setupNames = state.players.map((p) => p.name);
+          renderSetup();
+          show('setup');
+        });
+
+        /* ------------------------------------------------------------------
+         * Init
+         * ------------------------------------------------------------------ */
+        $('target-label').textContent = TARGET_SCORE;
+        renderSetup();
+      })();
+    </script>
+  </body>
+</html>
