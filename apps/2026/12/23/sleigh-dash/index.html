@@ -252,6 +252,10 @@
       .btn:active {
         transform: scale(0.97);
       }
+      .btn:disabled {
+        opacity: 0.5;
+        cursor: wait;
+      }
       .btn small {
         font-weight: 600;
         opacity: 0.85;
@@ -402,6 +406,9 @@
             <p class="muted" id="overStats"></p>
             <p id="raceLine" hidden></p>
             <div class="bests" id="overBests"></div>
+            <button class="btn btn-gold" id="btnEnter" type="button" hidden>
+              Enter high score
+            </button>
             <button class="btn btn-primary" id="btnRetry" type="button">
               Retry <small>(Space)</small>
             </button>
@@ -1128,6 +1135,27 @@
         }
 
         /* ---------------- Game over ---------------- */
+        let scorePrompt = null; // { run, crashedAt } while a high-score prompt is waiting
+        let lastInputAt = 0; // time of the most recent tap or key press
+
+        /**
+         * Open the shared leaderboard's name-entry prompt for a qualifying score,
+         * but only after the game-over panel is up and input has been quiet for a
+         * moment (or 1.6 s at most). Retry is held until then so a fast restart
+         * cannot skip the prompt. Guard: the shell may not have loaded.
+         */
+        function maybeOpenScorePrompt(now) {
+          if (!scorePrompt) return;
+          const sinceCrash = now - scorePrompt.crashedAt;
+          if ($('over').hidden || sinceCrash < 500) return;
+          if (now - lastInputAt < 450 && sinceCrash < 1600) return;
+          const score = scorePrompt.run.score;
+          scorePrompt = null;
+          $('btnRetry').disabled = false;
+          if (window.voaLeaderboard) window.voaLeaderboard.submit(score);
+          else $('btnRetry').focus();
+        }
+
         function crash() {
           state = 'dead';
           const wx = run.dist + SX;
@@ -1164,9 +1192,13 @@
           const qualifies = topScores
             ? topScores.length < 10 || run.score > topScores[topScores.length - 1].score
             : fresh.all;
-          if (qualifies && run.score > 0 && window.voaLeaderboard) {
-            window.voaLeaderboard.submit(run.score);
-          }
+          // The prompt is opened from the frame loop once the player has stopped
+          // tapping (see maybeOpenScorePrompt). Opening it right now would put the
+          // modal's backdrop under a finger that is still flapping, and a tap on the
+          // backdrop dismisses it before it is ever seen.
+          scorePrompt = qualifies && run.score > 0 ? { run, crashedAt: performance.now() } : null;
+          $('btnRetry').disabled = !!scorePrompt;
+          $('btnEnter').hidden = !scorePrompt;
 
           const finished = run;
           setTimeout(() => {
@@ -1212,13 +1244,15 @@
           renderBests($('overBests'), fresh);
           $('hud').hidden = true;
           $('over').hidden = false;
-          $('btnRetry').focus();
+          if (!scorePrompt) $('btnRetry').focus();
         }
 
         /* ---------------- Flow control ---------------- */
         function startMode(mode) {
           wakeAudio();
           refreshTopScores(); // picks up scores submitted since the last run
+          scorePrompt = null;
+          $('btnRetry').disabled = false;
           let seed;
           let ghost = null;
           if (mode === 'race' && raceData) {
@@ -1907,12 +1941,20 @@
             }
             updateHud();
           }
+          maybeOpenScorePrompt(t);
           animate(steps);
           draw();
           requestAnimationFrame(frame);
         }
 
         /* ---------------- Input ---------------- */
+        // Track all input (capture phase) so the high-score prompt can wait for a pause
+        const noteInput = () => {
+          lastInputAt = performance.now();
+        };
+        document.addEventListener('pointerdown', noteInput, true);
+        document.addEventListener('keydown', noteInput, true);
+
         canvas.addEventListener('pointerdown', (e) => {
           e.preventDefault();
           press();
@@ -1931,7 +1973,7 @@
             if (state === 'ready' || state === 'play') {
               e.preventDefault();
               press();
-            } else if (state === 'dead' && !$('over').hidden) {
+            } else if (state === 'dead' && !$('over').hidden && !scorePrompt) {
               e.preventDefault();
               retry();
             }
@@ -1947,6 +1989,10 @@
         $('btnFree').addEventListener('click', () => startMode('free'));
         $('btnRace').addEventListener('click', () => startMode('race'));
         $('btnRetry').addEventListener('click', retry);
+        // Re-open name entry if the prompt was dismissed by accident
+        $('btnEnter').addEventListener('click', () => {
+          if (window.voaLeaderboard) window.voaLeaderboard.submit(run.score);
+        });
         $('btnMenu').addEventListener('click', showMenu);
         $('btnBoard').addEventListener('click', () => {
           if (window.voaLeaderboard) window.voaLeaderboard.show();
