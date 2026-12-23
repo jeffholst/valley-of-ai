@@ -1111,6 +1111,22 @@
           }
         }
 
+        /* ---------------- Global top 10 (read-only copy) ---------------- */
+        let topScores = null; // highest first; null until the board has been read
+
+        /** Quietly refresh the shared top 10 so game over knows if a score qualifies. */
+        function refreshTopScores() {
+          const appId = document.querySelector('meta[name="voa-app-id"]').content;
+          fetch(`/api/scores?appId=${encodeURIComponent(appId)}`)
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+              if (data && Array.isArray(data.scores)) topScores = data.scores;
+            })
+            .catch(() => {
+              /* offline or API unavailable — keep the last known board */
+            });
+        }
+
         /* ---------------- Game over ---------------- */
         function crash() {
           state = 'dead';
@@ -1141,9 +1157,14 @@
           }
           persist();
 
-          // Global leaderboard: only offered on a new personal best, so ordinary
-          // crashes keep the instant retry. Guard: the shell may not have loaded.
-          if (fresh.all && run.score > 0 && window.voaLeaderboard) {
+          // Global leaderboard: offered whenever the score would make the top 10, so
+          // ordinary crashes keep the instant retry. If the board could not be read,
+          // fall back to offering it on a new personal best.
+          // Guard: the shell may not have loaded.
+          const qualifies = topScores
+            ? topScores.length < 10 || run.score > topScores[topScores.length - 1].score
+            : fresh.all;
+          if (qualifies && run.score > 0 && window.voaLeaderboard) {
             window.voaLeaderboard.submit(run.score);
           }
 
@@ -1197,6 +1218,7 @@
         /* ---------------- Flow control ---------------- */
         function startMode(mode) {
           wakeAudio();
+          refreshTopScores(); // picks up scores submitted since the last run
           let seed;
           let ghost = null;
           if (mode === 'race' && raceData) {
@@ -1962,6 +1984,7 @@
         applyMute();
         resize();
         newRun('daily', dailySeed(), null); // backdrop behind the menu
+        refreshTopScores();
         showMenu();
         requestAnimationFrame(frame);
       })();
