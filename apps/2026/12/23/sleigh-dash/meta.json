@@ -1,0 +1,30 @@
+{
+  "id": "sleigh-dash",
+  "name": "Sleigh Dash",
+  "shortDescription": "A one-tap Christmas arcade flyer. Thread icicles and pines, skim hazards for a x5 combo, drop presents down chimneys, and race friends' ghosts on the seeded Daily Challenge course.",
+  "thumbnail": "thumbnail.svg",
+  "createdAt": "2026-12-23T14:37:02Z",
+  "category": "Games",
+  "status": "active",
+  "tags": ["arcade", "christmas", "one-tap", "daily-challenge", "ghost-race", "leaderboard"],
+  "homepagePath": "index.html",
+  "inputMode": "responsive",
+  "suggestion": {
+    "issueNumber": 614,
+    "issueUrl": "https://github.com/jeffholst/valley-of-ai/issues/614",
+    "prompt": "## App Suggestion\n\n**Category:** Games\n**Requestor:** Jeff\n\n### Description\n\nSleigh Dash: a one\\-tap Christmas arcade game\\. Santa's sleigh auto\\-flies through a snowy night valley \\(with the Valley of AI mountain on the horizon\\)\\. Tap to lift, gravity pulls down, thread the gaps between icicles and pine trees, collect gifts, and fly over chimneys to drop presents\\.  Why it's addictive: Flappy Bird simplicity, instant retry \\(under 1 second\\), and a risk/reward multiplier\\. Skim hazards for a x1 to x5 combo\\. Three power\\-ups: lantern shield, snow globe slow\\-mo, cocoa 2x\\. Difficulty ramps in 5 tiers with snowballs, drone bots and wind gusts\\.  Competitive: Daily Challenge on an identical seeded course for everyone, plus Daily, Weekly and Season leaderboards, \"beat my score\" challenge links with ghost races, and server\\-verified scores to keep it fair\\.  Built for mobile: smooth 60 fps animation, parallax layers, haptics, PWA, one\\-handed play\\. Original art and music\\.\n",
+    "requestor": "Jeff"
+  },
+  "generation": {
+    "agentName": "Claude Code",
+    "llmModel": "claude-fable-5-2",
+    "startTime": "2026-12-23T14:37:02Z",
+    "endTime": "2026-12-23T15:25:00Z",
+    "totalTokensIn": 90000,
+    "totalTokensOut": 50000,
+    "runId": "run-20261223T143702Z-17c9f0",
+    "notes": "Adapted to static-app limits (no new API routes/tables): (1) Daily/Weekly/Season boards are local personal bests per UTC day, ISO week and season; the global board is the shared all-time top 10. (2) No server-verified scores; only the maxScore cap applies. (3) Ghost races need no server: the sim is a deterministic 60 Hz fixed step on a seeded course, so a challenge link carries the seed plus delta-coded tap steps (max 1500) and replays exactly. (4) PWA install omitted: a per-app service worker would conflict with the shared site. (5) Haptics use navigator.vibrate (not on iOS Safari). (6) Leaderboard submit fires only on a new personal best, because the shell's submit always opens a modal and would break instant retry. (7) Sleigh drawn without reindeer so the sprite matches the hit circle. Art is canvas paths (no emoji fillText); audio is an original Web Audio loop. Differs from the Flappy Bird clone via skim combo, deliveries, power-ups and ghost links. Not verified in Safari."
+  },
+  "leaderboard": true,
+  "maxScore": 99999
+}
