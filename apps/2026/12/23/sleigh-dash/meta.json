@@ -26,5 +26,18 @@
     "notes": "Adapted to static-app limits (no new API routes/tables): (1) Daily/Weekly/Season boards are local personal bests per UTC day, ISO week and season; the global board is the shared all-time top 10. (2) No server-verified scores; only the maxScore cap applies. (3) Ghost races need no server: the sim is a deterministic 60 Hz fixed step on a seeded course, so a challenge link carries the seed plus delta-coded tap steps (max 1500) and replays exactly. (4) PWA install omitted: a per-app service worker would conflict with the shared site. (5) Haptics use navigator.vibrate (not on iOS Safari). (6) Leaderboard submit fires only for scores that make the top 10, as the shell's submit always opens a modal and would break instant retry. (7) Sleigh drawn without reindeer so the sprite matches the hit circle. Art is canvas paths (no emoji fillText); audio is an original Web Audio loop. Differs from the Flappy Bird clone via skim combo, deliveries, power-ups and ghost links. Not verified in Safari."
   },
   "leaderboard": true,
-  "maxScore": 99999
+  "maxScore": 99999,
+  "improvements": [
+    {
+      "issueNumber": 618,
+      "issueUrl": "https://github.com/jeffholst/valley-of-ai/issues/618",
+      "runId": "run-20261231T144523Z-82e919",
+      "description": "Added a three-reindeer chain that trails the sleigh along its flight path, adds 8% speed per reindeer, and acts as spare lives (rearmost one detaches on a hit with 1.5 s of invulnerability), with a HUD count and ghost-race links that replay reindeer losses.",
+      "requestor": "Jeff",
+      "implementedAt": "2026-12-31T14:45:22Z",
+      "agentName": "Claude Code",
+      "llmModel": "claude-opus-5-5",
+      "notes": "Assumptions: a lantern shield still absorbs a hit before a reindeer is lost; the skim multiplier is kept on a reindeer loss; the ground counts as an obstacle. Only moving hazards (drones, snowballs) are hit-tested against the chain, because the chain retraces the path the sleigh already cleared. The ghost now keeps its own distance, tier and reindeer count; v2 challenge links add reindeer-loss steps, and older v1 links replay at plain tier speed with no reindeer. Minimum camera offset raised from 80 to 116 so the chain stays on screen on narrow phones. Leaderboard scores set before this change were flown without spare lives. Not verified in Safari."
+    }
+  ]
 }

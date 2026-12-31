@@ -154,6 +154,10 @@
         background: currentColor;
         opacity: 0.7;
       }
+      #deerPill.out {
+        border-color: var(--sd-red);
+        color: #fecaca;
+      }
       #hudRight {
         display: flex;
         flex-direction: column;
@@ -345,6 +349,7 @@
             <div class="pills">
               <span class="pill" id="mult">x1<i id="multBar"></i></span>
               <span class="pill" id="tierPill">Tier 1</span>
+              <span class="pill" id="deerPill" aria-label="Reindeer: 3">&#129420; &times;3</span>
               <span class="pill" id="pwShield" hidden>Shield</span>
               <span class="pill" id="pwSlow" hidden>Slow-mo</span>
               <span class="pill" id="pwCocoa" hidden>2x</span>
@@ -390,6 +395,10 @@
             <div class="bests" id="menuBests"></div>
             <ul class="how">
               <li><b>Tap / Space</b> to lift. Thread the gaps between icicles and pines.</li>
+              <li>
+                Your <b>3 reindeer</b> add speed and act as spare lives. A hit knocks the last
+                one loose; crash with none left and the run is over.
+              </li>
               <li><b>Skim</b> a hazard closely to raise your multiplier, up to <b>x5</b>.</li>
               <li>Fly <b>low over chimneys</b> to drop presents. Grab gifts and power-ups.</li>
               <li>Everyone gets the same Daily course. Share your run and friends race your ghost.</li>
@@ -470,6 +479,15 @@
         const SLOW_SCALE = 0.55;
         const COCOA_STEPS = 600;
 
+        /** Reindeer team: spare lives that trail the sleigh and add speed. */
+        const REIN_START = 3; // reindeer at the start of every run
+        const REIN_BOOST = 0.08; // speed each attached reindeer adds, as a share of the tier speed
+        const REIN_GAP = 32; // spacing between chain members along the flight path (units)
+        const REIN_R = 10; // reindeer collision radius
+        const REIN_INV = 90; // invulnerable steps after losing a reindeer (1.5 s)
+        const TRAIL_MAX = 48; // flight-path samples kept for the chain to follow
+        const CHAIN_REACH = REIN_GAP * REIN_START + 40; // how far behind the sleigh hazards still matter
+
         /* ---------------- Small utilities ---------------- */
         const $ = (id) => document.getElementById(id);
         const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -539,11 +557,11 @@
 
         /* ---------------- Challenge-link codec ---------------- */
 
-        /** Pack a finished run (seed, score, end step, tap steps) into a URL-safe string. */
-        function encodeRun(r) {
+        /** Pack ascending step numbers as delta varints in URL-safe base64. */
+        function packSteps(steps) {
           const bytes = [];
           let prev = 0;
-          for (const s of r.taps) {
+          for (const s of steps) {
             let d = s - prev;
             prev = s;
             while (d >= 128) {
@@ -552,42 +570,58 @@
             }
             bytes.push(d);
           }
-          // If the tap log hit its cap, end the ghost shortly after its last recorded tap.
-          const end = r.taps.length >= MAX_TAPS ? r.taps[r.taps.length - 1] + 30 : r.step;
-          const b64 = btoa(String.fromCharCode(...bytes))
+          return btoa(String.fromCharCode(...bytes))
             .replace(/\+/g, '-')
             .replace(/\//g, '_')
             .replace(/=+$/, '');
-          return ['1', r.seed.toString(36), r.score.toString(36), end.toString(36), b64].join('.');
+        }
+
+        /** Inverse of packSteps, reading at most `max` steps. Throws on bad base64. */
+        function unpackSteps(b64, max) {
+          const bin = atob(b64.replace(/-/g, '+').replace(/_/g, '/'));
+          const steps = [];
+          let acc = 0;
+          let shift = 0;
+          let pos = 0;
+          for (let i = 0; i < bin.length && steps.length < max; i++) {
+            const b = bin.charCodeAt(i);
+            acc |= (b & 127) << shift;
+            if (b & 128) {
+              shift += 7;
+            } else {
+              pos += acc;
+              steps.push(pos);
+              acc = 0;
+              shift = 0;
+            }
+          }
+          return steps;
+        }
+
+        /**
+         * Pack a finished run (seed, score, end step, tap steps, reindeer-loss steps) into a
+         * URL-safe string. Version 2 adds the loss steps; version 1 links predate reindeer.
+         */
+        function encodeRun(r) {
+          // If the tap log hit its cap, end the ghost shortly after its last recorded tap.
+          const end = r.taps.length >= MAX_TAPS ? r.taps[r.taps.length - 1] + 30 : r.step;
+          return ['2', r.seed.toString(36), r.score.toString(36), end.toString(36), packSteps(r.taps), packSteps(r.losses)].join('.');
         }
 
         /** Parse a challenge string. Returns null for anything malformed. */
         function decodeRun(str) {
           try {
-            const [v, seed36, score36, end36, b64 = ''] = String(str).split('.');
-            if (v !== '1') return null;
+            const [v, seed36, score36, end36, b64 = '', lossB64 = ''] = String(str).split('.');
+            if (v !== '1' && v !== '2') return null;
             const seed = parseInt(seed36, 36);
             const score = parseInt(score36, 36);
             const end = parseInt(end36, 36);
             if (![seed, score, end].every(Number.isFinite) || end < 0 || end > 1e6) return null;
-            const bin = atob(b64.replace(/-/g, '+').replace(/_/g, '/'));
-            const taps = [];
-            let acc = 0;
-            let shift = 0;
-            let pos = 0;
-            for (let i = 0; i < bin.length && taps.length < MAX_TAPS; i++) {
-              const b = bin.charCodeAt(i);
-              acc |= (b & 127) << shift;
-              if (b & 128) {
-                shift += 7;
-              } else {
-                pos += acc;
-                taps.push(pos);
-                acc = 0;
-                shift = 0;
-              }
-            }
-            return { seed: seed >>> 0, score: Math.max(0, Math.floor(score)), end, taps };
+            const taps = unpackSteps(b64, MAX_TAPS);
+            // Version 1 runs were flown without reindeer, at the plain tier speed.
+            const reindeer = v === '2' ? REIN_START : 0;
+            const losses = v === '2' ? unpackSteps(lossB64, REIN_START) : [];
+            return { seed: seed >>> 0, score: Math.max(0, Math.floor(score)), end, taps, reindeer, losses };
           } catch {
             return null;
           }
@@ -822,6 +856,47 @@
           }
         }
 
+        /** Horizontal speed for a tier with `deer` reindeer attached (0 = plain tier speed). */
+        const speedOf = (tier, deer) => SPEED[tier] * (1 + REIN_BOOST * deer);
+
+        /** A fresh flight-path history: level flight at y = 300 leading up to the start. */
+        function startTrail() {
+          const trail = [];
+          for (let i = TRAIL_MAX - 1; i >= 0; i--) trail.push({ x: SX - i * 3, y: 300 });
+          return trail;
+        }
+
+        /** Record a flyer's current position in its flight-path history. */
+        function pushTrail(o) {
+          o.trail.push({ x: o.dist + SX, y: o.y });
+          if (o.trail.length > TRAIL_MAX) o.trail.shift();
+        }
+
+        /**
+         * World positions of a flyer's first `n` reindeer. Each one sits a fixed distance
+         * back along the sleigh's own flight path, so the chain curves exactly where the
+         * sleigh flew, with a delay that shrinks as speed rises. Pure arithmetic on the
+         * deterministic sim, so a ghost's chain matches the original run too.
+         */
+        function chainOf(o, n) {
+          const tr = o.trail;
+          const out = [];
+          let j = tr.length - 1;
+          for (let k = 1; k <= n; k++) {
+            const tx = o.dist + SX - k * REIN_GAP;
+            while (j > 0 && tr[j - 1].x > tx) j--;
+            if (j === 0) {
+              out.push({ x: tx, y: tr[0].y });
+              continue;
+            }
+            const a = tr[j - 1];
+            const b = tr[j];
+            const f = clamp((tx - a.x) / (b.x - a.x), 0, 1);
+            out.push({ x: tx, y: a.y + (b.y - a.y) * f, dy: b.y - a.y, dx: b.x - a.x });
+          }
+          return out;
+        }
+
         /* ---------------- Game state ---------------- */
         let state = 'menu'; // 'menu' | 'ready' | 'play' | 'dead'
         let run = null;
@@ -834,6 +909,7 @@
         let floaters = [];
         let banner = null; // { text, sub, t }
         let shake = 0;
+        let flyoffs = []; // detached reindeer tumbling away (cosmetic only)
 
         function newRun(mode, seed, ghost) {
           lastMode = mode;
@@ -858,14 +934,37 @@
             slowT: 0,
             cocoaT: 0,
             inv: 0,
+            reindeer: REIN_START,
+            chain: [],
+            trail: startTrail(),
+            losses: [], // steps at which a reindeer was knocked loose (for the ghost replay)
             taps: [],
             ghost: ghost
-              ? { taps: new Set(ghost.taps), end: ghost.end, score: ghost.score, y: 300, vy: 0, alive: true, beaten: false }
+              ? {
+                  taps: new Set(ghost.taps),
+                  losses: new Set(ghost.losses),
+                  end: ghost.end,
+                  score: ghost.score,
+                  y: 300,
+                  vy: 0,
+                  dist: 0,
+                  tier: 0,
+                  gi: 0, // index of the next gate the ghost will pass
+                  gx: 520, // world x of that gate (matches makeCourse/extendCourse)
+                  reindeer: ghost.reindeer,
+                  chain: [],
+                  trail: startTrail(),
+                  alive: true,
+                  beaten: false,
+                }
               : null,
             deadSpin: 0,
           };
           extendCourse(run.course, 1800);
+          run.chain = chainOf(run, run.reindeer);
+          if (run.ghost) run.ghost.chain = chainOf(run.ghost, run.ghost.reindeer);
           particles = [];
+          flyoffs = [];
           floaters = [];
           banner = null;
           shake = 0;
@@ -905,7 +1004,24 @@
           buzz(12);
         }
 
-        /** The sleigh touched a hazard. A shield absorbs one hit; otherwise the run ends. */
+        /** Send a flyer's rearmost reindeer tumbling off in an arc (cosmetic only). */
+        function detachReindeer(o, ghostly) {
+          const last = o.chain[o.chain.length - 1];
+          if (last) flyoffs.push({ x: last.x, y: last.y, vx: -1.2, vy: -5.5, spin: 0, t: 0, ghostly });
+          o.reindeer--;
+          o.chain = chainOf(o, o.reindeer);
+        }
+
+        /** True if a hazard circle at (x, y) with radius r touches any attached reindeer. */
+        function chainHits(x, y, r) {
+          for (const d of run.chain) if (Math.hypot(x - d.x, y - d.y) < r + REIN_R) return true;
+          return false;
+        }
+
+        /**
+         * The sleigh or a reindeer touched a hazard. A shield absorbs one hit; failing
+         * that the rearmost reindeer is lost; with none left the run ends.
+         */
         function hitHazard() {
           if (run.inv > 0) return;
           const wx = run.dist + SX;
@@ -916,6 +1032,18 @@
             run.multT = 0;
             floatText('Shield broke!', wx, run.y - 30, '#fde68a');
             burst(wx, run.y, '#fde68a', 18, 4);
+            sfx.shieldPop();
+            buzz([20, 30, 20]);
+            shake = 8;
+            return;
+          }
+          if (run.reindeer > 0) {
+            const last = run.chain[run.chain.length - 1];
+            detachReindeer(run, false);
+            run.losses.push(run.step);
+            run.inv = REIN_INV;
+            floatText(run.reindeer ? `Reindeer lost! ${run.reindeer} left` : 'Last reindeer lost!', wx, run.y - 30, '#fca5a5');
+            if (last) burst(last.x, last.y, '#d6a77a', 14, 3.5);
             sfx.shieldPop();
             buzz([20, 30, 20]);
             shake = 8;
@@ -937,19 +1065,32 @@
           const wind = windAt(c, run.dist + SX);
           flyStep(run, flap, wind);
 
+          // The ghost replays its own taps and reindeer losses, so it keeps its own
+          // distance, tier and speed (exactly as the original run moved).
           const gh = run.ghost;
           if (gh && gh.alive) {
-            flyStep(gh, gh.taps.has(run.step), wind);
+            flyStep(gh, gh.taps.has(run.step), windAt(c, gh.dist + SX));
+            gh.dist += speedOf(gh.tier, gh.reindeer);
+            while (gh.dist + SX - R >= gh.gx + GATE_W) {
+              gh.gx += SPACING[tierOf(gh.gi)];
+              gh.gi++;
+            }
+            gh.tier = tierOf(gh.gi);
+            pushTrail(gh);
+            gh.chain = chainOf(gh, gh.reindeer);
+            if (gh.reindeer > 0 && gh.losses.has(run.step + 1)) detachReindeer(gh, true);
             if (run.step >= gh.end) {
               gh.alive = false;
-              burst(run.dist + SX, gh.y, '#93c5fd', 14, 3);
-              floatText('Ghost crashed here', run.dist + SX, gh.y - 24, '#93c5fd');
+              burst(gh.dist + SX, gh.y, '#93c5fd', 14, 3);
+              floatText('Ghost crashed here', gh.dist + SX, gh.y - 24, '#93c5fd');
             }
           }
 
-          run.dist += SPEED[run.tier];
+          run.dist += speedOf(run.tier, run.reindeer);
           run.step++;
-          extendCourse(c, run.dist + 1800);
+          pushTrail(run);
+          run.chain = chainOf(run, run.reindeer);
+          extendCourse(c, Math.max(run.dist, gh && gh.alive ? gh.dist : 0) + 1800);
 
           const wx = run.dist + SX;
           const y = run.y;
@@ -1033,24 +1174,30 @@
           }
 
           // Drone bots bob up and down between gates
+          // (The chain retraces the sleigh's own path, so only moving hazards can reach it.)
           for (const d of c.drones) {
-            if (d.passed) continue;
             d.y = d.y0 + d.amp * Math.sin(run.step * 0.05 + d.ph);
-            const dd = Math.hypot(wx - d.x, y - d.y) - (R + 15);
-            d.near = Math.min(d.near, dd);
-            if (dd < 0) {
+            if (d.x < wx - CHAIN_REACH) continue;
+            if (!d.passed) {
+              const dd = Math.hypot(wx - d.x, y - d.y) - (R + 15);
+              d.near = Math.min(d.near, dd);
+              if (dd < 0) {
+                hitHazard();
+                if (state !== 'play') return;
+              }
+              if (d.x < wx - 40) {
+                d.passed = true;
+                if (d.near < SKIM_DIST && run.inv === 0) skim(wx, y);
+              }
+            }
+            if (chainHits(d.x, d.y, 15)) {
               hitHazard();
               if (state !== 'play') return;
-            }
-            if (d.x < wx - 40) {
-              d.passed = true;
-              if (d.near < SKIM_DIST && run.inv === 0) skim(wx, y);
             }
           }
 
           // Snowballs
           for (const b of c.balls) {
-            if (b.passed) continue;
             if (!b.on) {
               if (run.dist >= b.trig) {
                 b.on = true;
@@ -1059,15 +1206,22 @@
               continue;
             }
             b.x -= 2.2;
-            const dd = Math.hypot(wx - b.x, y - b.y) - (R + 12);
-            b.near = Math.min(b.near, dd);
-            if (dd < 0) {
+            if (b.x < wx - CHAIN_REACH) continue;
+            if (!b.passed) {
+              const dd = Math.hypot(wx - b.x, y - b.y) - (R + 12);
+              b.near = Math.min(b.near, dd);
+              if (dd < 0) {
+                hitHazard();
+                if (state !== 'play') return;
+              }
+              if (b.x < wx - 40) {
+                b.passed = true;
+                if (b.near < SKIM_DIST && run.inv === 0) skim(wx, y);
+              }
+            }
+            if (chainHits(b.x, b.y, 12)) {
               hitHazard();
               if (state !== 'play') return;
-            }
-            if (b.x < wx - 40) {
-              b.passed = true;
-              if (b.near < SKIM_DIST && run.inv === 0) skim(wx, y);
             }
           }
 
@@ -1107,14 +1261,14 @@
 
           // Drop everything well behind the sleigh
           if (run.step % 40 === 0) {
-            const cut = run.dist - 320;
+            const cut = Math.min(run.dist, gh && gh.alive ? gh.dist : run.dist) - 320;
             c.gates = c.gates.filter((g) => g.x > cut);
             c.houses = c.houses.filter((h) => h.x > cut);
             c.drones = c.drones.filter((d) => d.x > cut);
             c.winds = c.winds.filter((w) => w.x1 > cut);
             c.gifts = c.gifts.filter((g) => g.x > cut && !g.got);
             c.pows = c.pows.filter((p) => p.x > cut && !p.got);
-            c.balls = c.balls.filter((b) => !b.passed);
+            c.balls = c.balls.filter((b) => !b.on || b.x > cut);
           }
         }
 
@@ -1264,6 +1418,7 @@
             seed = (Math.random() * 4294967296) >>> 0;
           }
           newRun(mode, seed, ghost);
+          updateHud(); // so the reindeer count shows the fresh team before the first tap
           state = 'ready';
           $('menu').hidden = true;
           $('over').hidden = true;
@@ -1311,7 +1466,7 @@
           canvas.height = Math.max(1, Math.round(rect.height * dpr));
           scale = canvas.height / H;
           VW = canvas.width / scale;
-          camX = clamp(VW * 0.28, 80, 240);
+          camX = clamp(VW * 0.28, 116, 240); // room for the reindeer chain behind the sleigh
         }
 
         // Fixed starfield and snowfall (purely decorative, not part of the sim)
@@ -1761,6 +1916,104 @@
           ctx.restore();
         }
 
+        /** A galloping reindeer facing right, centred on (x, y). `phase` offsets its stride. */
+        function drawReindeer(x, y, phase, alpha, tilt) {
+          const stride = Math.sin(idle * 0.4 + phase);
+          ctx.save();
+          ctx.translate(x, y + stride * 1.5);
+          ctx.rotate(tilt);
+          ctx.globalAlpha = alpha;
+          // Legs: front and back pairs swing in opposition for a gallop
+          ctx.strokeStyle = '#5b3a1e';
+          ctx.lineWidth = 2.4;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          for (const [lx, sw] of [
+            [7, stride],
+            [4, -stride],
+            [-6, -stride],
+            [-9, stride],
+          ]) {
+            ctx.moveTo(lx, 3);
+            ctx.lineTo(lx + sw * 5, 13);
+          }
+          ctx.stroke();
+          // Body and tail
+          ctx.fillStyle = '#9a6a3c';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 12, 6.5, 0, 0, 6.29);
+          ctx.fill();
+          ctx.fillStyle = '#e7d3b0';
+          ctx.beginPath();
+          ctx.ellipse(1, 3, 7, 2.6, 0, 0, 6.29);
+          ctx.arc(-12, -3, 2.6, 0, 6.29);
+          ctx.fill();
+          // Neck and head
+          ctx.fillStyle = '#9a6a3c';
+          ctx.beginPath();
+          ctx.moveTo(6, -4);
+          ctx.lineTo(13, -12);
+          ctx.lineTo(16, -7);
+          ctx.lineTo(10, 1);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(16, -10, 5.5, 3.8, 0.25, 0, 6.29);
+          ctx.fill();
+          ctx.fillStyle = '#3f2a14';
+          ctx.beginPath();
+          ctx.arc(21, -8.5, 1.8, 0, 6.29);
+          ctx.fill();
+          ctx.fillStyle = '#111827';
+          ctx.fillRect(15.5, -12, 1.6, 1.6);
+          // Antlers
+          ctx.strokeStyle = '#e7d3b0';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(14, -13);
+          ctx.lineTo(11, -21);
+          ctx.moveTo(12, -18);
+          ctx.lineTo(8, -20);
+          ctx.moveTo(15, -13);
+          ctx.lineTo(16, -22);
+          ctx.moveTo(15.5, -18);
+          ctx.lineTo(19, -20);
+          ctx.stroke();
+          // Red harness collar with a gold bell
+          ctx.strokeStyle = '#dc2626';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(8, -7);
+          ctx.lineTo(11, -1);
+          ctx.stroke();
+          ctx.fillStyle = '#fbbf24';
+          ctx.beginPath();
+          ctx.arc(10.5, 1, 1.8, 0, 6.29);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        /**
+         * A sleigh's reindeer chain: a gold rope from the sleigh's back through each
+         * reindeer, then the reindeer themselves (rearmost first so nearer ones overlap).
+         */
+        function drawChain(sleighX, sleighY, pts, alpha, bob) {
+          if (!pts.length) return;
+          ctx.save();
+          ctx.globalAlpha = alpha * 0.85;
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(sleighX - 20, sleighY + 6);
+          for (let k = 0; k < pts.length; k++) ctx.lineTo(pts[k].sx + 9, pts[k].y + bob(k) - 1);
+          ctx.stroke();
+          ctx.restore();
+          for (let k = pts.length - 1; k >= 0; k--) {
+            const p = pts[k];
+            const tilt = p.dx ? clamp(Math.atan2(p.dy, p.dx), -0.6, 0.6) : 0;
+            drawReindeer(p.sx, p.y + bob(k), k * 1.7, alpha, tilt);
+          }
+        }
+
         function drawText(text, x, y, size, color, align) {
           ctx.font = `900 ${size}px ui-rounded, system-ui, sans-serif`;
           ctx.textAlign = align || 'center';
@@ -1831,15 +2084,33 @@
           }
           ctx.globalAlpha = 1;
 
-          // Ghost sleigh
+          const onScreen = (pts) => pts.map((p) => ({ ...p, sx: toScreen(p.x) }));
+          const noBob = () => 0;
+
+          // Ghost sleigh (it keeps its own distance, so it can drift ahead or behind)
           const gh = run.ghost;
           if (gh && gh.alive && state !== 'menu') {
-            drawSleigh(camX, gh.y, clamp(gh.vy * 0.05, -0.5, 0.7), 0.38, false);
-            drawText('ghost', camX, gh.y - 38, 11, '#bfdbfe');
+            const gx = toScreen(gh.dist + SX);
+            if (gx > -60 && gx < VW + 160) {
+              drawChain(gx, gh.y, onScreen(gh.chain), 0.32, noBob);
+              drawSleigh(gx, gh.y, clamp(gh.vy * 0.05, -0.5, 0.7), 0.38, false);
+              drawText('ghost', gx, gh.y - 38, 11, '#bfdbfe');
+            }
+          }
+
+          // Reindeer knocked loose, tumbling away
+          for (const f of flyoffs) {
+            ctx.save();
+            ctx.translate(toScreen(f.x), f.y);
+            ctx.rotate(f.spin);
+            drawReindeer(0, 0, 0, clamp(1 - f.t / 60, 0, 1) * (f.ghostly ? 0.35 : 1), 0);
+            ctx.restore();
           }
 
           // Player sleigh
           if (state === 'ready') {
+            const bobY = (k) => Math.sin(idle * 0.08 - (k + 1) * 0.45) * 8;
+            drawChain(camX, 300 + bobY(-1), onScreen(run.chain), 1, bobY);
             drawSleigh(camX, 300 + Math.sin(idle * 0.08) * 8, -0.05, 1, false);
             drawText('TAP TO FLY', VW / 2, 200, 30, '#ffffff');
             drawText('or press Space', VW / 2, 228, 15, '#cbd5e1');
@@ -1847,6 +2118,7 @@
             drawText(label, VW / 2, 160, 16, '#fbbf24');
           } else if (state === 'play') {
             const blink = run.inv > 0 && Math.floor(run.inv / 5) % 2 === 0;
+            drawChain(camX, run.y, onScreen(run.chain), blink ? 0.35 : 1, noBob);
             drawSleigh(camX, run.y, clamp(run.vy * 0.05, -0.5, 0.7), blink ? 0.35 : 1, run.shield);
           } else if (state === 'dead') {
             run.deadSpin += 0.18;
@@ -1892,7 +2164,7 @@
         /** Per-frame cosmetic updates (not part of the deterministic sim). */
         function animate(steps) {
           idle++;
-          const drift = state === 'play' ? SPEED[run.tier] : 0.8;
+          const drift = state === 'play' ? speedOf(run.tier, run.reindeer) : 0.8;
           for (const f of flakes) {
             f.y += (f.v * f.d) / 180;
             f.x -= (drift * f.d) / 900;
@@ -1910,6 +2182,14 @@
             p.life -= n;
           }
           particles = particles.filter((p) => p.life > 0);
+          for (const f of flyoffs) {
+            f.x += f.vx * n;
+            f.y += f.vy * n;
+            f.vy += 0.25 * n;
+            f.spin -= 0.2 * n;
+            f.t += n;
+          }
+          flyoffs = flyoffs.filter((f) => f.t < 60);
           for (const f of floaters) f.t += 1;
           floaters = floaters.filter((f) => f.t < 55);
           if (banner && ++banner.t > 130) banner = null;
@@ -1922,6 +2202,10 @@
           m.classList.toggle('hot', run.mult >= 3);
           $('multBar').style.width = run.mult > 1 ? `${(run.multT / MULT_HOLD) * 100}%` : '0';
           $('tierPill').textContent = `Tier ${run.tier + 1}`;
+          const dp = $('deerPill');
+          dp.textContent = `\u{1F98C} \u00d7${run.reindeer}`;
+          dp.setAttribute('aria-label', `Reindeer: ${run.reindeer}`);
+          dp.classList.toggle('out', run.reindeer === 0);
           $('pwShield').hidden = !run.shield;
           $('pwSlow').hidden = run.slowT <= 0;
           $('pwCocoa').hidden = run.cocoaT <= 0;
