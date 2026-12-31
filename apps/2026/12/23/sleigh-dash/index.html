@@ -158,6 +158,22 @@
         border-color: var(--sd-red);
         color: #fecaca;
       }
+      #bellPill {
+        border-color: var(--sd-gold);
+        letter-spacing: -2px;
+        padding-right: 11px;
+      }
+      #bellPill i {
+        font-style: normal;
+        opacity: 0.35;
+      }
+      #bellPill i.got {
+        opacity: 1;
+      }
+      #bellPill i.miss {
+        opacity: 0.15;
+        filter: grayscale(1);
+      }
       #hudRight {
         display: flex;
         flex-direction: column;
@@ -350,6 +366,7 @@
               <span class="pill" id="mult">x1<i id="multBar"></i></span>
               <span class="pill" id="tierPill">Tier 1</span>
               <span class="pill" id="deerPill" aria-label="Reindeer: 3">&#129420; &times;3</span>
+              <span class="pill" id="bellPill" hidden></span>
               <span class="pill" id="pwShield" hidden>Shield</span>
               <span class="pill" id="pwSlow" hidden>Slow-mo</span>
               <span class="pill" id="pwCocoa" hidden>2x</span>
@@ -399,6 +416,9 @@
                 Your <b>3 reindeer</b> add speed and act as spare lives. A hit knocks the last
                 one loose; it waits a few gates ahead, so <b>catch it</b> to win it back. Crash
                 with none left and the run is over.
+              </li>
+              <li>
+                Down a reindeer? Ring all <b>5 golden bells</b> in a row to call a stray back.
               </li>
               <li><b>Skim</b> a hazard closely to raise your multiplier, up to <b>x5</b>.</li>
               <li>Fly <b>low over chimneys</b> to drop presents. Grab gifts and power-ups.</li>
@@ -502,6 +522,16 @@
         const RESCUE_R = 12; // catch radius around the waiting reindeer
         const RESCUE_BONUS = 10; // points for a rescue (times the combo)
         const RESCUE_TRAVEL = 70; // frames the runaway takes to gallop to its spot (cosmetic)
+
+        /** Bell rally: while the team is below 3, ring every bell in a row to call a stray. */
+        const RALLY_GATES = 3; // a rally spans 3 gates: a bell in each gap, one between each pair
+        const RALLY_COOLDOWN = 2; // gates to wait after a hit or a finished or failed rally
+        const RALLY_LEAD = 240; // the first rally gate is at least this far ahead of the sleigh
+        const RALLY_EDGE = 0.28; // a gap bell sits this share of the gap in from the ice or tree
+        const RALLY_ARC = 24; // a bell between gates sits this far above the line joining the gaps
+        const BELL_R = 10; // catch radius around a bell
+        const RALLY_BONUS = 15; // points for finishing a rally (times the combo)
+        const RALLY_FADE = 40; // steps the rest of a failed rally takes to fade out
 
         /* ---------------- Small utilities ---------------- */
         const $ = (id) => document.getElementById(id);
@@ -729,7 +759,13 @@
           }
         }
 
+        const RALLY_NOTES = [1319, 1568, 1760, 2093, 2637]; // rising chime, one per bell
         const sfx = {
+          bell: (i) => {
+            if (!ac) return;
+            tone(RALLY_NOTES[i % RALLY_NOTES.length], ac.currentTime, 0.28, 'triangle', 0.13);
+            tone(6200, ac.currentTime + 0.02, 0.04, 'square', 0.015);
+          },
           rescue: () => {
             if (!ac) return;
             [1568, 2093, 2637, 3136].forEach((f, i) => tone(f, ac.currentTime + i * 0.05, 0.3, 'triangle', 0.12));
@@ -981,12 +1017,17 @@
             gains: [], // steps at which a runaway reindeer was rescued (for the ghost replay)
             rescues: [], // runaway reindeer waiting ahead: { x, y, fromX, fromY, t, done }
             rescued: 0,
+            rally: null, // active bell rally: { bells: [{ x, y, got }], next, failT }
+            rallyAfter: 0, // gates passed before the next rally may start
+            rallyN: 0, // rallies started (alternates which edge the first gap bell hugs)
+            rallies: 0, // rallies finished
             taps: [],
             ghost: ghost
               ? {
                   taps: new Set(ghost.taps),
                   losses: new Set(ghost.losses),
-                  gains: new Set(ghost.gains),
+                  // Steps -> rejoins: a rescue and a bell rally can both land on the same step
+                  gains: ghost.gains.reduce((m, st) => m.set(st, (m.get(st) || 0) + 1), new Map()),
                   end: ghost.end,
                   score: ghost.score,
                   y: 300,
@@ -1086,6 +1127,76 @@
           });
         }
 
+        /**
+         * Start a bell rally over the next RALLY_GATES gates at least RALLY_LEAD ahead: a bell in
+         * each gap, near the ice or the tree, and one in the arc between each pair of gaps.
+         * Like a rescue, it is placed from gates already on the course, so no random numbers
+         * are used. A gap bell goes on the same side as a runaway waiting in that gap.
+         */
+        function startRally(wx) {
+          const gates = run.course.gates.filter((g) => g.x > wx + RALLY_LEAD).slice(0, RALLY_GATES);
+          if (gates.length < RALLY_GATES) return;
+          const bells = [];
+          let side = run.rallyN % 2 === 0 ? -1 : 1; // -1 near the ice, 1 near the tree
+          gates.forEach((g, i) => {
+            const mid = g.x + GATE_W / 2;
+            const cy = (g.top + g.bot) / 2;
+            const gap = g.bot - g.top;
+            const waiting = run.rescues.find((r) => !r.done && r.x === mid);
+            const s = waiting ? (waiting.y < cy ? -1 : 1) : side;
+            bells.push({ x: mid, y: cy + s * gap * (0.5 - RALLY_EDGE), got: false });
+            side = -s;
+            const n = gates[i + 1];
+            if (n) {
+              bells.push({ x: (mid + n.x + GATE_W / 2) / 2, y: (cy + (n.top + n.bot) / 2) / 2 - RALLY_ARC, got: false });
+            }
+          });
+          run.rally = { bells, next: 0, failT: 0 };
+          run.rallyN++;
+        }
+
+        /** Advance the bell rally one step: ring the next bell, miss it, or start a new rally. */
+        function stepRally(wx, y) {
+          const ra = run.rally;
+          if (ra && ra.failT > 0) {
+            if (++ra.failT > RALLY_FADE) run.rally = null;
+          } else if (ra) {
+            const b = ra.bells[ra.next];
+            if (Math.hypot(wx - b.x, y - b.y) < R + BELL_R) {
+              b.got = true;
+              ra.next++;
+              burst(b.x, b.y, '#fde68a', 8, 2.5);
+              sfx.bell(ra.next - 1);
+              if (ra.next < ra.bells.length) {
+                floatText(`${ra.next}/${ra.bells.length}`, b.x, b.y - 22, '#fde68a');
+              } else {
+                run.rally = null;
+                run.rallies++;
+                run.rallyAfter = run.passed + RALLY_COOLDOWN;
+                const v = addScore(RALLY_BONUS);
+                floatText(`Bell rally! +${v}`, b.x, b.y - 26, '#86efac');
+                if (run.reindeer < REIN_START) {
+                  rejoinReindeer(run);
+                  run.gains.push(run.step);
+                  run.rescued++;
+                  banner = { text: 'BELL RALLY!', sub: 'A stray reindeer joins the team', t: 0 };
+                  const rear = run.chain[run.chain.length - 1];
+                  if (rear) burst(rear.x, rear.y, '#fde68a', 14, 3);
+                } else {
+                  banner = { text: 'BELL RALLY!', sub: 'Team is full, so bonus points instead', t: 0 };
+                }
+                sfx.rescue();
+                buzz([15, 20, 15]);
+              }
+            } else if (wx - R > b.x + BELL_R) {
+              ra.failT = 1;
+              run.rallyAfter = run.passed + RALLY_COOLDOWN;
+              floatText('Bell missed', b.x, b.y - 22, '#cbd5e1');
+            }
+          }
+          if (!run.rally && run.reindeer < REIN_START && run.passed >= run.rallyAfter) startRally(wx);
+        }
+
         /** True if a hazard circle at (x, y) with radius r touches any attached reindeer. */
         function chainHits(x, y, r) {
           for (const d of run.chain) if (Math.hypot(x - d.x, y - d.y) < r + REIN_R) return true;
@@ -1116,6 +1227,7 @@
             detachReindeer(run, false);
             run.losses.push(run.step);
             startRescue(last, wx);
+            if (!run.rally) run.rallyAfter = Math.max(run.rallyAfter, run.passed + RALLY_COOLDOWN);
             run.inv = REIN_INV;
             floatText(run.reindeer ? `Reindeer ran off! ${run.reindeer} left` : 'Last reindeer ran off!', wx, run.y - 30, '#fca5a5');
             if (last) burst(last.x, last.y, '#d6a77a', 14, 3.5);
@@ -1153,7 +1265,7 @@
             gh.tier = tierOf(gh.gi);
             stepChain(gh);
             if (gh.reindeer > 0 && gh.losses.has(run.step + 1)) detachReindeer(gh, true);
-            if (gh.gains.has(run.step + 1)) rejoinReindeer(gh);
+            for (let k = gh.gains.get(run.step + 1) || 0; k > 0; k--) rejoinReindeer(gh);
             if (run.step >= gh.end) {
               gh.alive = false;
               burst(gh.dist + SX, gh.y, '#93c5fd', 14, 3);
@@ -1323,6 +1435,9 @@
               floatText('It got away', r.x, r.y - 24, '#cbd5e1');
             }
           }
+
+          // Bell rally
+          stepRally(wx, y);
 
           // Gifts
           for (const g of c.gifts) {
@@ -2120,6 +2235,55 @@
           }
         }
 
+        /** A golden sleigh bell (drawn with paths, not a glyph), swinging by `swing` radians. */
+        function drawBell(x, y, swing, alpha, dull) {
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.translate(x, y);
+          ctx.rotate(swing);
+          const body = ctx.createLinearGradient(-10, 0, 10, 0);
+          body.addColorStop(0, dull ? '#64748b' : '#b45309');
+          body.addColorStop(0.45, dull ? '#cbd5e1' : '#fde68a');
+          body.addColorStop(1, dull ? '#475569' : '#d97706');
+          ctx.strokeStyle = dull ? '#94a3b8' : '#fbbf24';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, -12, 3, 0, 6.29);
+          ctx.stroke();
+          ctx.fillStyle = body;
+          ctx.beginPath();
+          ctx.moveTo(-9, 7);
+          ctx.quadraticCurveTo(-8, -10, 0, -10);
+          ctx.quadraticCurveTo(8, -10, 9, 7);
+          ctx.quadraticCurveTo(11, 8, 11, 10);
+          ctx.lineTo(-11, 10);
+          ctx.quadraticCurveTo(-11, 8, -9, 7);
+          ctx.fill();
+          ctx.fillStyle = dull ? '#334155' : '#92400e';
+          ctx.beginPath();
+          ctx.arc(0, 11.5, 2.6, 0, 6.29);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.55)';
+          ctx.beginPath();
+          ctx.ellipse(-4, -3, 1.6, 4, 0.3, 0, 6.29);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        /** Something to catch is off screen ahead: a pulsing arrow on the right edge at its height. */
+        function drawEdgeArrow(y) {
+          const ay = clamp(y, 60, GROUND - 40);
+          const pulse = 0.5 + 0.5 * Math.sin(idle * 0.2);
+          ctx.globalAlpha = 0.6 + pulse * 0.4;
+          ctx.fillStyle = '#fde68a';
+          ctx.beginPath();
+          ctx.moveTo(VW - 6, ay);
+          ctx.lineTo(VW - 22, ay - 11);
+          ctx.lineTo(VW - 22, ay + 11);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+
         function drawText(text, x, y, size, color, align) {
           ctx.font = `900 ${size}px ui-rounded, system-ui, sans-serif`;
           ctx.textAlign = align || 'center';
@@ -2214,17 +2378,7 @@
               const ry = r.fromY + (r.y - r.fromY) * e - Math.sin(p * Math.PI) * 40;
               if (rx < -40) continue;
               if (rx > VW + 20) {
-                // Off screen ahead: a pulsing arrow on the right edge at its height
-                const ay = clamp(ry, 60, GROUND - 40);
-                const pulse = 0.5 + 0.5 * Math.sin(idle * 0.2);
-                ctx.globalAlpha = 0.6 + pulse * 0.4;
-                ctx.fillStyle = '#fde68a';
-                ctx.beginPath();
-                ctx.moveTo(VW - 6, ay);
-                ctx.lineTo(VW - 22, ay - 11);
-                ctx.lineTo(VW - 22, ay + 11);
-                ctx.fill();
-                ctx.globalAlpha = 1;
+                drawEdgeArrow(ry);
                 continue;
               }
               if (p >= 1) {
@@ -2243,6 +2397,37 @@
               drawReindeer(0, 0, 0.9, 1, 0);
               ctx.restore();
             }
+          }
+
+          // Bell rally: a dotted trail through the bells still to ring, the next one glowing
+          const ra = run && (state === 'play' || state === 'dead') ? run.rally : null;
+          if (ra) {
+            const fade = ra.failT > 0 ? clamp(1 - ra.failT / RALLY_FADE, 0, 1) : 1;
+            const left = ra.bells.slice(ra.next);
+            ctx.globalAlpha = 0.4 * fade;
+            ctx.strokeStyle = '#fde68a';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([3, 7]);
+            ctx.beginPath();
+            left.forEach((b, i) => (i ? ctx.lineTo(toScreen(b.x), b.y) : ctx.moveTo(toScreen(b.x), b.y)));
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.globalAlpha = 1;
+            left.forEach((b, i) => {
+              const bx = toScreen(b.x);
+              if (bx < -30 || bx > VW + 30) return;
+              const pulse = 0.5 + 0.5 * Math.sin(idle * 0.15);
+              if (i === 0 && fade === 1) {
+                ctx.strokeStyle = `rgba(253,230,138,${0.4 + pulse * 0.45})`;
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(bx, b.y, R + BELL_R - 4 + pulse * 3, 0, 6.29);
+                ctx.stroke();
+              }
+              drawBell(bx, b.y + Math.sin(idle * 0.1 + b.x) * 2, Math.sin(idle * 0.12 + i) * 0.25, fade * (i === 0 ? 1 : 0.8), ra.failT > 0);
+            });
+            const nb = ra.failT > 0 ? null : ra.bells[ra.next];
+            if (nb && toScreen(nb.x) > VW + 20) drawEdgeArrow(nb.y);
           }
 
           // Reindeer knocked loose, tumbling away
@@ -2354,6 +2539,24 @@
           dp.textContent = `\u{1F98C} \u00d7${run.reindeer}`;
           dp.setAttribute('aria-label', `Reindeer: ${run.reindeer}`);
           dp.classList.toggle('out', run.reindeer === 0);
+          const bp = $('bellPill');
+          const ra = run.rally;
+          const key = ra ? `${ra.next}/${ra.bells.length}/${ra.failT > 0}` : '';
+          if (bp.dataset.key !== key) {
+            bp.dataset.key = key;
+            bp.hidden = !ra;
+            bp.textContent = '';
+            if (ra) {
+              ra.bells.forEach((b, i) => {
+                const el = document.createElement('i');
+                if (b.got) el.className = 'got';
+                else if (ra.failT > 0 && i === ra.next) el.className = 'miss';
+                el.textContent = '\u{1F514}';
+                bp.append(el);
+              });
+              bp.setAttribute('aria-label', `Bell rally: ${ra.next} of ${ra.bells.length}${ra.failT > 0 ? ', missed' : ''}`);
+            }
+          }
           $('pwShield').hidden = !run.shield;
           $('pwSlow').hidden = run.slowT <= 0;
           $('pwCocoa').hidden = run.cocoaT <= 0;
