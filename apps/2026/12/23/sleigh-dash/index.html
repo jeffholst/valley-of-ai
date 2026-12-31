@@ -478,6 +478,7 @@
             <button class="btn btn-primary" id="btnRetry" type="button">
               Retry <small>(Space)</small>
             </button>
+            <button class="btn btn-ghost" id="btnOverGhosts" type="button">Race a ghost</button>
             <div class="row">
               <button class="btn btn-gold" id="btnShare" type="button">Challenge a friend</button>
               <button class="btn btn-ghost" id="btnMenu" type="button">Menu</button>
@@ -1660,7 +1661,7 @@
           if (now - lastInputAt < 450 && sinceCrash < 1600) return;
           const score = scorePrompt.run.score;
           scorePrompt = null;
-          $('btnRetry').disabled = false;
+          $('btnRetry').disabled = $('btnOverGhosts').disabled = false;
           if (window.voaLeaderboard) window.voaLeaderboard.submit(score, submitOpts);
           else $('btnRetry').focus();
         }
@@ -1709,7 +1710,7 @@
           // modal's backdrop under a finger that is still flapping, and a tap on the
           // backdrop dismisses it before it is ever seen.
           scorePrompt = qualifies && run.score > 0 ? { run, crashedAt: performance.now() } : null;
-          $('btnRetry').disabled = !!scorePrompt;
+          $('btnRetry').disabled = $('btnOverGhosts').disabled = !!scorePrompt;
           $('btnEnter').hidden = !scorePrompt;
 
           const finished = run;
@@ -1772,7 +1773,7 @@
           wakeAudio();
           refreshTopScores(); // picks up scores submitted since the last run
           scorePrompt = null;
-          $('btnRetry').disabled = false;
+          $('btnRetry').disabled = $('btnOverGhosts').disabled = false;
           let seed;
           let ghost = null;
           if (mode === 'race' && rival) {
@@ -1813,7 +1814,7 @@
           if (raceData) br.textContent = `Race your friend \u2014 beat ${raceData.score.toLocaleString()}`;
         }
 
-        /** Open the ghost picker over the menu. */
+        /** Open the ghost picker from the menu or the game-over panel; Back returns there. */
         function showGhosts() {
           const items = listGhosts();
           const best = save.runs.best;
@@ -1834,6 +1835,7 @@
             list.append(b);
           }
           $('menu').hidden = true;
+          $('over').hidden = true;
           $('ghosts').hidden = false;
           (list.firstChild || $('btnGhostsBack')).focus();
         }
@@ -2809,9 +2811,16 @@
         $('btnFree').addEventListener('click', () => startMode('free'));
         $('btnRace').addEventListener('click', () => startRace(raceData));
         $('btnGhosts').addEventListener('click', showGhosts);
+        $('btnOverGhosts').addEventListener('click', showGhosts);
         $('btnGhostsBack').addEventListener('click', () => {
-          showMenu();
-          $('btnGhosts').focus();
+          if (state === 'dead') {
+            $('ghosts').hidden = true;
+            $('over').hidden = false;
+            $('btnOverGhosts').focus();
+          } else {
+            showMenu();
+            $('btnGhosts').focus();
+          }
         });
         $('btnRetry').addEventListener('click', retry);
         // Re-open name entry if the prompt was dismissed by accident
