@@ -3469,7 +3469,7 @@
             return ghost && (() => startWatch(ghost));
           });
         offerWatch();
-        window.addEventListener('load', offerWatch); // the shell script may load after this one
+        window.addEventListener('voa-leaderboard-ready', offerWatch); // the shell usually loads later
         requestAnimationFrame(frame);
       })();
     </script>
