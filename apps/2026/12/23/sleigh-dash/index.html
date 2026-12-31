@@ -345,10 +345,19 @@
         font-weight: 900;
         line-height: 1.05;
       }
+      #ghostsTitle,
       #overTitle {
         font-size: 1.2rem;
         font-weight: 900;
         margin: 0;
+      }
+      #ghostPill.ahead {
+        border-color: #4ade80;
+        color: #bbf7d0;
+      }
+      #ghostPill.behind {
+        border-color: #fca5a5;
+        color: #fecaca;
       }
       #raceLine {
         font-weight: 800;
@@ -417,6 +426,7 @@
               Daily Challenge <small id="dailyDate"></small>
             </button>
             <button class="btn btn-ghost" id="btnFree" type="button">Free Flight</button>
+            <button class="btn btn-ghost" id="btnGhosts" type="button">Race a ghost</button>
             <div class="row">
               <button class="btn btn-ghost" type="button" data-snd="music" aria-pressed="true">
                 Music <small class="onMark">On</small><small class="offMark">Off</small>
@@ -438,9 +448,19 @@
               </li>
               <li><b>Skim</b> a hazard closely to raise your multiplier, up to <b>x5</b>.</li>
               <li>Fly <b>low over chimneys</b> to drop presents. Grab gifts and power-ups.</li>
-              <li>Everyone gets the same Daily course. Share your run and friends race your ghost.</li>
+              <li>Everyone gets the same Daily course. Race your own ghost, or share a run so friends can.</li>
             </ul>
             <button class="btn btn-ghost" id="btnBoard" type="button">Global top 10</button>
+          </div>
+        </div>
+
+        <!-- Ghost picker -->
+        <div class="overlay" id="ghosts" hidden>
+          <div class="panel">
+            <h2 id="ghostsTitle">Race a ghost</h2>
+            <p class="muted" id="ghostsNote"></p>
+            <div id="ghostList"></div>
+            <button class="btn btn-ghost" id="btnGhostsBack" type="button">Back</button>
           </div>
         </div>
 
@@ -601,7 +621,7 @@
         const dailySeed = () => hashStr('sleigh-dash-' + periodKeys().day);
 
         /* ---------------- Persistence ---------------- */
-        let save = { music: true, sfx: true, day: null, week: null, season: null, all: 0 };
+        let save = { music: true, sfx: true, runs: {}, day: null, week: null, season: null, all: 0 };
         try {
           const raw = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
           if (raw && typeof raw === 'object') {
@@ -609,6 +629,7 @@
             // Saves from before the split had one mute switch for everything
             if (raw.muted && !('music' in raw)) save.music = save.sfx = false;
             delete save.muted;
+            if (!save.runs || typeof save.runs !== 'object') save.runs = {};
           }
         } catch {
           /* storage unavailable or corrupt — start fresh */
@@ -712,6 +733,7 @@
 
         /* ---------------- Audio (Web Audio, synthesised) ---------------- */
         let ac = null;
+        let quiet = false; // true while a run is being re-flown off screen (see scoreTimeline)
         let sfxBus = null; // every sound effect plays through this
         let musicBus = null; // exists only while music is playing
         let musicTimer = null;
@@ -756,7 +778,7 @@
 
         /** Play one enveloped oscillator note, as a sound effect unless given another bus. */
         function tone(freq, at, dur, type, vol, slideTo, bus = sfxBus) {
-          if (!ac || !freq) return;
+          if (!ac || !freq || quiet) return;
           const o = ac.createOscillator();
           const g = ac.createGain();
           o.type = type;
@@ -772,7 +794,7 @@
 
         /** Short filtered noise burst (crash / snow puff). */
         function noise(dur, vol) {
-          if (!ac) return;
+          if (!ac || quiet) return;
           const buf = ac.createBuffer(1, Math.floor(ac.sampleRate * dur), ac.sampleRate);
           const data = buf.getChannelData(0);
           for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
@@ -849,6 +871,7 @@
 
         /** Haptic buzz where supported (Android; iOS Safari has no vibrate API). */
         function buzz(pattern) {
+          if (quiet) return;
           try {
             if (navigator.vibrate) navigator.vibrate(pattern);
           } catch {
@@ -1040,9 +1063,9 @@
         let shake = 0;
         let flyoffs = []; // detached reindeer tumbling away (cosmetic only)
 
-        function newRun(mode, seed, ghost) {
+        // `rules` defaults to the ghost's, because racer and ghost share one course
+        function newRun(mode, seed, ghost, rules = ghost ? ghost.rules : RULES) {
           lastMode = mode;
-          const rules = ghost ? ghost.rules : RULES; // racer and ghost share one course
           run = {
             mode,
             seed,
@@ -1084,6 +1107,9 @@
                   gains: ghost.gains.reduce((m, st) => m.set(st, (m.get(st) || 0) + 1), new Map()),
                   end: ghost.end,
                   score: ghost.score,
+                  timeline: ghost.timeline, // [step, score] pairs, or null (see scoreTimeline)
+                  ti: 0, // index of the next timeline entry
+                  now: 0, // the ghost's score at the current step
                   y: 300,
                   vy: 0,
                   dist: 0,
@@ -1521,6 +1547,7 @@
           }
 
           // Ghost race: announce the moment the target score is beaten
+          if (gh && gh.timeline) while (gh.ti < gh.timeline.length && gh.timeline[gh.ti][0] <= run.step) gh.now = gh.timeline[gh.ti++][1];
           if (gh && !gh.beaten && run.score > gh.score) {
             gh.beaten = true;
             banner = { text: 'GHOST BEATEN!', sub: `You passed ${gh.score}`, t: 0 };
@@ -1538,6 +1565,60 @@
             c.pows = c.pows.filter((p) => p.x > cut && !p.got);
             c.balls = c.balls.filter((b) => !b.on || b.x > cut);
           }
+        }
+
+        /* ---------------- Saved runs and ghosts ---------------- */
+
+        /**
+         * Work out a ghost's score at every moment by re-flying its taps off screen, so a
+         * race can show who is ahead. Racers under the same rules always fly side by side,
+         * so position alone cannot. Returns null if the replay does not land on its recorded
+         * score (links from before reindeer rescues, or altered ones). Replaces `run`.
+         */
+        function scoreTimeline(ghost) {
+          const taps = new Set(ghost.taps);
+          const out = [];
+          quiet = true;
+          try {
+            newRun('race', ghost.seed, null, ghost.rules);
+            state = 'play';
+            while (state === 'play' && run.step < ghost.end) {
+              tapQueued = taps.has(run.step);
+              const before = run.score;
+              simStep();
+              if (run.score !== before) out.push([run.step, run.score]);
+            }
+            return state === 'dead' && run.step === ghost.end && run.score === ghost.score ? out : null;
+          } finally {
+            quiet = false;
+          }
+        }
+
+        /** Keep the finished run's replay as the last run, and as a best if it beats the saved one. */
+        function saveReplay(isDaily) {
+          if (run.score <= 0) return;
+          const rec = { s: run.score, r: encodeRun(run) };
+          const { best, day } = save.runs;
+          save.runs.last = rec;
+          if (!best || rec.s > best.s) save.runs.best = rec;
+          const k = periodKeys().day;
+          if (isDaily && (!day || day.k !== k || rec.s > day.s)) save.runs.day = { ...rec, k };
+        }
+
+        /** Ghosts the player can race: [{ label, ghost }]. A run in several slots is listed once. */
+        function listGhosts() {
+          const { best, day, last } = save.runs;
+          const out = new Map();
+          const add = (label, code) => {
+            const ghost = code && decodeRun(code);
+            if (!ghost) return;
+            if (out.has(code)) out.get(code).label += ` \u00b7 ${label}`;
+            else out.set(code, { label, ghost });
+          };
+          add('Best run', best && best.r);
+          add("Today's best", day && day.k === periodKeys().day && day.r);
+          add('Last run', last && last.r);
+          return [...out.values()];
         }
 
         /* ---------------- Global top 10 (read-only copy) ---------------- */
@@ -1586,6 +1667,7 @@
 
         function crash() {
           state = 'dead';
+          if (quiet) return;
           syncMusic();
           const wx = run.dist + SX;
           burst(wx, run.y, '#e11d48', 22, 5);
@@ -1612,6 +1694,7 @@
             save.all = run.score;
             fresh.all = true;
           }
+          saveReplay(isDaily);
           persist();
 
           // Global leaderboard: offered whenever the score would make the top 10, so
@@ -1678,6 +1761,13 @@
         }
 
         /* ---------------- Flow control ---------------- */
+        let rival = null; // the ghost being raced; Retry races the same one again
+
+        function startRace(ghost) {
+          rival = ghost;
+          startMode('race');
+        }
+
         function startMode(mode) {
           wakeAudio();
           refreshTopScores(); // picks up scores submitted since the last run
@@ -1685,9 +1775,10 @@
           $('btnRetry').disabled = false;
           let seed;
           let ghost = null;
-          if (mode === 'race' && raceData) {
-            seed = raceData.seed;
-            ghost = raceData;
+          if (mode === 'race' && rival) {
+            seed = rival.seed;
+            ghost = rival;
+            if (ghost.timeline === undefined) ghost.timeline = scoreTimeline(ghost);
           } else if (mode === 'daily') {
             seed = dailySeed();
           } else {
@@ -1698,10 +1789,12 @@
           state = 'ready';
           syncMusic();
           $('menu').hidden = true;
+          $('ghosts').hidden = true;
           $('over').hidden = true;
           $('hud').hidden = false;
           const gp = $('ghostPill');
           gp.hidden = !ghost;
+          gp.className = 'pill';
           if (ghost) gp.textContent = `Ghost: ${ghost.score.toLocaleString()}`;
           if (document.activeElement) document.activeElement.blur();
         }
@@ -1710,13 +1803,39 @@
           state = 'menu';
           syncMusic();
           $('over').hidden = true;
+          $('ghosts').hidden = true;
           $('hud').hidden = true;
           $('menu').hidden = false;
           renderBests($('menuBests'));
           $('dailyDate').textContent = `(${periodKeys().day})`;
           const br = $('btnRace');
           br.hidden = !raceData;
-          if (raceData) br.textContent = `Race the ghost \u2014 beat ${raceData.score.toLocaleString()}`;
+          if (raceData) br.textContent = `Race your friend \u2014 beat ${raceData.score.toLocaleString()}`;
+        }
+
+        /** Open the ghost picker over the menu. */
+        function showGhosts() {
+          const items = listGhosts();
+          const best = save.runs.best;
+          let note = 'Fly the same course against one of your saved runs.';
+          if (!items.length) note = 'Nothing to race yet. Finish a run that scores and it will be saved here.';
+          else if (best && save.all > best.s) note += ` Your ${save.all.toLocaleString()} record is from before runs were saved.`;
+          $('ghostsNote').textContent = note;
+          const list = $('ghostList');
+          list.textContent = '';
+          for (const { label, ghost } of items) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'btn btn-ghost';
+            const sub = document.createElement('small');
+            sub.textContent = `beat ${ghost.score.toLocaleString()}`;
+            b.append(label, sub);
+            b.addEventListener('click', () => startRace(ghost));
+            list.append(b);
+          }
+          $('menu').hidden = true;
+          $('ghosts').hidden = false;
+          (list.firstChild || $('btnGhostsBack')).focus();
         }
 
         /** Single flight input: start the run, or flap. */
@@ -2616,6 +2735,13 @@
               bp.setAttribute('aria-label', `Bell rally: ${ra.next} of ${ra.bells.length}${ra.failT > 0 ? ', missed' : ''}`);
             }
           }
+          if (run.ghost && run.ghost.timeline) {
+            const gap = run.score - run.ghost.now;
+            const gp = $('ghostPill');
+            gp.textContent = gap ? `${Math.abs(gap).toLocaleString()} ${gap > 0 ? 'ahead' : 'behind'}` : 'Level';
+            gp.classList.toggle('ahead', gap > 0);
+            gp.classList.toggle('behind', gap < 0);
+          }
           $('pwShield').hidden = !run.shield;
           $('pwSlow').hidden = run.slowT <= 0;
           $('pwCocoa').hidden = run.cocoaT <= 0;
@@ -2681,7 +2807,12 @@
 
         $('btnDaily').addEventListener('click', () => startMode('daily'));
         $('btnFree').addEventListener('click', () => startMode('free'));
-        $('btnRace').addEventListener('click', () => startMode('race'));
+        $('btnRace').addEventListener('click', () => startRace(raceData));
+        $('btnGhosts').addEventListener('click', showGhosts);
+        $('btnGhostsBack').addEventListener('click', () => {
+          showMenu();
+          $('btnGhosts').focus();
+        });
         $('btnRetry').addEventListener('click', retry);
         // Re-open name entry if the prompt was dismissed by accident
         $('btnEnter').addEventListener('click', () => {
