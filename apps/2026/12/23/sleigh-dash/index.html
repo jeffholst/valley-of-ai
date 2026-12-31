@@ -482,10 +482,13 @@
         /** Reindeer team: spare lives that trail the sleigh and add speed. */
         const REIN_START = 3; // reindeer at the start of every run
         const REIN_BOOST = 0.08; // speed each attached reindeer adds, as a share of the tier speed
-        const REIN_GAP = 32; // spacing between chain members along the flight path (units)
+        const REIN_GAP = 32; // rope length between neighbours in the chain (units)
         const REIN_R = 10; // reindeer collision radius
         const REIN_INV = 90; // invulnerable steps after losing a reindeer (1.5 s)
-        const TRAIL_MAX = 48; // flight-path samples kept for the chain to follow
+        const REIN_DRAG_X = 0.9; // share of horizontal velocity a reindeer keeps each step
+        const REIN_DRAG_Y = 0.7; // share of vertical velocity a reindeer keeps each step
+        const REIN_BEND = 20 / 57.3; // rope joints bent past this (radians) ease back
+        const REIN_BEND_EASE = 0.35; // share of the excess bend removed each step
         const CHAIN_REACH = REIN_GAP * REIN_START + 40; // how far behind the sleigh hazards still matter
 
         /* ---------------- Small utilities ---------------- */
@@ -859,61 +862,56 @@
         /** Horizontal speed for a tier with `deer` reindeer attached (0 = plain tier speed). */
         const speedOf = (tier, deer) => SPEED[tier] * (1 + REIN_BOOST * deer);
 
-        /** A fresh flight-path history: level flight at y = 300 leading up to the start. */
-        function startTrail() {
-          const trail = [];
-          for (let i = TRAIL_MAX - 1; i >= 0; i--) trail.push({ x: SX - i * 3, y: 300 });
-          return trail;
-        }
-
-        /** Record a flyer's current position in its flight-path history. */
-        function pushTrail(o) {
-          o.trail.push({ x: o.dist + SX, y: o.y });
-          if (o.trail.length > TRAIL_MAX) o.trail.shift();
+        /** A fresh reindeer team in level flight behind a sleigh at (dist + SX, 300). */
+        function makeChain(n) {
+          const out = [];
+          for (let k = 1; k <= n; k++) {
+            const x = SX - k * REIN_GAP;
+            out.push({ x, y: 300, px: x, py: 300, dx: 1, dy: 0 });
+          }
+          return out;
         }
 
         /**
-         * World positions of a flyer's first `n` reindeer. Walking back along the
-         * sleigh's own flight path, each reindeer sits where the path is exactly REIN_GAP
-         * (straight-line rope length) from the one ahead of it. The chain therefore keeps
-         * a constant length on dives and climbs: it bunches horizontally on steep paths
-         * but never stretches. Pure arithmetic on the deterministic sim (ghost replays
-         * use recorded loss steps, not these positions).
+         * Advance a flyer's reindeer by one step with simple rope physics. Each reindeer
+         * coasts on its own momentum (Verlet integration with drag), then is put back
+         * exactly REIN_GAP from the one ahead of it (the sleigh for the first). A joint
+         * bent sharper than REIN_BEND eases back a little each step, so the chain trails
+         * in smooth curves instead of copying every corner of the sleigh's flight. Ghost
+         * replays use recorded loss steps, so this cannot desync them.
          */
-        function chainOf(o, n) {
-          const tr = o.trail;
-          const out = [];
-          let prev = tr[tr.length - 1]; // the sleigh itself (newest trail point)
-          let j = tr.length - 1; // walking segment tr[j] -> tr[j - 1], newest first
-          for (let k = 1; k <= n; k++) {
-            let placed = null;
-            while (j > 0) {
-              const a = tr[j - 1];
-              const b = tr[j];
-              const ax = a.x - prev.x;
-              const ay = a.y - prev.y;
-              if (ax * ax + ay * ay >= REIN_GAP * REIN_GAP) {
-                // The rope circle around `prev` is crossed on this segment: solve
-                // |b + t(a - b) - prev| = REIN_GAP for t in [0, 1] (b lies inside).
-                const dx = a.x - b.x;
-                const dy = a.y - b.y;
-                const ex = b.x - prev.x;
-                const ey = b.y - prev.y;
-                const A = dx * dx + dy * dy;
-                const B = 2 * (ex * dx + ey * dy);
-                const C = ex * ex + ey * ey - REIN_GAP * REIN_GAP;
-                const t = A ? (-B + Math.sqrt(Math.max(0, B * B - 4 * A * C))) / (2 * A) : 0;
-                placed = { x: b.x + dx * t, y: b.y + dy * t, dx: -dx, dy: -dy };
-                break;
-              }
-              j--;
+        function stepChain(o) {
+          let hx = o.dist + SX;
+          let hy = o.y;
+          let bx = -1; // backward direction of the segment ahead (level for the sleigh)
+          let by = 0;
+          for (const n of o.chain) {
+            const vx = (n.x - n.px) * REIN_DRAG_X;
+            const vy = (n.y - n.py) * REIN_DRAG_Y;
+            n.px = n.x;
+            n.py = n.y;
+            let dx = n.x + vx - hx;
+            let dy = n.y + vy - hy;
+            const d = Math.sqrt(dx * dx + dy * dy) || 1;
+            dx /= d;
+            dy /= d;
+            const bend = Math.atan2(bx * dy - by * dx, bx * dx + by * dy);
+            if (Math.abs(bend) > REIN_BEND) {
+              const a = bend - (bend - Math.sign(bend) * REIN_BEND) * REIN_BEND_EASE;
+              const c = Math.cos(a);
+              const sn = Math.sin(a);
+              dx = bx * c - by * sn;
+              dy = bx * sn + by * c;
             }
-            // Ran out of history (only right after a start): continue level behind it
-            if (!placed) placed = { x: prev.x - REIN_GAP, y: prev.y };
-            out.push(placed);
-            prev = placed;
+            n.x = hx + dx * REIN_GAP;
+            n.y = clamp(hy + dy * REIN_GAP, R + 4, GROUND - REIN_R);
+            n.dx = -dx; // facing: towards the one ahead (used for tilt)
+            n.dy = -dy;
+            bx = dx;
+            by = dy;
+            hx = n.x;
+            hy = n.y;
           }
-          return out;
         }
 
         /* ---------------- Game state ---------------- */
@@ -954,8 +952,7 @@
             cocoaT: 0,
             inv: 0,
             reindeer: REIN_START,
-            chain: [],
-            trail: startTrail(),
+            chain: makeChain(REIN_START),
             losses: [], // steps at which a reindeer was knocked loose (for the ghost replay)
             taps: [],
             ghost: ghost
@@ -971,8 +968,7 @@
                   gi: 0, // index of the next gate the ghost will pass
                   gx: 520, // world x of that gate (matches makeCourse/extendCourse)
                   reindeer: ghost.reindeer,
-                  chain: [],
-                  trail: startTrail(),
+                  chain: makeChain(ghost.reindeer),
                   alive: true,
                   beaten: false,
                 }
@@ -980,8 +976,6 @@
             deadSpin: 0,
           };
           extendCourse(run.course, 1800);
-          run.chain = chainOf(run, run.reindeer);
-          if (run.ghost) run.ghost.chain = chainOf(run.ghost, run.ghost.reindeer);
           particles = [];
           flyoffs = [];
           floaters = [];
@@ -1028,7 +1022,7 @@
           const last = o.chain[o.chain.length - 1];
           if (last) flyoffs.push({ x: last.x, y: last.y, vx: -1.2, vy: -5.5, spin: 0, t: 0, ghostly });
           o.reindeer--;
-          o.chain = chainOf(o, o.reindeer);
+          o.chain.pop();
         }
 
         /** True if a hazard circle at (x, y) with radius r touches any attached reindeer. */
@@ -1095,8 +1089,7 @@
               gh.gi++;
             }
             gh.tier = tierOf(gh.gi);
-            pushTrail(gh);
-            gh.chain = chainOf(gh, gh.reindeer);
+            stepChain(gh);
             if (gh.reindeer > 0 && gh.losses.has(run.step + 1)) detachReindeer(gh, true);
             if (run.step >= gh.end) {
               gh.alive = false;
@@ -1107,8 +1100,7 @@
 
           run.dist += speedOf(run.tier, run.reindeer);
           run.step++;
-          pushTrail(run);
-          run.chain = chainOf(run, run.reindeer);
+          stepChain(run);
           extendCourse(c, Math.max(run.dist, gh && gh.alive ? gh.dist : 0) + 1800);
 
           const wx = run.dist + SX;
@@ -1193,7 +1185,7 @@
           }
 
           // Drone bots bob up and down between gates
-          // (The chain retraces the sleigh's own path, so only moving hazards can reach it.)
+          // (Only moving hazards are tested against the reindeer chain; scenery is not.)
           for (const d of c.drones) {
             d.y = d.y0 + d.amp * Math.sin(run.step * 0.05 + d.ph);
             if (d.x < wx - CHAIN_REACH) continue;
