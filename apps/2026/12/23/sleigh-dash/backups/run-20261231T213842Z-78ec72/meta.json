@@ -1,0 +1,153 @@
+{
+  "id": "sleigh-dash",
+  "name": "Sleigh Dash",
+  "shortDescription": "A one-tap Christmas arcade flyer. Thread icicles and pines, skim hazards for a x5 combo, drop presents down chimneys, and race friends' ghosts on the seeded Daily Challenge course.",
+  "thumbnail": "thumbnail.svg",
+  "createdAt": "2026-12-23T14:37:02Z",
+  "category": "Games",
+  "status": "active",
+  "tags": ["arcade", "christmas", "one-tap", "daily-challenge", "ghost-race", "leaderboard"],
+  "homepagePath": "index.html",
+  "inputMode": "responsive",
+  "suggestion": {
+    "issueNumber": 614,
+    "issueUrl": "https://github.com/jeffholst/valley-of-ai/issues/614",
+    "prompt": "## App Suggestion\n\n**Category:** Games\n**Requestor:** Jeff\n\n### Description\n\nSleigh Dash: a one\\-tap Christmas arcade game\\. Santa's sleigh auto\\-flies through a snowy night valley \\(with the Valley of AI mountain on the horizon\\)\\. Tap to lift, gravity pulls down, thread the gaps between icicles and pine trees, collect gifts, and fly over chimneys to drop presents\\.  Why it's addictive: Flappy Bird simplicity, instant retry \\(under 1 second\\), and a risk/reward multiplier\\. Skim hazards for a x1 to x5 combo\\. Three power\\-ups: lantern shield, snow globe slow\\-mo, cocoa 2x\\. Difficulty ramps in 5 tiers with snowballs, drone bots and wind gusts\\.  Competitive: Daily Challenge on an identical seeded course for everyone, plus Daily, Weekly and Season leaderboards, \"beat my score\" challenge links with ghost races, and server\\-verified scores to keep it fair\\.  Built for mobile: smooth 60 fps animation, parallax layers, haptics, PWA, one\\-handed play\\. Original art and music\\.\n",
+    "requestor": "Jeff"
+  },
+  "generation": {
+    "agentName": "Claude Code",
+    "llmModel": "claude-fable-5-2",
+    "startTime": "2026-12-23T14:37:02Z",
+    "endTime": "2026-12-23T15:25:00Z",
+    "totalTokensIn": 90000,
+    "totalTokensOut": 50000,
+    "runId": "run-20261223T143702Z-17c9f0",
+    "notes": "Adapted to static-app limits (no new API routes/tables): (1) Daily/Weekly/Season boards are local personal bests per UTC day, ISO week and season; the global board is the shared all-time top 10. (2) No server-verified scores; only the maxScore cap applies. (3) Ghost races need no server: the sim is a deterministic 60 Hz fixed step on a seeded course, so a challenge link carries the seed plus delta-coded tap steps (max 1500) and replays exactly. (4) PWA install omitted: a per-app service worker would conflict with the shared site. (5) Haptics use navigator.vibrate (not on iOS Safari). (6) Leaderboard submit fires only for scores that make the top 10, as the shell's submit always opens a modal and would break instant retry. (7) Sleigh drawn without reindeer so the sprite matches the hit circle. Art is canvas paths (no emoji fillText); audio is an original Web Audio loop. Differs from the Flappy Bird clone via skim combo, deliveries, power-ups and ghost links. Not verified in Safari."
+  },
+  "leaderboard": true,
+  "maxScore": 99999,
+  "improvements": [
+    {
+      "issueNumber": 618,
+      "issueUrl": "https://github.com/jeffholst/valley-of-ai/issues/618",
+      "runId": "run-20261231T144523Z-82e919",
+      "description": "Added a three-reindeer chain that trails the sleigh along its flight path, adds 8% speed per reindeer, and acts as spare lives (rearmost one detaches on a hit with 1.5 s of invulnerability), with a HUD count and ghost-race links that replay reindeer losses.",
+      "requestor": "Jeff",
+      "implementedAt": "2026-12-31T14:45:22Z",
+      "agentName": "Claude Code",
+      "llmModel": "claude-opus-5-5",
+      "notes": "Assumptions: a lantern shield still absorbs a hit before a reindeer is lost; the skim multiplier is kept on a reindeer loss; the ground counts as an obstacle. Only moving hazards (drones, snowballs) are hit-tested against the chain, because the chain retraces the path the sleigh already cleared. The ghost now keeps its own distance, tier and reindeer count; v2 challenge links add reindeer-loss steps, and older v1 links replay at plain tier speed with no reindeer. Minimum camera offset raised from 80 to 116 so the chain stays on screen on narrow phones. Leaderboard scores set before this change were flown without spare lives. Not verified in Safari."
+    },
+    {
+      "issueNumber": 620,
+      "issueUrl": "https://github.com/jeffholst/valley-of-ai/issues/620",
+      "runId": "run-20261231T150236Z-6e73ec",
+      "description": "Reindeer chain now keeps a constant length: each reindeer sits a fixed straight-line rope distance behind the one ahead along the flight path, so the chain no longer stretches on dives and climbs.",
+      "requestor": "Jeff",
+      "implementedAt": "2026-12-31T15:02:36Z",
+      "agentName": "Claude Code",
+      "llmModel": "claude-opus-5-5",
+      "notes": "Chose fixed straight-line rope length over arc length along the path: arc spacing removed the stretch but squeezed reindeer to about 13 units apart at the sharp V where each flap begins, so they overlapped. Measured over 5 autopilot runs: every gap is now exactly 32 units (before: up to about 96). Ghost replays unaffected (they use recorded loss steps). Thumbnail unchanged. Not verified in Safari."
+    },
+    {
+      "issueNumber": 622,
+      "issueUrl": "https://github.com/jeffholst/valley-of-ai/issues/622",
+      "runId": "run-20261231T151438Z-467b33",
+      "description": "Reindeer chain now uses simple rope physics: each reindeer coasts with drag, is held exactly 32 units from the one ahead, and sharp joints ease straight, so the chain trails in smooth curves instead of crumpling.",
+      "requestor": "Jeff",
+      "implementedAt": "2026-12-31T15:14:38Z",
+      "agentName": "Claude Code",
+      "llmModel": "claude-opus-5-5",
+      "notes": "Tuned from the issue values after measuring in game: vertical drag 0.7 (issue: about 0.8) and bend ease 35% per step (issue: 20%). Over 1,500 frames vs #620: sharp bends (>57 deg) 17.7% -> 0%, max bend 125 -> 50 deg, max tilt flip 130 -> 29 deg/frame, max node jump 36.9 -> 20.7, narrowest chain 35.6 -> 54.1; rope length exactly 32. Removed the flight-path trail (startTrail/pushTrail/chainOf, TRAIL_MAX) that only the old placement used. Only drones and snowballs hit the chain. Ghost replays unchanged (recorded losses). Not verified in Safari."
+    },
+    {
+      "issueNumber": 624,
+      "issueUrl": "https://github.com/jeffholst/valley-of-ai/issues/624",
+      "runId": "run-20261231T152652Z-e6f68d",
+      "description": "Hitched the reindeer rope to the sleigh's rear (with a 26-unit first link) so the sleigh no longer covers the first reindeer, and nudged the sleigh slightly right on phones so the longer chain stays on screen.",
+      "requestor": "Jeff",
+      "implementedAt": "2026-12-31T15:26:52Z",
+      "agentName": "Claude Code",
+      "llmModel": "claude-opus-5-5",
+      "notes": "Measured over 5 autopilot runs: first reindeer covered by the sleigh by more than 20% in 100% of frames before, 0% after (average overlap 39% to 3.6%, worst frame 52.8% to 15.2%). Whole chain on screen at 390px in 99.6% of frames. Minimum camera offset 116 to 124 costs about 4% of the view ahead on phones and nothing on tablet, landscape or desktop. CHAIN_REACH widened to match the longer chain. Hits caused by the chain 2 to 3 across 5 runs (noise). Ghost replays exact. Thumbnail unchanged. Not verified in Safari."
+    },
+    {
+      "issueNumber": 626,
+      "issueUrl": "https://github.com/jeffholst/valley-of-ai/issues/626",
+      "runId": "run-20261231T154359Z-f7c000",
+      "description": "Added Runaway Rescue: a reindeer knocked loose gallops ahead and waits beside the icicle tip or treetop of the third gate ahead, and flying through it re-hitches it (never more than 3), with a banner, bell chime and bonus points.",
+      "requestor": "Jeff",
+      "implementedAt": "2026-12-31T15:43:59Z",
+      "agentName": "Claude Code",
+      "llmModel": "claude-opus-5-5",
+      "notes": "Spot comes from existing gates (no new random numbers), so Daily courses and older links are unchanged. Challenge links are now v3 with rescue steps; v2 and v1 links still play. Catch zone: centre 15 inside the tip, radius R+12. A catch-seeking test autopilot caught 33 of 63 runaways (52%) over 10 seeds; the team never exceeded 3; ghost replays exact. Added an edge arrow for runaways waiting off screen, because phones only see about 200 units ahead. A missed runaway flies off. Sanity check was medium (4 improvements in 24 hours, all requested this session). Thumbnail unchanged. Not verified in Safari."
+    },
+    {
+      "issueNumber": 629,
+      "issueUrl": "https://github.com/jeffholst/valley-of-ai/issues/629",
+      "runId": "run-20261231T161610Z-987509",
+      "description": "Added Bell Rally: while the team has fewer than 3 reindeer (including none), 5 golden bells appear over the next 3 gates. Ring them all in a row to call a stray reindeer back (bonus points instead if the team is full again); miss one and the rest fade, with a new rally 2 gates later.",
+      "requestor": "Jeff",
+      "implementedAt": "2026-12-31T16:16:10Z",
+      "agentName": "Claude Code",
+      "llmModel": "claude-opus-5-5",
+      "notes": "Bells come from existing gates (no new random numbers); generated courses for 15 seeds are identical to the previous version. Gap bells sit 28% of the gap in from the ice or tree (same side as a runaway waiting in that gap), and bells between gates sit 24 above the line joining the gaps. Catch radius R+10. With bell-seeking aim, a test autopilot finished 59% of rallies; with rougher aim, 27%. The team never exceeded 3, and rallies started with 0 reindeer left. Fixed a ghost replay bug where a rescue and a rally finishing on the same step counted as one rejoin; the ghost now counts rejoins per step, and links stay v3. Edge arrow for the next bell off screen. Sanity check was medium (5 improvements in 24 hours, all requested this session). Thumbnail unchanged. Not verified in Safari."
+    },
+    {
+      "issueNumber": 633,
+      "issueUrl": "https://github.com/jeffholst/valley-of-ai/issues/633",
+      "runId": "run-20261231T174737Z-f55a45",
+      "description": "Tightened the pacing: tiers 2 to 5 now start at gates 5, 12, 22 and 34 (was 8, 20, 36 and 56), and losing a reindeer no longer slows the sleigh, so a hit never makes the game easier.",
+      "requestor": "Jeff",
+      "implementedAt": "2026-12-31T17:47:37Z",
+      "agentName": "Claude Code",
+      "llmModel": "claude-opus-5-6",
+      "notes": "Test bots, 400 runs per skill level: median run 39 to 33 s (novice), 53 to 42 s (casual), 59 to 47 s (skilled); median scores 185 to 200, 307 to 307, 296 to 312. New runs use v4 challenge links. v1 to v3 links keep the old course and speed rules for both racer and ghost; 180 old-link races matched the previous build step for step. The Daily course layout changes on release day. The sanity check was high (6 improvements in 24 hours); the repo owner explicitly overrode it for this issue. Thumbnail unchanged. Not verified in Safari."
+    },
+    {
+      "issueNumber": 635,
+      "issueUrl": "https://github.com/jeffholst/valley-of-ai/issues/635",
+      "runId": "run-20261231T183818Z-e4fc92",
+      "description": "Split the mute button into independent Music and Effects switches (in the menu and during a run, saved between visits), and limited music to active flight so the menu, tap-to-start and game over screens have none.",
+      "requestor": "Jeff",
+      "implementedAt": "2026-12-31T18:38:18Z",
+      "agentName": "Claude Code",
+      "llmModel": "claude-opus-5-6",
+      "notes": "Music and effects have separate gain nodes; the music one exists only during a run, so notes queued ahead are cut at the crash. Each run starts the tune from the beginning. Saves with the old mute on load with both switches off. Measured channel output in WebKit 26.5 and Chromium for menu, tap-to-start, flight, mid-run switching, game over and a second run. Simulation unchanged: old and new challenge links replay exactly. The sanity check was high (daily improvement limit); the repo owner explicitly overrode it for this issue. Thumbnail unchanged. Not checked by ear on a real iPhone."
+    },
+    {
+      "issueNumber": 637,
+      "issueUrl": "https://github.com/jeffholst/valley-of-ai/issues/637",
+      "runId": "run-20261231T185249Z-97ccec",
+      "description": "Added Race a ghost to the start and game over screens: race your best run, today's best Daily run or your last run on its own course, with a live score gap showing how far ahead or behind you are.",
+      "requestor": "Jeff",
+      "implementedAt": "2026-12-31T18:52:49Z",
+      "agentName": "Claude Code",
+      "llmModel": "claude-opus-5-6",
+      "notes": "Replays are kept in localStorage in the challenge-link format; bests set before this change have no replay and cannot be raced. The gap comes from re-flying the ghost's taps silently before the race; if that does not land on the recorded score (some older or altered links), the pill shows the ghost's final score as before. Physics and link format unchanged (v4). The friend-link button now reads Race your friend. The sanity check was high (daily improvement limit); the repo owner explicitly overrode it. Thumbnail unchanged. Tested in WebKit 26.5 and Chromium, not on a real iPhone."
+    },
+    {
+      "issueNumber": 639,
+      "issueUrl": "https://github.com/jeffholst/valley-of-ai/issues/639",
+      "runId": "run-20261231T192157Z-92d20f",
+      "description": "Added a Cheer meter, a long candy cane in the snow that drains as you fly and refills from new candy cane pickups, chimney deliveries, gifts and skims. When it empties, the sleigh tumbles down and the run ends, even with reindeer left.",
+      "requestor": "Jeff",
+      "implementedAt": "2026-12-31T19:21:57Z",
+      "agentName": "Claude Code",
+      "llmModel": "claude-opus-5-6",
+      "notes": "Full meter lasts about 12 s in tier 1, draining 8% faster per tier. Test bots, 500 runs each: runs ended by an empty meter were 39% novice, 28% casual, 9% skilled and 87% when ignoring pickups; median run 30 to 25 s, 34 to 28 s and 32 to 32 s. Candy canes come from gate positions, so no new random numbers and course layouts are unchanged. New links are v5; v1 to v4 links and saved ghosts keep their old rules with no meter, and those runs count toward no bests or the global board. Older best replays move to a Best before Cheer slot. The sanity check was high (daily improvement limit); the repo owner explicitly overrode it. Tested in WebKit 26.5 and Chromium, not on a real iPhone."
+    },
+    {
+      "issueNumber": 641,
+      "issueUrl": "https://github.com/jeffholst/valley-of-ai/issues/641",
+      "runId": "run-20261231T195341Z-1ac902",
+      "description": "Added racing against the top 10: new scores save their replay, the ghost picker lists the global board with Race buttons, and a Next rival button picks the lowest raceable score above your best.",
+      "requestor": "Jeff",
+      "implementedAt": "2026-12-31T19:53:41Z",
+      "agentName": "Claude Code",
+      "llmModel": "claude-opus-5-6",
+      "notes": "Needs the leaderboard_replays migration (nullable replay column, unique per app). Each replay is re-flown in the browser and is only raceable if it reproduces the listed score. Scores saved before this change have no replay. The sanity check was high (daily improvement limit); the repo owner explicitly overrode it. Tested in WebKit and Chromium, not on a real iPhone."
+    }
+  ]
+}

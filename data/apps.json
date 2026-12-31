@@ -151,6 +151,17 @@
         "agentName": "Claude Code",
         "llmModel": "claude-opus-5-6",
         "notes": "Needs the leaderboard_replays migration (nullable replay column, unique per app). Each replay is re-flown in the browser and is only raceable if it reproduces the listed score. Scores saved before this change have no replay. The sanity check was high (daily improvement limit); the repo owner explicitly overrode it. Tested in WebKit and Chromium, not on a real iPhone."
+      },
+      {
+        "issueNumber": 643,
+        "issueUrl": "https://github.com/jeffholst/valley-of-ai/issues/643",
+        "runId": "run-20261231T213842Z-78ec72",
+        "description": "Running out of Cheer now plays a full ending: the empty meter glows and rattles while the sleigh stalls and sputters, then it tumbles down, bounces and lies in the snow before the results or high-score prompt appear.",
+        "requestor": "Jeff",
+        "implementedAt": "2026-12-31T21:38:42Z",
+        "agentName": "Claude Code",
+        "llmModel": "claude-opus-5-6",
+        "notes": "The ending took about 3.7 s in tests (was 1.5 s) and runs on real time, so its length does not depend on screen refresh rate. The high-score prompt's wait now restarts when the results appear. A new personal best that ends this way says so in the stats line. Ordinary crashes keep the instant retry; simulation, scoring and links unchanged. The sanity check was high (daily improvement limit); the repo owner explicitly overrode it. Tested in Chromium only, not in Safari or on a real iPhone; the new sputter sound was not checked by ear."
       }
     ],
     "allowImprovements": true,
@@ -211,6 +222,11 @@
         "runId": "run-20261231T195341Z-1ac902",
         "path": "backups/run-20261231T195341Z-1ac902/index.html",
         "url": "/apps/2026/12/23/sleigh-dash/backups/run-20261231T195341Z-1ac902/index.html"
+      },
+      {
+        "runId": "run-20261231T213842Z-78ec72",
+        "path": "backups/run-20261231T213842Z-78ec72/index.html",
+        "url": "/apps/2026/12/23/sleigh-dash/backups/run-20261231T213842Z-78ec72/index.html"
       }
     ]
   },
