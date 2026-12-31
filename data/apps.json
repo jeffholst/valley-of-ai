@@ -184,6 +184,17 @@
         "agentName": "Claude Code",
         "llmModel": "claude-opus-5-6",
         "notes": "The shared leaderboard popup gained an opt-in voaLeaderboard.setWatcher hook (documented in shared.md); games that do not call it are unchanged. Only replays that reproduce the listed score can be watched. Watching saves and submits nothing; a high-score prompt still waiting opens after exit. Watching mid-run drops that run. The sanity check was high (daily improvement limit); the repo owner explicitly overrode it. Tested in Chromium, not in Safari or on a real iPhone."
+      },
+      {
+        "issueNumber": 647,
+        "issueUrl": "https://github.com/jeffholst/valley-of-ai/issues/647",
+        "runId": "run-20261231T223408Z-a65411",
+        "description": "Fixed the Watch buttons not appearing on the live high score board.",
+        "requestor": "Jeff",
+        "implementedAt": "2026-12-31T22:34:08Z",
+        "agentName": "Claude Code",
+        "llmModel": "claude-opus-5-6",
+        "notes": "The shared leaderboard is created after the shell's config loads, which on the live site is after the page's load event, so the game registered too early. The shell now fires voa-leaderboard-ready. Reproduced with a delayed config before the fix. Tested in Chromium, not in Safari."
       }
     ],
     "allowImprovements": true,
@@ -259,6 +270,11 @@
         "runId": "run-20261231T222844Z-b9cb0c",
         "path": "backups/run-20261231T222844Z-b9cb0c/index.html",
         "url": "/apps/2026/12/23/sleigh-dash/backups/run-20261231T222844Z-b9cb0c/index.html"
+      },
+      {
+        "runId": "run-20261231T223408Z-a65411",
+        "path": "backups/run-20261231T223408Z-a65411/index.html",
+        "url": "/apps/2026/12/23/sleigh-dash/backups/run-20261231T223408Z-a65411/index.html"
       }
     ]
   },

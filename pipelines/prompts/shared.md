@@ -470,10 +470,14 @@ if (window.voaLeaderboard) {
 // Called once per score with { player_name, score, replay }; replay is null if none was saved.
 // Return a function that starts playback, or null to show no Watch button. The board closes
 // before playback starts. Give the player a clear way to exit.
-window.voaLeaderboard?.setWatcher?.((entry) => {
-  const run = checkReplay(entry); // re-simulate it: replays are untrusted input
-  return run ? () => startWatching(run) : null;
-});
+const offerWatch = () =>
+  window.voaLeaderboard?.setWatcher?.((entry) => {
+    const run = checkReplay(entry); // re-simulate it: replays are untrusted input
+    return run ? () => startWatching(run) : null;
+  });
+offerWatch();
+// The shell is often ready only after the page's load event, so do not rely on `load`
+window.addEventListener('voa-leaderboard-ready', offerWatch);
 ```
 
 **`meta.json` — required fields for all games using `window.voaLeaderboard`:**

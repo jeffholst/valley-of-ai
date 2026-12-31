@@ -1827,6 +1827,8 @@
         lbWatcher = typeof fn === 'function' ? fn : null;
       },
     };
+    // The shell waits for its config, so it can be ready after the page's load event
+    window.dispatchEvent(new Event('voa-leaderboard-ready'));
 
     document.body.prepend(header);
     document.body.appendChild(footer);
