@@ -405,6 +405,10 @@
         border-color: #fca5a5;
         color: #fecaca;
       }
+      #overCause {
+        margin: 0;
+        font-weight: 700;
+      }
       #raceLine {
         font-weight: 800;
       }
@@ -519,6 +523,7 @@
         <div class="overlay" id="over" hidden>
           <div class="panel">
             <p id="overTitle">Crashed!</p>
+            <p id="overCause"></p>
             <div id="overScore">0</div>
             <p class="muted" id="overStats"></p>
             <p id="raceLine" hidden></p>
@@ -1193,6 +1198,7 @@
             cheerShown: CHEER_MAX, // eased value the meter draws
             cheerFlash: 0, // frames left of the refill glow
             starved: false, // the run ended on an empty meter
+            cause: '', // why the run ended, for the results
             fall: null, // the out-of-Cheer ending while it plays (see stepFall)
             shield: false,
             slowT: 0,
@@ -1404,9 +1410,10 @@
 
         /**
          * The sleigh or a reindeer touched a hazard. A shield absorbs one hit; failing
-         * that the rearmost reindeer is lost; with none left the run ends.
+         * that the rearmost reindeer is lost; with none left the run ends, and `cause`
+         * is what the results give as the reason.
          */
-        function hitHazard() {
+        function hitHazard(cause) {
           if (run.inv > 0) return;
           const wx = run.dist + SX;
           if (run.shield) {
@@ -1435,6 +1442,7 @@
             shake = 8;
             return;
           }
+          run.cause = cause;
           crash();
         }
 
@@ -1504,7 +1512,7 @@
           }
 
           // Ground: fatal unless shielded/invulnerable (flyStep already clamps position)
-          if (y >= GROUND - R) hitHazard();
+          if (y >= GROUND - R) hitHazard('You flew into the snow');
           if (state !== 'play') return;
 
           // Gates: ice pillar above, pine tree below
@@ -1518,7 +1526,7 @@
               const hitIce = y - R < g.top - 4;
               const hitPine = feet > g.bot && Math.abs(wx - mid) < halfW + R * 0.5;
               if (hitIce || hitPine) {
-                hitHazard();
+                hitHazard(hitIce ? 'You hit an icicle' : 'You hit a pine tree');
                 if (state !== 'play') return;
               }
               let clear = y - R - g.top;
@@ -1547,7 +1555,7 @@
               const roofY = GROUND - 58 - 38 * Math.max(0, 1 - Math.abs(wx - mid) / (h.w / 2));
               const onChimney = Math.abs(wx - chx) < 7 + R * 0.6 && y + R * 0.85 > chTop;
               if (y + R * 0.85 > roofY || onChimney) {
-                hitHazard();
+                hitHazard(onChimney ? 'You hit a chimney' : 'You hit a rooftop');
                 if (state !== 'play') return;
               }
             }
@@ -1577,7 +1585,7 @@
               const dd = Math.hypot(wx - d.x, y - d.y) - (R + 15);
               d.near = Math.min(d.near, dd);
               if (dd < 0) {
-                hitHazard();
+                hitHazard('You hit a drone bot');
                 if (state !== 'play') return;
               }
               if (d.x < wx - 40) {
@@ -1586,7 +1594,7 @@
               }
             }
             if (chainHits(d.x, d.y, 15)) {
-              hitHazard();
+              hitHazard('You hit a drone bot');
               if (state !== 'play') return;
             }
           }
@@ -1606,7 +1614,7 @@
               const dd = Math.hypot(wx - b.x, y - b.y) - (R + 12);
               b.near = Math.min(b.near, dd);
               if (dd < 0) {
-                hitHazard();
+                hitHazard('A snowball hit you');
                 if (state !== 'play') return;
               }
               if (b.x < wx - 40) {
@@ -1615,7 +1623,7 @@
               }
             }
             if (chainHits(b.x, b.y, 12)) {
-              hitHazard();
+              hitHazard('A snowball hit you');
               if (state !== 'play') return;
             }
           }
@@ -1691,6 +1699,7 @@
           // Out of Cheer: checked after every pickup, so a last-moment catch still counts
           if (run.rules.cheer && run.cheer <= 0) {
             run.starved = true;
+            run.cause = 'Your Cheer meter ran out';
             crash();
             return;
           }
@@ -1987,13 +1996,12 @@
 
         function showGameOver(fresh) {
           $('overTitle').textContent = fresh.all && run.score > 0 ? 'New personal best!' : run.starved ? 'Out of Cheer!' : 'Crashed!';
+          $('overCause').textContent = run.cause;
           $('overScore').textContent = run.score.toLocaleString();
           $('overStats').textContent =
             `Tier ${run.tier + 1} \u00b7 ${run.passed} gates \u00b7 ${run.gifts} gifts \u00b7 ` +
             `${run.deliveries} deliveries \u00b7 best combo x${run.bestMult}` +
-            (run.rescued ? ` \u00b7 ${run.rescued} rescued` : '') +
-            // The title gives the cause of the crash unless a new best takes its place
-            (run.starved && fresh.all ? ' \u00b7 ran out of Cheer' : '');
+            (run.rescued ? ` \u00b7 ${run.rescued} rescued` : '');
           const line = $('raceLine');
           if (run.ghost) {
             const won = run.score > run.ghost.score;
