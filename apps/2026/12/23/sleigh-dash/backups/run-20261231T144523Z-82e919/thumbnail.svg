@@ -1,0 +1,190 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#070b1f"/>
+      <stop offset="0.55" stop-color="#16245c"/>
+      <stop offset="1" stop-color="#3a4f9a"/>
+    </linearGradient>
+    <linearGradient id="ice" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7dd3fc"/>
+      <stop offset="0.5" stop-color="#e0f2fe"/>
+      <stop offset="1" stop-color="#38bdf8"/>
+    </linearGradient>
+    <linearGradient id="pine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#15803d"/>
+      <stop offset="1" stop-color="#0f5132"/>
+    </linearGradient>
+    <linearGradient id="snow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f8fbff"/>
+      <stop offset="1" stop-color="#a9c3ee"/>
+    </linearGradient>
+    <linearGradient id="sleigh" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f43f5e"/>
+      <stop offset="1" stop-color="#9f1239"/>
+    </linearGradient>
+    <radialGradient id="moonGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fef9c3" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#fef9c3" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-50%" width="160%" height="200%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="2.5"/>
+    </filter>
+  </defs>
+
+  <!-- Night sky -->
+  <rect x="0" y="0" width="800" height="450" fill="url(#sky)"/>
+  <g fill="#ffffff">
+    <rect x="40" y="30" width="2" height="2" opacity="0.8"/>
+    <rect x="120" y="150" width="2" height="2" opacity="0.6"/>
+    <rect x="210" y="60" width="1.5" height="1.5" opacity="0.9"/>
+    <rect x="300" y="200" width="2" height="2" opacity="0.5"/>
+    <rect x="420" y="40" width="2" height="2" opacity="0.8"/>
+    <rect x="500" y="170" width="1.5" height="1.5" opacity="0.7"/>
+    <rect x="610" y="210" width="2" height="2" opacity="0.6"/>
+    <rect x="745" y="150" width="2" height="2" opacity="0.8"/>
+    <rect x="160" y="250" width="1.5" height="1.5" opacity="0.6"/>
+    <rect x="560" y="80" width="1.5" height="1.5" opacity="0.7"/>
+  </g>
+
+  <!-- Moon -->
+  <circle cx="640" cy="84" r="70" fill="url(#moonGlow)"/>
+  <circle cx="640" cy="84" r="26" fill="#fef9c3"/>
+  <circle cx="632" cy="77" r="5" fill="#cbd5e1" opacity="0.4"/>
+
+  <!-- Valley of AI mountain: twin peaks with a guiding star -->
+  <path d="M420 414 L560 200 L620 286 L700 170 L860 414 Z" fill="#243a7a"/>
+  <path d="M560 200 L538 240 L556 232 L570 246 L584 238 Z" fill="#e2e8f0"/>
+  <path d="M700 170 L672 214 L692 205 L708 220 L728 208 Z" fill="#e2e8f0"/>
+  <path d="M620 238 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3 Z" fill="#fde68a" filter="url(#glow)"/>
+
+  <!-- Hills -->
+  <path d="M0 340 Q120 300 240 334 T480 330 T800 322 V450 H0 Z" fill="#2b4185"/>
+  <path d="M0 378 Q160 350 320 376 T640 368 T800 374 V450 H0 Z" fill="#5d76b8"/>
+  <g fill="#1e3a5f">
+    <path d="M60 384 l9 -34 9 34 Z"/>
+    <path d="M250 388 l9 -34 9 34 Z"/>
+    <path d="M700 386 l9 -34 9 34 Z"/>
+  </g>
+
+  <!-- Wind gust zone -->
+  <rect x="560" y="0" width="90" height="414" fill="#bae6fd" opacity="0.08"/>
+  <g fill="none" stroke="#e0f2fe" stroke-opacity="0.55" stroke-width="3" stroke-linecap="round">
+    <path d="M585 150 l8 -12 8 12"/>
+    <path d="M620 250 l8 -12 8 12"/>
+    <path d="M585 330 l8 -12 8 12"/>
+  </g>
+
+  <!-- Gate 1: ice pillar and pine -->
+  <rect x="300" y="-10" width="52" height="150" rx="7" fill="url(#ice)"/>
+  <path d="M300 136 l6.5 26 6.5 -26 6.5 22 6.5 -22 6.5 26 6.5 -26 6.5 22 6.5 -22 Z" fill="url(#ice)"/>
+  <rect x="307" y="0" width="4" height="126" fill="#ffffff" opacity="0.55"/>
+  <rect x="322" y="402" width="8" height="14" fill="#5b3a1e"/>
+  <path d="M326 300 L358 414 H294 Z" fill="url(#pine)"/>
+  <path d="M326 300 L347 352 H305 Z" fill="url(#pine)"/>
+  <path d="M326 300 l8 18 -8 -5 -8 5 Z" fill="#f1f5f9"/>
+
+  <!-- Gate 2 -->
+  <rect x="690" y="-10" width="52" height="96" rx="7" fill="url(#ice)"/>
+  <path d="M690 82 l6.5 26 6.5 -26 6.5 22 6.5 -22 6.5 26 6.5 -26 6.5 22 6.5 -22 Z" fill="url(#ice)"/>
+  <rect x="712" y="402" width="8" height="14" fill="#5b3a1e"/>
+  <path d="M716 248 L752 414 H680 Z" fill="url(#pine)"/>
+  <path d="M716 248 L740 320 H692 Z" fill="url(#pine)"/>
+  <path d="M716 248 l9 22 -9 -6 -9 6 Z" fill="#f1f5f9"/>
+
+  <!-- House with chimney and delivered present -->
+  <rect x="468" y="330" width="11" height="32" fill="#7c2d12"/>
+  <rect x="466" y="326" width="15" height="5" fill="#f8fafc"/>
+  <rect x="424" y="370" width="62" height="46" fill="#9f1239"/>
+  <path d="M414 372 L455 338 L496 372 Z" fill="#f8fafc"/>
+  <path d="M422 372 L455 346 L488 372 Z" fill="#475569"/>
+  <rect x="432" y="381" width="13" height="13" fill="#fde047"/>
+  <rect x="466" y="381" width="13" height="13" fill="#fde047"/>
+  <rect x="449" y="394" width="11" height="22" fill="#3f1d0b"/>
+  <rect x="468" y="296" width="11" height="11" fill="#ef4444"/>
+  <text x="474" y="282" text-anchor="middle" font-family="ui-rounded, system-ui, sans-serif" font-size="15" font-weight="900" fill="#86efac" stroke="#050816" stroke-width="3" paint-order="stroke">Delivered! +15</text>
+
+  <!-- Snowball and drone bot -->
+  <path d="M556 178 h20 M560 188 h26" stroke="#ffffff" stroke-opacity="0.5" stroke-width="2"/>
+  <circle cx="544" cy="183" r="11" fill="#dbeafe"/>
+  <path d="M592 286 h26" stroke="#94a3b8" stroke-width="2"/>
+  <rect x="586" y="282" width="14" height="3" fill="#cbd5e1"/>
+  <rect x="610" y="282" width="14" height="3" fill="#cbd5e1"/>
+  <rect x="594" y="287" width="22" height="16" rx="5" fill="#334155"/>
+  <circle cx="602" cy="295" r="4" fill="#ef4444"/>
+
+  <!-- Gifts and power-up -->
+  <g>
+    <rect x="316" y="266" width="20" height="17" rx="3" fill="#3b82f6"/>
+    <rect x="324" y="266" width="4" height="17" fill="#fde68a"/>
+    <rect x="316" y="272" width="20" height="4" fill="#fde68a"/>
+    <circle cx="322" cy="263" r="3.5" fill="#fde68a"/>
+    <circle cx="330" cy="263" r="3.5" fill="#fde68a"/>
+  </g>
+  <circle cx="520" cy="120" r="24" fill="#fde68a" opacity="0.35" filter="url(#soft)"/>
+  <circle cx="520" cy="120" r="16" fill="#0f172a" stroke="#fde68a" stroke-width="2.5"/>
+  <rect x="514" y="114" width="12" height="13" rx="3" fill="#f59e0b"/>
+  <rect x="517" y="117" width="6" height="7" fill="#fef08a"/>
+  <path d="M515 114 a5 5 0 0 1 10 0" fill="none" stroke="#fde68a" stroke-width="2"/>
+
+  <!-- Sparkle trail -->
+  <g fill="#fde68a">
+    <circle cx="90" cy="262" r="2" opacity="0.4"/>
+    <circle cx="112" cy="254" r="2" opacity="0.55"/>
+    <circle cx="134" cy="247" r="2.2" opacity="0.7"/>
+    <circle cx="156" cy="241" r="2.4" opacity="0.85"/>
+    <circle cx="176" cy="236" r="2.6"/>
+  </g>
+
+  <!-- Santa's sleigh (scaled up) -->
+  <g transform="translate(222 222) rotate(-10) scale(1.9)">
+    <path d="M-22 14 H14 Q26 14 25 3 M-12 14 V8 M8 14 V8" fill="none" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="-12" cy="-6" r="9" fill="#92400e"/>
+    <circle cx="4" cy="-6" r="8" fill="#dc2626"/>
+    <circle cx="7" cy="-17" r="5.5" fill="#fed7aa"/>
+    <path d="M3 -13 a5 5 0 0 0 10 0 Z" fill="#ffffff"/>
+    <path d="M1 -19 L13 -20 L-3 -30 Z" fill="#dc2626"/>
+    <rect x="1" y="-21" width="12" height="3" fill="#ffffff"/>
+    <circle cx="-3" cy="-30" r="3" fill="#ffffff"/>
+    <path d="M-24 -12 Q-22 9 -8 9 H12 Q24 9 23 -5 Q15 0 4 0 H-10 Q-18 0 -18 -12 Z" fill="url(#sleigh)"/>
+    <path d="M-18 4 H18" stroke="#fbbf24" stroke-width="1.6"/>
+    <circle cx="0" cy="-4" r="30" fill="#fde68a" fill-opacity="0.12" stroke="#fde68a" stroke-opacity="0.9" stroke-width="1.6"/>
+  </g>
+  <text x="232" y="150" text-anchor="middle" font-family="ui-rounded, system-ui, sans-serif" font-size="20" font-weight="900" fill="#fbbf24" stroke="#050816" stroke-width="4" paint-order="stroke">SKIM x3  +6</text>
+
+  <!-- Snowy ground -->
+  <path d="M0 414 Q200 406 400 414 T800 412 V450 H0 Z" fill="url(#snow)"/>
+
+  <!-- Snowflakes -->
+  <g fill="#ffffff" opacity="0.8">
+    <circle cx="70" cy="110" r="2.5"/>
+    <circle cx="180" cy="330" r="2"/>
+    <circle cx="390" cy="180" r="2.5"/>
+    <circle cx="450" cy="60" r="1.8"/>
+    <circle cx="660" cy="300" r="2.2"/>
+    <circle cx="770" cy="60" r="2.4"/>
+    <circle cx="400" cy="300" r="1.6"/>
+  </g>
+
+  <!-- HUD -->
+  <text x="22" y="56" font-family="ui-rounded, system-ui, sans-serif" font-size="46" font-weight="900" fill="#ffffff" stroke="#050816" stroke-opacity="0.5" stroke-width="3" paint-order="stroke">247</text>
+  <rect x="22" y="68" width="44" height="24" rx="12" fill="#fbbf24"/>
+  <text x="44" y="85" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="800" fill="#1f1300">x3</text>
+  <rect x="74" y="68" width="62" height="24" rx="12" fill="#0f172a" fill-opacity="0.7" stroke="#ffffff" stroke-opacity="0.3"/>
+  <text x="105" y="85" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="800" fill="#ffffff">Tier 4</text>
+  <rect x="144" y="68" width="62" height="24" rx="12" fill="#0f172a" fill-opacity="0.7" stroke="#ffffff" stroke-opacity="0.3"/>
+  <text x="175" y="85" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="800" fill="#ffffff">Shield</text>
+
+  <!-- Title -->
+  <text x="778" y="438" text-anchor="end" font-family="ui-rounded, 'SF Pro Rounded', system-ui, sans-serif" font-size="40" font-weight="900" filter="url(#glow)"><tspan fill="#e11d48">Sleigh </tspan><tspan fill="#fbbf24">Dash</tspan></text>
+
+  <!-- Corner accents -->
+  <path d="M14 430 V436 H40" fill="none" stroke="#e11d48" stroke-width="4" stroke-linecap="round"/>
+  <path d="M786 20 V14 H760" fill="none" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
+</svg>
