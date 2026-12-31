@@ -63,6 +63,17 @@
         "agentName": "Claude Code",
         "llmModel": "claude-opus-5-5",
         "notes": "Tuned from the issue values after measuring in game: vertical drag 0.7 (issue: about 0.8) and bend ease 35% per step (issue: 20%). Over 1,500 frames vs #620: sharp bends (>57 deg) 17.7% -> 0%, max bend 125 -> 50 deg, max tilt flip 130 -> 29 deg/frame, max node jump 36.9 -> 20.7, narrowest chain 35.6 -> 54.1; rope length exactly 32. Removed the flight-path trail (startTrail/pushTrail/chainOf, TRAIL_MAX) that only the old placement used. Only drones and snowballs hit the chain. Ghost replays unchanged (recorded losses). Not verified in Safari."
+      },
+      {
+        "issueNumber": 624,
+        "issueUrl": "https://github.com/jeffholst/valley-of-ai/issues/624",
+        "runId": "run-20261231T152652Z-e6f68d",
+        "description": "Hitched the reindeer rope to the sleigh's rear (with a 26-unit first link) so the sleigh no longer covers the first reindeer, and nudged the sleigh slightly right on phones so the longer chain stays on screen.",
+        "requestor": "Jeff",
+        "implementedAt": "2026-12-31T15:26:52Z",
+        "agentName": "Claude Code",
+        "llmModel": "claude-opus-5-5",
+        "notes": "Measured over 5 autopilot runs: first reindeer covered by the sleigh by more than 20% in 100% of frames before, 0% after (average overlap 39% to 3.6%, worst frame 52.8% to 15.2%). Whole chain on screen at 390px in 99.6% of frames. Minimum camera offset 116 to 124 costs about 4% of the view ahead on phones and nothing on tablet, landscape or desktop. CHAIN_REACH widened to match the longer chain. Hits caused by the chain 2 to 3 across 5 runs (noise). Ghost replays exact. Thumbnail unchanged. Not verified in Safari."
       }
     ],
     "allowImprovements": true,
@@ -83,6 +94,11 @@
         "runId": "run-20261231T151438Z-467b33",
         "path": "backups/run-20261231T151438Z-467b33/index.html",
         "url": "/apps/2026/12/23/sleigh-dash/backups/run-20261231T151438Z-467b33/index.html"
+      },
+      {
+        "runId": "run-20261231T152652Z-e6f68d",
+        "path": "backups/run-20261231T152652Z-e6f68d/index.html",
+        "url": "/apps/2026/12/23/sleigh-dash/backups/run-20261231T152652Z-e6f68d/index.html"
       }
     ]
   },

@@ -489,7 +489,11 @@
         const REIN_DRAG_Y = 0.7; // share of vertical velocity a reindeer keeps each step
         const REIN_BEND = 20 / 57.3; // rope joints bent past this (radians) ease back
         const REIN_BEND_EASE = 0.35; // share of the excess bend removed each step
-        const CHAIN_REACH = REIN_GAP * REIN_START + 40; // how far behind the sleigh hazards still matter
+        const REIN_HITCH_X = 22; // rope hitch: this far behind the sleigh's centre...
+        const REIN_HITCH_Y = 4; // ...and this far below it
+        const REIN_HITCH_LEN = 26; // rope from the hitch to the first reindeer
+        // How far behind the sleigh hazards still matter
+        const CHAIN_REACH = REIN_HITCH_X + REIN_HITCH_LEN + REIN_GAP * (REIN_START - 1) + 40;
 
         /* ---------------- Small utilities ---------------- */
         const $ = (id) => document.getElementById(id);
@@ -865,9 +869,10 @@
         /** A fresh reindeer team in level flight behind a sleigh at (dist + SX, 300). */
         function makeChain(n) {
           const out = [];
+          const y = 300 + REIN_HITCH_Y;
           for (let k = 1; k <= n; k++) {
-            const x = SX - k * REIN_GAP;
-            out.push({ x, y: 300, px: x, py: 300, dx: 1, dy: 0 });
+            const x = SX - REIN_HITCH_X - REIN_HITCH_LEN - (k - 1) * REIN_GAP;
+            out.push({ x, y, px: x, py: y, dx: 1, dy: 0 });
           }
           return out;
         }
@@ -875,14 +880,16 @@
         /**
          * Advance a flyer's reindeer by one step with simple rope physics. Each reindeer
          * coasts on its own momentum (Verlet integration with drag), then is put back
-         * exactly REIN_GAP from the one ahead of it (the sleigh for the first). A joint
-         * bent sharper than REIN_BEND eases back a little each step, so the chain trails
-         * in smooth curves instead of copying every corner of the sleigh's flight. Ghost
-         * replays use recorded loss steps, so this cannot desync them.
+         * exactly REIN_GAP from the one ahead of it (the first hangs REIN_HITCH_LEN from
+         * the sleigh's rear hitch). A joint bent sharper than REIN_BEND eases back a little
+         * each step, so the chain trails in smooth curves instead of copying every corner
+         * of the sleigh's flight. Ghost replays use recorded loss steps, so this cannot
+         * desync them.
          */
         function stepChain(o) {
-          let hx = o.dist + SX;
-          let hy = o.y;
+          let hx = o.dist + SX - REIN_HITCH_X; // the rope starts at the sleigh's rear hitch
+          let hy = o.y + REIN_HITCH_Y;
+          let link = REIN_HITCH_LEN;
           let bx = -1; // backward direction of the segment ahead (level for the sleigh)
           let by = 0;
           for (const n of o.chain) {
@@ -903,8 +910,9 @@
               dx = bx * c - by * sn;
               dy = bx * sn + by * c;
             }
-            n.x = hx + dx * REIN_GAP;
-            n.y = clamp(hy + dy * REIN_GAP, R + 4, GROUND - REIN_R);
+            n.x = hx + dx * link;
+            n.y = clamp(hy + dy * link, R + 4, GROUND - REIN_R);
+            link = REIN_GAP;
             n.dx = -dx; // facing: towards the one ahead (used for tilt)
             n.dy = -dy;
             bx = dx;
@@ -1477,7 +1485,7 @@
           canvas.height = Math.max(1, Math.round(rect.height * dpr));
           scale = canvas.height / H;
           VW = canvas.width / scale;
-          camX = clamp(VW * 0.28, 116, 240); // room for the reindeer chain behind the sleigh
+          camX = clamp(VW * 0.28, 124, 240); // room for the reindeer chain behind the sleigh
         }
 
         // Fixed starfield and snowfall (purely decorative, not part of the sim)
@@ -2014,7 +2022,7 @@
           ctx.strokeStyle = '#fbbf24';
           ctx.lineWidth = 1.5;
           ctx.beginPath();
-          ctx.moveTo(sleighX - 20, sleighY + 6);
+          ctx.moveTo(sleighX - REIN_HITCH_X, sleighY + REIN_HITCH_Y);
           for (let k = 0; k < pts.length; k++) ctx.lineTo(pts[k].sx + 9, pts[k].y + bob(k) - 1);
           ctx.stroke();
           ctx.restore();
