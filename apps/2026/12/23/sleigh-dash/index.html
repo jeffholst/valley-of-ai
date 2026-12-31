@@ -592,6 +592,8 @@
         const CHEER_DRAIN = 0.14; // lost per step in tier 1 (a full meter lasts about 12 s)
         const CHEER_RAMP = 0.08; // extra drain per tier above the first, as a share of CHEER_DRAIN
         const CHEER_LOW = 25; // below this the warnings start
+        const STALL_MS = 1100; // out of Cheer: how long the sleigh sputters before it drops
+        const DOWN_MS = 1200; // and how long it lies in the snow before the results show
         const CHEER_CANE = 30;
         const CHEER_DELIVERY = 18;
         const CHEER_GIFT = 10;
@@ -947,6 +949,11 @@
             tone(659, ac.currentTime, 0.16, 'sine', 0.13);
             tone(494, ac.currentTime + 0.14, 0.22, 'sine', 0.13);
           },
+          sputter: (i) => {
+            if (!ac) return;
+            tone(330 - i * 70, ac.currentTime, 0.2, 'square', 0.07, 150 - i * 30);
+            noise(0.09, 0.1);
+          },
           fall: () => ac && tone(880, ac.currentTime, 0.9, 'triangle', 0.16, 110),
           crash: () => {
             if (!ac) return;
@@ -1157,7 +1164,7 @@
         let lastMode = 'daily'; // mode of the most recent run, for Retry
         let particles = [];
         let floaters = [];
-        let banner = null; // { text, sub, t }
+        let banner = null; // { text, sub, t, y?, hold? }
         let shake = 0;
         let flyoffs = []; // detached reindeer tumbling away (cosmetic only)
 
@@ -1186,6 +1193,7 @@
             cheerShown: CHEER_MAX, // eased value the meter draws
             cheerFlash: 0, // frames left of the refill glow
             starved: false, // the run ended on an empty meter
+            fall: null, // the out-of-Cheer ending while it plays (see stepFall)
             shield: false,
             slowT: 0,
             cocoaT: 0,
@@ -1846,12 +1854,11 @@
           syncMusic();
           const wx = run.dist + SX;
           if (run.starved) {
-            // The magic runs out: a last hop, the reindeer scatter, and the sleigh tumbles down
-            run.vy = -6;
-            for (const d of run.chain) flyoffs.push({ x: d.x, y: d.y, vx: -1.2, vy: -4.5, spin: 0, t: 0, ghostly: false });
-            burst(wx, run.y, '#fde68a', 16, 3);
-            banner = { text: 'OUT OF CHEER!', sub: 'The magic ran out', t: 0 };
-            sfx.fall();
+            // The sleigh stalls, tumbles down and lands before the results show (see stepFall)
+            run.fall = { phase: 'stall', t: 0, coughs: 0, smokeT: 0, bounced: false, fresh: null };
+            // Below a high sleigh, so the text does not cover it
+            banner = { text: 'OUT OF CHEER!', sub: 'Your Cheer meter hit empty', t: 0, hold: true, y: run.y < 260 ? 380 : 150 };
+            buzz([30, 60, 30, 60, 30]);
           } else {
             crashLanding(wx, run.y);
           }
@@ -1895,10 +1902,69 @@
           $('btnRetry').disabled = $('btnOverGhosts').disabled = !!scorePrompt;
           $('btnEnter').hidden = !scorePrompt;
 
+          if (run.fall) {
+            run.fall.fresh = fresh; // stepFall shows the results once the sleigh has landed
+            return;
+          }
           const finished = run;
           setTimeout(() => {
             if (run === finished && state === 'dead') showGameOver(fresh);
-          }, run.starved ? 1500 : 450);
+          }, 450);
+        }
+
+        /**
+         * The out-of-Cheer ending, in real time so it lasts as long on any screen: the sleigh
+         * stalls and sputters over the empty meter, tumbles down, bounces once, and lies in the
+         * snow for a moment. Only then do the results (and any high-score prompt) appear.
+         */
+        function stepFall(dt) {
+          const f = run.fall;
+          const n = dt / STEP_MS;
+          const wx = run.dist + SX;
+          f.t += dt;
+          if (f.phase === 'stall') {
+            if (f.coughs < 3 && f.t >= 100 + f.coughs * 330) {
+              sfx.sputter(f.coughs++);
+              for (let i = 0; i < 5; i++) puff(wx - 18, run.y + 8);
+            }
+            if (f.t < STALL_MS) return;
+            // The last of the magic goes: the reindeer scatter and the sleigh drops
+            f.phase = 'drop';
+            run.vy = -5;
+            for (const d of run.chain) flyoffs.push({ x: d.x, y: d.y, vx: -1.2, vy: -4.5, spin: 0, t: 0, ghostly: false });
+            burst(wx, run.y, '#fde68a', 16, 3);
+            sfx.fall();
+          } else if (f.phase === 'drop') {
+            run.vy = Math.min(12, run.vy + 0.45 * n);
+            run.y = Math.min(GROUND - 8, run.y + run.vy * n);
+            run.deadSpin += 0.16 * n;
+            f.smokeT += dt;
+            if (f.smokeT >= 50) {
+              f.smokeT = 0;
+              puff(wx, run.y);
+            }
+            if (run.vy <= 0 || run.y < GROUND - 8) return;
+            if (!f.bounced) {
+              f.bounced = true;
+              run.vy = -5;
+              crashLanding(wx, run.y);
+            } else {
+              f.phase = 'down';
+              f.t = 0;
+              burst(wx, run.y, '#ffffff', 14, 3);
+            }
+          } else if (f.phase === 'down' && f.t >= DOWN_MS) {
+            f.phase = 'done';
+            if (banner) banner.hold = false;
+            // Restart the prompt's wait, so the results are seen before it opens
+            if (scorePrompt) scorePrompt.crashedAt = performance.now();
+            showGameOver(f.fresh);
+          }
+        }
+
+        /** A puff of grey smoke from the stalled sleigh. */
+        function puff(x, y) {
+          particles.push({ x, y, vx: -0.5 - Math.random(), vy: -0.8 - Math.random() * 0.8, life: 34, color: '#94a3b8', r: 3 + Math.random() * 4 });
         }
 
         function renderBests(el, fresh) {
@@ -1925,7 +1991,9 @@
           $('overStats').textContent =
             `Tier ${run.tier + 1} \u00b7 ${run.passed} gates \u00b7 ${run.gifts} gifts \u00b7 ` +
             `${run.deliveries} deliveries \u00b7 best combo x${run.bestMult}` +
-            (run.rescued ? ` \u00b7 ${run.rescued} rescued` : '');
+            (run.rescued ? ` \u00b7 ${run.rescued} rescued` : '') +
+            // The title gives the cause of the crash unless a new best takes its place
+            (run.starved && fresh.all ? ' \u00b7 ran out of Cheer' : '');
           const line = $('raceLine');
           if (run.ghost) {
             const won = run.score > run.ghost.score;
@@ -2475,7 +2543,14 @@
           const fill = (len * run.cheerShown) / CHEER_MAX;
           const low = run.cheer < CHEER_LOW;
           const pulse = low ? 0.5 + 0.5 * Math.sin(idle * 0.2) : 0;
+          const out = run.starved;
           ctx.save();
+          if (out) {
+            // Empty: a red glow, and a rattle while the sleigh stalls
+            ctx.shadowColor = '#fb7185';
+            ctx.shadowBlur = (12 + pulse * 18) * scale;
+            if (run.fall && run.fall.phase === 'stall') ctx.translate(Math.sin(idle * 1.1) * 3, 0);
+          }
           ctx.beginPath();
           ctx.arc(x, y - hook, hook, -Math.PI / 2, Math.PI / 2, true);
           ctx.lineTo(end, y);
@@ -2483,6 +2558,7 @@
           ctx.lineWidth = 20;
           ctx.strokeStyle = run.cheerFlash > 0 ? '#fbbf24' : low ? `rgba(225,29,72,${0.55 + pulse * 0.45})` : '#1e293b';
           ctx.stroke();
+          ctx.shadowBlur = 0;
           ctx.lineWidth = 15;
           ctx.strokeStyle = low ? '#4c0519' : '#475569';
           ctx.stroke();
@@ -2500,8 +2576,9 @@
             ctx.stroke();
           }
           ctx.restore();
-          const label = run.starved ? 'OUT OF CHEER' : low ? 'CHEER LOW! Grab a candy cane' : 'CHEER';
-          drawText(label, x + 22, 570, 13 * big, low ? '#fecaca' : '#ffffff', 'left');
+          const label = out ? 'CHEER: EMPTY' : low ? 'CHEER LOW! Grab a candy cane' : 'CHEER';
+          // Once empty, the label moves clear of where the sleigh lands
+          drawText(label, out ? Math.max(x + 22, camX + 38) : x + 22, 570, (out ? 17 : 13) * big, low ? '#fecaca' : '#ffffff', 'left');
           if (run.cheerFlash > 0) run.cheerFlash--;
         }
 
@@ -2857,6 +2934,13 @@
             if (sx > -50 && sx < VW + 50) drawBall(b, sx);
           }
 
+          // Out of Cheer: dim the world so the falling sleigh and the empty meter stand out
+          if (run.fall) {
+            run.fall.dim = Math.min(0.5, (run.fall.dim || 0) + 0.03);
+            ctx.fillStyle = `rgba(2,6,23,${run.fall.dim})`;
+            ctx.fillRect(-20, -20, VW + 40, H + 40);
+          }
+
           // Particles
           for (const p of particles) {
             ctx.globalAlpha = clamp(p.life / 20, 0, 1);
@@ -2969,15 +3053,22 @@
             const blink = run.inv > 0 && Math.floor(run.inv / 5) % 2 === 0;
             drawChain(camX, run.y, onScreen(run.chain), blink ? 0.35 : 1, noBob);
             drawSleigh(camX, run.y, clamp(run.vy * 0.05, -0.5, 0.7), blink ? 0.35 : 1, run.shield);
+          } else if (state === 'dead' && run.fall) {
+            const f = run.fall;
+            if (f.phase === 'stall') {
+              // Nose up, shuddering after each cough
+              const jolt = Math.sin(f.t * 0.05) * 5 * (1 - (((f.t + 230) % 330) / 330));
+              drawChain(camX, run.y + jolt, onScreen(run.chain), 1, (k) => jolt * (0.7 - k * 0.2));
+              drawSleigh(camX, run.y + jolt, -0.3 * Math.min(1, f.t / 400) + jolt * 0.02, 1, false);
+            } else {
+              const landed = f.phase !== 'drop';
+              drawSleigh(camX, run.y, landed ? 2.4 : run.deadSpin - 0.3, 1, false);
+            }
           } else if (state === 'dead') {
             run.deadSpin += 0.18;
             run.vy = Math.min(12, run.vy + 0.5);
             run.y = Math.min(GROUND - 8, run.y + run.vy);
             drawSleigh(camX, run.y, run.y >= GROUND - 8 ? 2.4 : run.deadSpin, 1, false);
-            if (run.starved && !run.landed && run.y >= GROUND - 8) {
-              run.landed = true;
-              crashLanding(run.dist + SX, run.y);
-            }
           }
 
           // Floating score text
@@ -3009,8 +3100,9 @@
           if (banner) {
             const a = banner.t < 12 ? banner.t / 12 : clamp((130 - banner.t) / 20, 0, 1);
             ctx.globalAlpha = a;
-            drawText(banner.text, VW / 2, 150, 34, '#fbbf24');
-            drawText(banner.sub, VW / 2, 178, 16, '#ffffff');
+            const by = banner.y || 150;
+            drawText(banner.text, VW / 2, by, 34, '#fbbf24');
+            drawText(banner.sub, VW / 2, by + 28, 16, '#ffffff');
             ctx.globalAlpha = 1;
           }
           ctx.restore();
@@ -3048,7 +3140,7 @@
           if (run) for (const r of run.rescues) if (!r.done) r.t += 1;
           for (const f of floaters) f.t += 1;
           floaters = floaters.filter((f) => f.t < 55);
-          if (banner && ++banner.t > 130) banner = null;
+          if (banner && !(banner.hold && banner.t >= 12) && ++banner.t > 130) banner = null;
         }
 
         function updateHud() {
@@ -3106,6 +3198,7 @@
             }
             updateHud();
           }
+          if (state === 'dead' && run.fall) stepFall(dt);
           maybeOpenScorePrompt(t);
           animate(steps);
           draw();
