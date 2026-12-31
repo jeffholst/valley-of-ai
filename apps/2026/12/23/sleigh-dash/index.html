@@ -413,7 +413,7 @@
             <ul class="how">
               <li><b>Tap / Space</b> to lift. Thread the gaps between icicles and pines.</li>
               <li>
-                Your <b>3 reindeer</b> add speed and act as spare lives. A hit knocks the last
+                Your <b>3 reindeer</b> are your spare lives. A hit knocks the last
                 one loose; it waits a few gates ahead, so <b>catch it</b> to win it back. Crash
                 with none left and the run is over.
               </li>
@@ -489,7 +489,13 @@
         const MULT_HOLD = 420; // steps a multiplier level lasts without a new skim
 
         /** Difficulty tiers, indexed 0–4 (shown to players as Tier 1–5). */
-        const TIER_AT = [0, 8, 20, 36, 56]; // gates passed to enter each tier
+        /**
+         * Pacing rules. They shape both the course and the flight speed, so each run keeps
+         * the rules it was flown under and older challenge links still replay exactly.
+         * tierAt: gates passed to enter each tier. fullSpeed: losing reindeer costs no speed.
+         */
+        const RULES = { tierAt: [0, 5, 12, 22, 34], fullSpeed: true };
+        const RULES_V3 = { tierAt: [0, 8, 20, 36, 56], fullSpeed: false }; // links up to version 3
         const TIER_NAME = ['Silent Night', 'Snowball Alley', 'Drone Patrol', 'Wind Gusts', 'Blizzard Run'];
         const SPEED = [2.7, 3.0, 3.3, 3.6, 3.9];
         const GAP = [192, 180, 168, 158, 148];
@@ -500,9 +506,9 @@
         const SLOW_SCALE = 0.55;
         const COCOA_STEPS = 600;
 
-        /** Reindeer team: spare lives that trail the sleigh and add speed. */
+        /** Reindeer team: spare lives that trail the sleigh. */
         const REIN_START = 3; // reindeer at the start of every run
-        const REIN_BOOST = 0.08; // speed each attached reindeer adds, as a share of the tier speed
+        const REIN_BOOST = 0.08; // speed per reindeer, as a share of the tier speed (see speedOf)
         const REIN_GAP = 32; // rope length between neighbours in the chain (units)
         const REIN_R = 10; // reindeer collision radius
         const REIN_INV = 90; // invulnerable steps after losing a reindeer (1.5 s)
@@ -645,20 +651,21 @@
 
         /**
          * Pack a finished run (seed, score, end step, tap steps, reindeer-loss steps,
-         * reindeer-rescue steps) into a URL-safe string. Version 3 adds the rescue steps;
+         * reindeer-rescue steps) into a URL-safe string. Version 4 has the same fields as
+         * version 3 but uses the current pacing rules; version 3 adds the rescue steps;
          * version 2 has losses only; version 1 links predate reindeer.
          */
         function encodeRun(r) {
           // If the tap log hit its cap, end the ghost shortly after its last recorded tap.
           const end = r.taps.length >= MAX_TAPS ? r.taps[r.taps.length - 1] + 30 : r.step;
-          return ['3', r.seed.toString(36), r.score.toString(36), end.toString(36), packSteps(r.taps), packSteps(r.losses), packSteps(r.gains)].join('.');
+          return [r.rules === RULES ? '4' : '3', r.seed.toString(36), r.score.toString(36), end.toString(36), packSteps(r.taps), packSteps(r.losses), packSteps(r.gains)].join('.');
         }
 
         /** Parse a challenge string. Returns null for anything malformed. */
         function decodeRun(str) {
           try {
             const [v, seed36, score36, end36, b64 = '', lossB64 = '', gainB64 = ''] = String(str).split('.');
-            if (v !== '1' && v !== '2' && v !== '3') return null;
+            if (!['1', '2', '3', '4'].includes(v)) return null;
             const seed = parseInt(seed36, 36);
             const score = parseInt(score36, 36);
             const end = parseInt(end36, 36);
@@ -668,8 +675,9 @@
             const reindeer = v === '1' ? 0 : REIN_START;
             // Version 2 runs could lose at most REIN_START reindeer; rescues allow more.
             const losses = v === '1' ? [] : unpackSteps(lossB64, v === '2' ? REIN_START : MAX_TAPS);
-            const gains = v === '3' ? unpackSteps(gainB64, MAX_TAPS) : [];
-            return { seed: seed >>> 0, score: Math.max(0, Math.floor(score)), end, taps, reindeer, losses, gains };
+            const gains = v === '3' || v === '4' ? unpackSteps(gainB64, MAX_TAPS) : [];
+            const rules = v === '4' ? RULES : RULES_V3;
+            return { seed: seed >>> 0, score: Math.max(0, Math.floor(score)), end, taps, reindeer, losses, gains, rules };
           } catch {
             return null;
           }
@@ -817,14 +825,15 @@
 
         /* ---------------- Course generation ---------------- */
 
-        const tierOf = (gateIndex) => {
+        const tierOf = (gateIndex, { tierAt }) => {
           let t = 0;
-          for (let k = 1; k < TIER_AT.length; k++) if (gateIndex >= TIER_AT[k]) t = k;
+          for (let k = 1; k < tierAt.length; k++) if (gateIndex >= tierAt[k]) t = k;
           return t;
         };
 
-        function makeCourse(seed) {
+        function makeCourse(seed, rules) {
           return {
+            rules,
             rng: mulberry32(seed),
             x: 520, // world x of the next gate to generate
             i: 0, // index of the next gate
@@ -847,7 +856,7 @@
         function extendCourse(c, until) {
           const r = c.rng;
           while (c.x < until) {
-            const t = tierOf(c.i);
+            const t = tierOf(c.i, c.rules);
             const gap = GAP[t];
             const sp = SPACING[t];
             const cy = clamp(c.c + (r() * 2 - 1) * 150, 70 + gap / 2, GROUND - 60 - gap / 2);
@@ -915,8 +924,11 @@
           }
         }
 
-        /** Horizontal speed for a tier with `deer` reindeer attached (0 = plain tier speed). */
-        const speedOf = (tier, deer) => SPEED[tier] * (1 + REIN_BOOST * deer);
+        /**
+         * Horizontal speed for a tier: always the full team's speed under the current rules;
+         * under the older rules it depends on the `deer` attached (0 = plain tier speed).
+         */
+        const speedOf = (tier, deer, { fullSpeed }) => SPEED[tier] * (1 + REIN_BOOST * (fullSpeed ? REIN_START : deer));
 
         /** A fresh reindeer team in level flight behind a sleigh at (dist + SX, 300). */
         function makeChain(n) {
@@ -990,10 +1002,12 @@
 
         function newRun(mode, seed, ghost) {
           lastMode = mode;
+          const rules = ghost ? ghost.rules : RULES; // racer and ghost share one course
           run = {
             mode,
             seed,
-            course: makeCourse(seed),
+            rules,
+            course: makeCourse(seed, rules),
             dist: 0,
             step: 0,
             y: 300,
@@ -1257,12 +1271,12 @@
           const gh = run.ghost;
           if (gh && gh.alive) {
             flyStep(gh, gh.taps.has(run.step), windAt(c, gh.dist + SX));
-            gh.dist += speedOf(gh.tier, gh.reindeer);
+            gh.dist += speedOf(gh.tier, gh.reindeer, run.rules);
             while (gh.dist + SX - R >= gh.gx + GATE_W) {
-              gh.gx += SPACING[tierOf(gh.gi)];
+              gh.gx += SPACING[tierOf(gh.gi, run.rules)];
               gh.gi++;
             }
-            gh.tier = tierOf(gh.gi);
+            gh.tier = tierOf(gh.gi, run.rules);
             stepChain(gh);
             if (gh.reindeer > 0 && gh.losses.has(run.step + 1)) detachReindeer(gh, true);
             for (let k = gh.gains.get(run.step + 1) || 0; k > 0; k--) rejoinReindeer(gh);
@@ -1273,7 +1287,7 @@
             }
           }
 
-          run.dist += speedOf(run.tier, run.reindeer);
+          run.dist += speedOf(run.tier, run.reindeer, run.rules);
           run.step++;
           stepChain(run);
           extendCourse(c, Math.max(run.dist, gh && gh.alive ? gh.dist : 0) + 1800);
@@ -1321,7 +1335,7 @@
               run.passed++;
               addScore(1);
               if (g.near < SKIM_DIST && run.inv === 0) skim(wx, y);
-              const t = tierOf(run.passed);
+              const t = tierOf(run.passed, run.rules);
               if (t > run.tier) {
                 run.tier = t;
                 banner = { text: `TIER ${t + 1}`, sub: TIER_NAME[t], t: 0 };
@@ -1541,7 +1555,7 @@
 
           // Personal bests (daily counts only on today's shared course)
           const keys = periodKeys();
-          const isDaily = run.seed === dailySeed();
+          const isDaily = run.seed === dailySeed() && run.rules === RULES;
           const fresh = { day: false, week: false, season: false, all: false };
           if (isDaily && run.score > bestFor('day')) {
             save.day = { k: keys.day, s: run.score };
@@ -2496,7 +2510,7 @@
         /** Per-frame cosmetic updates (not part of the deterministic sim). */
         function animate(steps) {
           idle++;
-          const drift = state === 'play' ? speedOf(run.tier, run.reindeer) : 0.8;
+          const drift = state === 'play' ? speedOf(run.tier, run.reindeer, run.rules) : 0.8;
           for (const f of flakes) {
             f.y += (f.v * f.d) / 180;
             f.x -= (drift * f.d) / 900;
