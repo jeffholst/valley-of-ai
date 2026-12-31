@@ -373,25 +373,39 @@
         text-overflow: ellipsis;
         white-space: nowrap;
       }
-      button.boardRow {
-        cursor: pointer;
-        touch-action: manipulation;
+      .boardRow.noReplay {
+        color: var(--sd-muted);
       }
-      button.boardRow i {
-        font-style: normal;
-        padding: 3px 12px;
+      .rowBtn {
+        min-height: 44px;
+        padding: 0 12px;
+        border: 2px solid var(--sd-gold);
         border-radius: 999px;
         background: var(--sd-gold);
         color: #1f1300;
+        font: inherit;
+        font-size: 0.9rem;
+        cursor: pointer;
+        touch-action: manipulation;
       }
-      div.boardRow {
-        color: var(--sd-muted);
+      .rowBtn.watch {
+        background: transparent;
+        color: var(--text);
       }
-      button.boardRow:focus-visible {
-        outline: 3px solid var(--sd-ice);
-        outline-offset: 2px;
+      @media (max-width: 420px) {
+        /* Two lines, so the buttons do not squeeze the name */
+        .boardRow:not(.noReplay) {
+          flex-wrap: wrap;
+        }
+        .boardRow:not(.noReplay) span {
+          flex-basis: 100%;
+        }
+        .rowBtn.watch {
+          margin-left: auto;
+        }
       }
       #ghostsTitle,
+      #watchTitle,
       #overTitle {
         font-size: 1.2rem;
         font-weight: 900;
@@ -404,6 +418,35 @@
       #ghostPill.behind {
         border-color: #fca5a5;
         color: #fecaca;
+      }
+      #watchBar {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 6px;
+      }
+      #watchPill {
+        max-width: 46vw;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #btnWatchExit {
+        pointer-events: auto;
+        min-height: 46px;
+        padding: 0 16px;
+        border: 2px solid #fff;
+        border-radius: 999px;
+        background: var(--sd-red);
+        color: #fff;
+        font: inherit;
+        font-weight: 800;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #btnWatchExit:focus-visible,
+      .rowBtn:focus-visible {
+        outline: 3px solid var(--sd-ice);
+        outline-offset: 2px;
       }
       #overCause {
         margin: 0;
@@ -463,6 +506,10 @@
               </button>
             </div>
             <span class="pill" id="ghostPill" hidden></span>
+            <div id="watchBar" hidden>
+              <span class="pill" id="watchPill"></span>
+              <button id="btnWatchExit" type="button">Exit</button>
+            </div>
           </div>
         </div>
 
@@ -516,6 +563,17 @@
             <div id="ghostList"></div>
             <div id="ghostBoard"></div>
             <button class="btn btn-ghost" id="btnGhostsBack" type="button">Back</button>
+          </div>
+        </div>
+
+        <!-- End of a watched replay -->
+        <div class="overlay" id="watchEnd" hidden>
+          <div class="panel">
+            <h2 id="watchTitle"></h2>
+            <p id="watchCause"></p>
+            <button class="btn btn-primary" id="btnWatchDone" type="button">Exit replay</button>
+            <button class="btn btn-ghost" id="btnWatchAgain" type="button">Watch again</button>
+            <button class="btn btn-gold" id="btnWatchRace" type="button">Race this ghost</button>
           </div>
         </div>
 
@@ -1864,12 +1922,22 @@
           const wx = run.dist + SX;
           if (run.starved) {
             // The sleigh stalls, tumbles down and lands before the results show (see stepFall)
-            run.fall = { phase: 'stall', t: 0, coughs: 0, smokeT: 0, bounced: false, fresh: null };
+            run.fall = { phase: 'stall', t: 0, coughs: 0, smokeT: 0, bounced: false };
             // Below a high sleigh, so the text does not cover it
-            banner = { text: 'OUT OF CHEER!', sub: 'Your Cheer meter hit empty', t: 0, hold: true, y: run.y < 260 ? 380 : 150 };
+            banner = { text: 'OUT OF CHEER!', sub: `${watch ? 'The' : 'Your'} Cheer meter hit empty`, t: 0, hold: true, y: run.y < 260 ? 380 : 150 };
             buzz([30, 60, 30, 60, 30]);
           } else {
             crashLanding(wx, run.y);
+          }
+          const finished = run;
+          if (run.mode === 'watch') {
+            // Someone else's run: nothing is saved or submitted (stepFall ends an empty meter)
+            if (!run.fall) {
+              setTimeout(() => {
+                if (run === finished) showWatchEnd();
+              }, 900);
+            }
+            return;
           }
 
           // Personal bests (daily counts only on today's shared course)
@@ -1911,11 +1979,11 @@
           $('btnRetry').disabled = $('btnOverGhosts').disabled = !!scorePrompt;
           $('btnEnter').hidden = !scorePrompt;
 
+          run.fresh = fresh; // kept so the results can be shown again after watching a replay
           if (run.fall) {
-            run.fall.fresh = fresh; // stepFall shows the results once the sleigh has landed
+            // stepFall shows the results once the sleigh has landed
             return;
           }
-          const finished = run;
           setTimeout(() => {
             if (run === finished && state === 'dead') showGameOver(fresh);
           }, 450);
@@ -1967,7 +2035,8 @@
             if (banner) banner.hold = false;
             // Restart the prompt's wait, so the results are seen before it opens
             if (scorePrompt) scorePrompt.crashedAt = performance.now();
-            showGameOver(f.fresh);
+            if (run.mode === 'watch') showWatchEnd();
+            else showGameOver(run.fresh);
           }
         }
 
@@ -2029,6 +2098,7 @@
         }
 
         function startMode(mode) {
+          leaveWatch();
           wakeAudio();
           refreshTopScores(); // picks up scores submitted since the last run
           scorePrompt = null;
@@ -2057,6 +2127,68 @@
           gp.className = 'pill';
           if (ghost) gp.textContent = `Ghost: ${ghost.score.toLocaleString()}`;
           if (document.activeElement) document.activeElement.blur();
+        }
+
+        /* ---------------- Watching a replay ---------------- */
+        let watch = null; // { ghost, taps, back } while a replay plays or its end panel is up
+
+        /** Fly a top 10 run by itself, using its own taps. The player's own run is set aside. */
+        function startWatch(ghost) {
+          const back = watch ? watch.back : { run, state, lastMode, picker: !$('ghosts').hidden };
+          wakeAudio();
+          watch = { ghost, taps: new Set(ghost.taps), back };
+          newRun('watch', ghost.seed, null, ghost.rules);
+          state = 'play';
+          noteIdx = 0;
+          syncMusic();
+          for (const id of ['menu', 'ghosts', 'over', 'watchEnd', 'ghostPill']) $(id).hidden = true;
+          $('hud').hidden = false;
+          $('watchBar').hidden = false;
+          $('watchPill').textContent = `Watching ${ghost.name}`;
+          $('btnWatchExit').focus();
+        }
+
+        function showWatchEnd() {
+          const { ghost, back } = watch;
+          state = 'dead';
+          syncMusic();
+          $('watchTitle').textContent = `${ghost.name} scored ${ghost.score.toLocaleString()}`;
+          // The causes are worded for the player, so name the replay's owner instead
+          $('watchCause').textContent = run.cause.replace(/^Your/, 'The').replace(/^You\b|\byou$/, () => ghost.name);
+          // Racing would drop a high-score prompt that is still waiting for the player's own run
+          $('btnWatchRace').hidden = !!scorePrompt && scorePrompt.run === back.run;
+          $('hud').hidden = true;
+          $('watchEnd').hidden = false;
+          $('btnWatchDone').focus();
+        }
+
+        /** Clear watch mode without choosing the next screen. */
+        function leaveWatch() {
+          if (!watch) return;
+          lastMode = watch.back.lastMode;
+          watch = null;
+          $('watchBar').hidden = true;
+          $('watchEnd').hidden = true;
+        }
+
+        /** Exit to where the player was: the ghost picker, their results, or the menu. */
+        function exitWatch() {
+          if (!watch) return;
+          const { back } = watch;
+          leaveWatch();
+          newRun(back.run.mode, back.run.seed, null, back.run.rules); // clears the replay's effects
+          run = back.run;
+          lastMode = back.lastMode;
+          if (back.state !== 'dead') {
+            showMenu();
+            if (back.picker) showGhosts();
+            return;
+          }
+          state = 'dead';
+          syncMusic();
+          if (run.fall) run.fall.phase = 'done';
+          showGameOver(run.fresh);
+          if (back.picker) showGhosts();
         }
 
         function showMenu() {
@@ -2147,30 +2279,38 @@
           }
 
           rows.forEach(({ entry, rank, ghost }) => {
-            const row = document.createElement(ghost ? 'button' : 'div');
-            row.className = 'boardRow';
+            const row = document.createElement('div');
+            row.className = ghost ? 'boardRow' : 'boardRow noReplay';
             const name = document.createElement('span');
             name.textContent = `${rank}. ${entry.player_name}`;
             row.append(name, entry.score.toLocaleString());
             if (ghost) {
-              row.type = 'button';
-              const go = document.createElement('i');
-              go.textContent = 'Race';
-              row.append(go);
-              row.addEventListener('click', () => startRace(ghost));
+              for (const [label, go] of [
+                ['Watch', startWatch],
+                ['Race', startRace],
+              ]) {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = label === 'Watch' ? 'rowBtn watch' : 'rowBtn';
+                b.textContent = label;
+                b.setAttribute('aria-label', `${label} ${entry.player_name}, ${entry.score.toLocaleString()}`);
+                b.addEventListener('click', () => go(ghost));
+                row.append(b);
+              }
             }
             box.append(row);
           });
           if (rows.some((x) => !x.ghost)) {
             const p = document.createElement('p');
             p.className = 'muted';
-            p.textContent = 'Scores without a Race button have no replay to fly against.';
+            p.textContent = 'Scores without buttons have no saved replay.';
             box.append(p);
           }
         }
 
         /** Single flight input: start the run, or flap. */
         function press() {
+          if (watch) return; // the replay does the flying
           if (state === 'ready') {
             wakeAudio();
             state = 'play';
@@ -3200,6 +3340,7 @@
           if (state === 'play') {
             acc += dt * (run.slowT > 0 ? SLOW_SCALE : 1);
             while (acc >= STEP_MS && state === 'play') {
+              if (watch) tapQueued = watch.taps.has(run.step);
               simStep();
               acc -= STEP_MS;
               steps++;
@@ -3227,6 +3368,10 @@
         });
 
         document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && watch && !document.querySelector('.voa-lb-backdrop.open, .voa-share-backdrop.open')) {
+            exitWatch();
+            return;
+          }
           // Never act on keys while typing or while a shell overlay is open
           const tag = document.activeElement?.tagName;
           if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -3272,6 +3417,10 @@
           if (window.voaLeaderboard) window.voaLeaderboard.submit(run.score, submitOpts(run));
         });
         $('btnMenu').addEventListener('click', showMenu);
+        $('btnWatchExit').addEventListener('click', exitWatch);
+        $('btnWatchDone').addEventListener('click', exitWatch);
+        $('btnWatchAgain').addEventListener('click', () => startWatch(watch.ghost));
+        $('btnWatchRace').addEventListener('click', () => startRace(watch.ghost));
         $('btnBoard').addEventListener('click', () => {
           if (window.voaLeaderboard) window.voaLeaderboard.show();
         });
@@ -3313,6 +3462,14 @@
         newRun('daily', dailySeed(), null); // backdrop behind the menu
         refreshTopScores();
         showMenu();
+        // Watch buttons on the shared top 10 board
+        const offerWatch = () =>
+          window.voaLeaderboard?.setWatcher?.((entry) => {
+            const ghost = boardGhost(entry);
+            return ghost && (() => startWatch(ghost));
+          });
+        offerWatch();
+        window.addEventListener('load', offerWatch); // the shell script may load after this one
         requestAnimationFrame(frame);
       })();
     </script>

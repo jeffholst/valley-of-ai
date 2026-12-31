@@ -464,6 +464,18 @@ if (window.voaLeaderboard) {
 }
 ```
 
+**Let players watch a replay from the leaderboard (optional, for games that save replays):**
+
+```js
+// Called once per score with { player_name, score, replay }; replay is null if none was saved.
+// Return a function that starts playback, or null to show no Watch button. The board closes
+// before playback starts. Give the player a clear way to exit.
+window.voaLeaderboard?.setWatcher?.((entry) => {
+  const run = checkReplay(entry); // re-simulate it: replays are untrusted input
+  return run ? () => startWatching(run) : null;
+});
+```
+
 **`meta.json` — required fields for all games using `window.voaLeaderboard`:**
 
 ```json

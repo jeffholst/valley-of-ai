@@ -887,6 +887,26 @@
         font-weight: 600;
       }
 
+      .voa-lb-table .voa-lb-watch-cell {
+        padding: 2px 0;
+        text-align: right;
+      }
+
+      .voa-lb-watch-btn {
+        min-height: 44px;
+        padding: 0 14px;
+        border-radius: 10px;
+        border: 1px solid color-mix(in srgb, var(--muted, #94a3b8) 40%, transparent);
+        background: transparent;
+        color: var(--text, #f8fafc);
+        font: 600 0.85rem/1 system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+        cursor: pointer;
+      }
+
+      .voa-lb-watch-btn:hover {
+        background: color-mix(in srgb, var(--muted, #94a3b8) 15%, transparent);
+      }
+
       .voa-lb-empty {
         text-align: center;
         color: var(--muted, #94a3b8);
@@ -1349,8 +1369,11 @@
         .replace(/"/g, '&quot;');
     }
 
+    let lbWatcher = null; // set by games that can play a score's replay (see setWatcher)
+
     async function fetchTopScores(appId) {
-      const res = await fetch(`/api/scores?appId=${encodeURIComponent(appId)}`);
+      const replays = lbWatcher ? '&replays=1' : '';
+      const res = await fetch(`/api/scores?appId=${encodeURIComponent(appId)}${replays}`);
       if (!res.ok) {
         return [];
       }
@@ -1392,6 +1415,62 @@
       return table;
     }
 
+    /**
+     * Add a Watch button to each row whose replay the game can play. Checking a replay can
+     * be slow, so rows are done one at a time, and only while the table is on screen.
+     */
+    async function addWatchButtons(table, scores, appId) {
+      if (!lbWatcher || !scores || !scores.length) {
+        return;
+      }
+      let entries = scores;
+      if (entries[0].replay === undefined) {
+        // The board returned after a submission carries no replays
+        try {
+          entries = await fetchTopScores(appId);
+        } catch {
+          return;
+        }
+      }
+      const rows = table.querySelectorAll('tbody tr');
+      for (let i = 0; i < rows.length; i++) {
+        await new Promise((done) => setTimeout(done));
+        if (!_leaderboardModalOpen || !table.isConnected) {
+          return;
+        }
+        const entry = entries[i];
+        const shown = scores[i];
+        if (!entry || entry.score !== shown.score || entry.player_name !== shown.player_name) {
+          continue;
+        }
+        let start = null;
+        try {
+          start = lbWatcher(entry);
+        } catch {
+          /* ignore app callback errors */
+        }
+        if (typeof start !== 'function') {
+          continue;
+        }
+        if (!table.querySelector('.voa-lb-watch-cell')) {
+          // First button: give every row, the heading included, the extra column
+          for (const tr of table.querySelectorAll('tr')) {
+            tr.insertCell().className = 'voa-lb-watch-cell';
+          }
+        }
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'voa-lb-watch-btn';
+        btn.textContent = 'Watch';
+        btn.setAttribute('aria-label', `Watch ${entry.player_name}'s run, ${entry.score}`);
+        btn.addEventListener('click', () => {
+          closeLbModal();
+          start();
+        });
+        rows[i].lastElementChild.appendChild(btn);
+      }
+    }
+
     function appendLbCloseBtn() {
       const closeBtn = document.createElement('button');
       closeBtn.className = 'voa-lb-close-btn';
@@ -1408,7 +1487,9 @@
       try {
         const scores = await fetchTopScores(appId);
         lbContentArea.innerHTML = '';
-        lbContentArea.appendChild(renderScoreTable(scores, highlightName || null));
+        const table = renderScoreTable(scores, highlightName || null);
+        lbContentArea.appendChild(table);
+        void addWatchButtons(table, scores, appId);
       } catch {
         lbContentArea.innerHTML = '<p class="voa-lb-empty">Failed to load scores.</p>';
       }
@@ -1456,7 +1537,9 @@
           'text-align:center;font:600 0.92rem/1.4 system-ui;color:var(--muted,#94a3b8);margin:0 0 12px;';
         yourScoreEl.textContent = `Your score: ${score} ${label}`;
         lbContentArea.appendChild(yourScoreEl);
-        lbContentArea.appendChild(renderScoreTable(topScores, null));
+        const table = renderScoreTable(topScores, null);
+        lbContentArea.appendChild(table);
+        void addWatchButtons(table, topScores, appId);
         appendLbCloseBtn();
         return;
       }
@@ -1698,7 +1781,9 @@
             }
             lbTitle.textContent = `\uD83C\uDFC6 Top 10 \u2014 ${appName}`;
             lbContentArea.innerHTML = '';
-            lbContentArea.appendChild(renderScoreTable(result.scores, name));
+            const table = renderScoreTable(result.scores, name);
+            lbContentArea.appendChild(table);
+            void addWatchButtons(table, result.scores, appId);
             appendLbCloseBtn();
             // Let the game know the score is on the board (e.g. to hide its own
             // "enter score" button). A failing callback must not break the modal.
@@ -1733,6 +1818,13 @@
         if (appId) {
           void openLeaderboardBoard(appId, null);
         }
+      },
+      /**
+       * Offer a Watch button on the board. `fn` gets a score entry with its replay (or null)
+       * and returns a function that starts playing it, or null if it cannot be played.
+       */
+      setWatcher: function (fn) {
+        lbWatcher = typeof fn === 'function' ? fn : null;
       },
     };
 
