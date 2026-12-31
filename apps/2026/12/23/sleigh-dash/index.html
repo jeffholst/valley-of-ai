@@ -180,7 +180,11 @@
         align-items: flex-end;
         gap: 6px;
       }
-      #mute {
+      #sndHud {
+        display: flex;
+        gap: 6px;
+      }
+      #sndHud button {
         pointer-events: auto;
         width: 46px;
         height: 46px;
@@ -193,10 +197,19 @@
         align-items: center;
         justify-content: center;
       }
-      #mute:focus-visible,
+      #sndHud button:focus-visible,
       .btn:focus-visible {
         outline: 3px solid var(--sd-ice);
         outline-offset: 2px;
+      }
+
+      /* Sound toggles (HUD and menu): the slash shows only while switched off */
+      [data-snd][aria-pressed='true'] .offMark,
+      [data-snd][aria-pressed='false'] .onMark {
+        display: none;
+      }
+      [data-snd][aria-pressed='false'] {
+        opacity: 0.75;
       }
 
       /* ---------- Overlays ---------- */
@@ -373,28 +386,23 @@
             </div>
           </div>
           <div id="hudRight">
-            <button id="mute" type="button" aria-label="Mute sound" aria-pressed="false">
-              <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" />
-                <path
-                  id="muteWaves"
-                  d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                />
-                <path
-                  id="muteX"
-                  d="M16 9l6 6M22 9l-6 6"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  style="display: none"
-                />
-              </svg>
-            </button>
+            <div id="sndHud">
+              <button type="button" data-snd="music" aria-label="Music" aria-pressed="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9 17.5V5.5l10-2v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+                  <circle cx="6.5" cy="17.5" r="2.8" fill="currentColor" />
+                  <circle cx="16.5" cy="15.5" r="2.8" fill="currentColor" />
+                  <path class="offMark" d="M3 3l18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                </svg>
+              </button>
+              <button type="button" data-snd="sfx" aria-label="Sound effects" aria-pressed="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" />
+                  <path class="onMark" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                  <path class="offMark" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                </svg>
+              </button>
+            </div>
             <span class="pill" id="ghostPill" hidden></span>
           </div>
         </div>
@@ -409,6 +417,14 @@
               Daily Challenge <small id="dailyDate"></small>
             </button>
             <button class="btn btn-ghost" id="btnFree" type="button">Free Flight</button>
+            <div class="row">
+              <button class="btn btn-ghost" type="button" data-snd="music" aria-pressed="true">
+                Music <small class="onMark">On</small><small class="offMark">Off</small>
+              </button>
+              <button class="btn btn-ghost" type="button" data-snd="sfx" aria-pressed="true">
+                Effects <small class="onMark">On</small><small class="offMark">Off</small>
+              </button>
+            </div>
             <div class="bests" id="menuBests"></div>
             <ul class="how">
               <li><b>Tap / Space</b> to lift. Thread the gaps between icicles and pines.</li>
@@ -585,10 +601,15 @@
         const dailySeed = () => hashStr('sleigh-dash-' + periodKeys().day);
 
         /* ---------------- Persistence ---------------- */
-        let save = { muted: false, day: null, week: null, season: null, all: 0 };
+        let save = { music: true, sfx: true, day: null, week: null, season: null, all: 0 };
         try {
           const raw = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
-          if (raw && typeof raw === 'object') save = { ...save, ...raw };
+          if (raw && typeof raw === 'object') {
+            save = { ...save, ...raw };
+            // Saves from before the split had one mute switch for everything
+            if (raw.muted && !('music' in raw)) save.music = save.sfx = false;
+            delete save.muted;
+          }
         } catch {
           /* storage unavailable or corrupt — start fresh */
         }
@@ -691,7 +712,8 @@
 
         /* ---------------- Audio (Web Audio, synthesised) ---------------- */
         let ac = null;
-        let master = null;
+        let sfxBus = null; // every sound effect plays through this
+        let musicBus = null; // exists only while music is playing
         let musicTimer = null;
         let nextNoteAt = 0;
         let noteIdx = 0;
@@ -702,19 +724,38 @@
             const Ctx = window.AudioContext || window.webkitAudioContext;
             if (!Ctx) return;
             ac = new Ctx();
-            master = ac.createGain();
-            master.gain.value = save.muted ? 0 : 0.5;
-            master.connect(ac.destination);
+            sfxBus = ac.createGain();
+            sfxBus.gain.value = save.sfx ? 0.5 : 0;
+            sfxBus.connect(ac.destination);
           }
           if (ac.state === 'suspended') ac.resume();
-          if (!musicTimer) {
-            nextNoteAt = ac.currentTime + 0.1;
+        }
+
+        /**
+         * Start or stop the music to match the game: it plays only while a run is being
+         * flown and the Music setting is on. Call after changing either one.
+         */
+        function syncMusic() {
+          const want = state === 'play' && save.music;
+          if (want && !musicBus && ac) {
+            musicBus = ac.createGain();
+            musicBus.gain.value = 0.5;
+            musicBus.connect(ac.destination);
+            nextNoteAt = ac.currentTime + 0.05;
+            scheduleMusic();
             musicTimer = setInterval(scheduleMusic, 120);
+          } else if (!want && musicBus) {
+            clearInterval(musicTimer);
+            // Notes are queued slightly ahead, so cut their bus (with a tiny fade to avoid a click)
+            const bus = musicBus;
+            musicBus = null;
+            bus.gain.setTargetAtTime(0, ac.currentTime, 0.015);
+            setTimeout(() => bus.disconnect(), 120);
           }
         }
 
-        /** Play one enveloped oscillator note. */
-        function tone(freq, at, dur, type, vol, slideTo) {
+        /** Play one enveloped oscillator note, as a sound effect unless given another bus. */
+        function tone(freq, at, dur, type, vol, slideTo, bus = sfxBus) {
           if (!ac || !freq) return;
           const o = ac.createOscillator();
           const g = ac.createGain();
@@ -724,7 +765,7 @@
           g.gain.setValueAtTime(0.0001, at);
           g.gain.exponentialRampToValueAtTime(vol, at + 0.012);
           g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-          o.connect(g).connect(master);
+          o.connect(g).connect(bus);
           o.start(at);
           o.stop(at + dur + 0.02);
         }
@@ -739,7 +780,7 @@
           const g = ac.createGain();
           g.gain.value = vol;
           src.buffer = buf;
-          src.connect(g).connect(master);
+          src.connect(g).connect(sfxBus);
           src.start();
         }
 
@@ -759,9 +800,9 @@
           if (nextNoteAt < ac.currentTime) nextNoteAt = ac.currentTime + 0.05;
           while (nextNoteAt < ac.currentTime + 0.3) {
             const i = noteIdx % MELODY.length;
-            tone(MELODY[i], nextNoteAt, 0.22, 'triangle', 0.09);
-            if (i % 4 === 0) tone(BASS[i / 4], nextNoteAt, 0.5, 'sine', 0.12);
-            if (i % 2 === 0) tone(6200, nextNoteAt, 0.04, 'square', 0.012); // sleigh-bell tick
+            tone(MELODY[i], nextNoteAt, 0.22, 'triangle', 0.09, 0, musicBus);
+            if (i % 4 === 0) tone(BASS[i / 4], nextNoteAt, 0.5, 'sine', 0.12, 0, musicBus);
+            if (i % 2 === 0) tone(6200, nextNoteAt, 0.04, 'square', 0.012, 0, musicBus); // sleigh-bell tick
             noteIdx++;
             nextNoteAt += 0.19;
           }
@@ -815,12 +856,11 @@
           }
         }
 
-        function applyMute() {
-          if (master) master.gain.value = save.muted ? 0 : 0.5;
-          $('mute').setAttribute('aria-pressed', String(save.muted));
-          $('mute').setAttribute('aria-label', save.muted ? 'Unmute sound' : 'Mute sound');
-          $('muteWaves').style.display = save.muted ? 'none' : '';
-          $('muteX').style.display = save.muted ? '' : 'none';
+        /** Apply the saved Music and Sound effects settings to the audio and every toggle. */
+        function applySound() {
+          if (sfxBus) sfxBus.gain.value = save.sfx ? 0.5 : 0;
+          syncMusic();
+          for (const b of document.querySelectorAll('[data-snd]')) b.setAttribute('aria-pressed', String(save[b.dataset.snd]));
         }
 
         /* ---------------- Course generation ---------------- */
@@ -1546,6 +1586,7 @@
 
         function crash() {
           state = 'dead';
+          syncMusic();
           const wx = run.dist + SX;
           burst(wx, run.y, '#e11d48', 22, 5);
           burst(wx, run.y, '#ffffff', 16, 4);
@@ -1655,6 +1696,7 @@
           newRun(mode, seed, ghost);
           updateHud(); // so the reindeer count shows the fresh team before the first tap
           state = 'ready';
+          syncMusic();
           $('menu').hidden = true;
           $('over').hidden = true;
           $('hud').hidden = false;
@@ -1666,6 +1708,7 @@
 
         function showMenu() {
           state = 'menu';
+          syncMusic();
           $('over').hidden = true;
           $('hud').hidden = true;
           $('menu').hidden = false;
@@ -1681,6 +1724,8 @@
           if (state === 'ready') {
             wakeAudio();
             state = 'play';
+            noteIdx = 0; // each run opens at the start of the tune
+            syncMusic();
             tapQueued = true;
           } else if (state === 'play') {
             tapQueued = true;
@@ -2658,13 +2703,16 @@
           }
         });
 
-        $('mute').addEventListener('click', () => {
-          save.muted = !save.muted;
-          persist();
-          wakeAudio();
-          applyMute();
-          $('mute').blur();
-        });
+        // Music and Sound effects toggles (one pair in the HUD, one in the menu)
+        for (const b of document.querySelectorAll('[data-snd]')) {
+          b.addEventListener('click', () => {
+            save[b.dataset.snd] = !save[b.dataset.snd];
+            persist();
+            wakeAudio();
+            applySound();
+            if (b.closest('#hud')) b.blur(); // so Space keeps flying the sleigh
+          });
+        }
 
         // Pause audio and avoid a time jump when the tab is hidden
         document.addEventListener('visibilitychange', () => {
@@ -2676,7 +2724,7 @@
         window.addEventListener('resize', resize);
 
         /* ---------------- Init ---------------- */
-        applyMute();
+        applySound();
         resize();
         newRun('daily', dailySeed(), null); // backdrop behind the menu
         refreshTopScores();
