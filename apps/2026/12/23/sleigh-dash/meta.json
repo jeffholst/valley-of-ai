@@ -137,6 +137,17 @@
       "agentName": "Claude Code",
       "llmModel": "claude-opus-5-6",
       "notes": "Full meter lasts about 12 s in tier 1, draining 8% faster per tier. Test bots, 500 runs each: runs ended by an empty meter were 39% novice, 28% casual, 9% skilled and 87% when ignoring pickups; median run 30 to 25 s, 34 to 28 s and 32 to 32 s. Candy canes come from gate positions, so no new random numbers and course layouts are unchanged. New links are v5; v1 to v4 links and saved ghosts keep their old rules with no meter, and those runs count toward no bests or the global board. Older best replays move to a Best before Cheer slot. The sanity check was high (daily improvement limit); the repo owner explicitly overrode it. Tested in WebKit 26.5 and Chromium, not on a real iPhone."
+    },
+    {
+      "issueNumber": 641,
+      "issueUrl": "https://github.com/jeffholst/valley-of-ai/issues/641",
+      "runId": "run-20261231T195341Z-1ac902",
+      "description": "Added racing against the top 10: new scores save their replay, the ghost picker lists the global board with Race buttons, and a Next rival button picks the lowest raceable score above your best.",
+      "requestor": "Jeff",
+      "implementedAt": "2026-12-31T19:53:41Z",
+      "agentName": "Claude Code",
+      "llmModel": "claude-opus-5-6",
+      "notes": "Needs the leaderboard_replays migration (nullable replay column, unique per app). Each replay is re-flown in the browser and is only raceable if it reproduces the listed score. Scores saved before this change have no replay. The sanity check was high (daily improvement limit); the repo owner explicitly overrode it. Tested in WebKit and Chromium, not on a real iPhone."
     }
   ]
 }

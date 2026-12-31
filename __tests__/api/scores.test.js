@@ -131,6 +131,25 @@ describe('GET /api/scores', () => {
     expect(body.scores[1]).toMatchObject({ rank: 2, player_name: 'Bob', score: 380 });
   });
 
+  it('leaves replays out unless asked', async () => {
+    const client = makeGetClient({ data: SAMPLE_SCORES, error: null });
+    const res = await GET(makeGetRequest(VALID_APP_ID));
+    const body = await res.json();
+    expect(body.scores[0]).not.toHaveProperty('replay');
+    const { select } = client.from.mock.results[0].value;
+    expect(select.mock.calls[0][0]).not.toContain('replay');
+  });
+
+  it('includes replays with replays=1, null when a score has none', async () => {
+    makeGetClient({
+      data: [{ ...SAMPLE_SCORES[0], replay: '5.a.b' }, SAMPLE_SCORES[1]],
+      error: null,
+    });
+    const url = `http://localhost/api/scores?appId=${encodeURIComponent(VALID_APP_ID)}&replays=1`;
+    const body = await (await GET(new Request(url))).json();
+    expect(body.scores.map((s) => s.replay)).toEqual(['5.a.b', null]);
+  });
+
   it('returns 500 when Supabase returns an error', async () => {
     makeGetClient({ data: null, error: { message: 'DB error' } });
     const res = await GET(makeGetRequest(VALID_APP_ID));
@@ -300,6 +319,44 @@ describe('POST /api/scores', () => {
       await POST(makePostRequest({ ...VALID_POST_BODY, playerName: '  Alice  ' }));
       const insertCall = client.from.mock.results[0].value.insert.mock.calls[0][0];
       expect(insertCall.player_name).toBe('Alice');
+    });
+  });
+
+  describe('replays', () => {
+    const insertOf = (client) => client.from.mock.results[0].value.insert.mock.calls[0][0];
+
+    it('stores a valid replay', async () => {
+      const client = makePostClient({ error: null }, { data: SAMPLE_SCORES, error: null });
+      const res = await POST(makePostRequest({ ...VALID_POST_BODY, replay: '5.1a.Zz_-.9' }));
+      expect(res.status).toBe(201);
+      expect(insertOf(client).replay).toBe('5.1a.Zz_-.9');
+    });
+
+    it('does not touch the replay column when none is sent', async () => {
+      const client = makePostClient({ error: null }, { data: SAMPLE_SCORES, error: null });
+      await POST(makePostRequest(VALID_POST_BODY));
+      expect(insertOf(client)).not.toHaveProperty('replay');
+    });
+
+    it.each([
+      ['empty', ''],
+      ['too long', 'a'.repeat(4097)],
+      ['bad characters', '<script>'],
+      ['not a string', 42],
+      ['null', null],
+    ])('returns 400 for a replay that is %s', async (_, replay) => {
+      makePostClient({ error: null }, { data: SAMPLE_SCORES, error: null });
+      const res = await POST(makePostRequest({ ...VALID_POST_BODY, replay }));
+      expect(res.status).toBe(400);
+    });
+
+    it('returns 409 when the run is already on the board', async () => {
+      makePostClient(
+        { error: { code: '23505', message: 'duplicate key' } },
+        { data: [], error: null }
+      );
+      const res = await POST(makePostRequest({ ...VALID_POST_BODY, replay: '5.a.b' }));
+      expect(res.status).toBe(409);
     });
   });
 

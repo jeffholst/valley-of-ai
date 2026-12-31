@@ -345,6 +345,52 @@
         font-weight: 900;
         line-height: 1.05;
       }
+      #ghostBoard h3 {
+        margin: 14px 0 0;
+        font-size: 0.9rem;
+        text-align: left;
+        color: var(--sd-muted);
+      }
+      .boardRow {
+        display: flex;
+        width: 100%;
+        min-height: 44px;
+        align-items: center;
+        gap: 8px;
+        margin-top: 6px;
+        padding: 6px 12px;
+        border: 1px solid var(--sd-border);
+        border-radius: 12px;
+        background: transparent;
+        color: var(--text);
+        font: inherit;
+        font-weight: 700;
+        text-align: left;
+      }
+      .boardRow span {
+        flex: 1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      button.boardRow {
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      button.boardRow i {
+        font-style: normal;
+        padding: 3px 12px;
+        border-radius: 999px;
+        background: var(--sd-gold);
+        color: #1f1300;
+      }
+      div.boardRow {
+        color: var(--sd-muted);
+      }
+      button.boardRow:focus-visible {
+        outline: 3px solid var(--sd-ice);
+        outline-offset: 2px;
+      }
       #ghostsTitle,
       #overTitle {
         font-size: 1.2rem;
@@ -452,7 +498,7 @@
               </li>
               <li><b>Skim</b> a hazard closely to raise your multiplier, up to <b>x5</b>.</li>
               <li>Fly <b>low over chimneys</b> to drop presents. Grab gifts and power-ups.</li>
-              <li>Everyone gets the same Daily course. Race your own ghost, or share a run so friends can.</li>
+              <li>Everyone gets the same Daily course. Race your own ghost or a top 10 player, or share a run with friends.</li>
             </ul>
             <button class="btn btn-ghost" id="btnBoard" type="button">Global top 10</button>
           </div>
@@ -464,6 +510,7 @@
             <h2 id="ghostsTitle">Race a ghost</h2>
             <p class="muted" id="ghostsNote"></p>
             <div id="ghostList"></div>
+            <div id="ghostBoard"></div>
             <button class="btn btn-ghost" id="btnGhostsBack" type="button">Back</button>
           </div>
         </div>
@@ -1162,6 +1209,7 @@
                   gains: ghost.gains.reduce((m, st) => m.set(st, (m.get(st) || 0) + 1), new Map()),
                   end: ghost.end,
                   score: ghost.score,
+                  name: ghost.name || 'ghost', // a top 10 player's name, if that is who it is
                   timeline: ghost.timeline, // [step, score] pairs, or null (see scoreTimeline)
                   ti: 0, // index of the next timeline entry
                   now: 0, // the ghost's score at the current step
@@ -1667,11 +1715,12 @@
          * Work out a ghost's score at every moment by re-flying its taps off screen, so a
          * race can show who is ahead. Racers under the same rules always fly side by side,
          * so position alone cannot. Returns null if the replay does not land on its recorded
-         * score (links from before reindeer rescues, or altered ones). Replaces `run`.
+         * score (links from before reindeer rescues, or altered ones). The current run is put back.
          */
         function scoreTimeline(ghost) {
           const taps = new Set(ghost.taps);
           const out = [];
+          const kept = [run, state, lastMode];
           quiet = true;
           try {
             newRun('race', ghost.seed, null, ghost.rules);
@@ -1685,6 +1734,7 @@
             return state === 'dead' && run.step === ghost.end && run.score === ghost.score ? out : null;
           } finally {
             quiet = false;
+            [run, state, lastMode] = kept;
           }
         }
 
@@ -1722,7 +1772,7 @@
         /** Quietly refresh the shared top 10 so game over knows if a score qualifies. */
         function refreshTopScores() {
           const appId = document.querySelector('meta[name="voa-app-id"]').content;
-          fetch(`/api/scores?appId=${encodeURIComponent(appId)}`)
+          return fetch(`/api/scores?appId=${encodeURIComponent(appId)}&replays=1`)
             .then((res) => (res.ok ? res.json() : null))
             .then((data) => {
               if (data && Array.isArray(data.scores)) topScores = data.scores;
@@ -1732,14 +1782,36 @@
             });
         }
 
+        const boardGhosts = new Map(); // replay string -> ghost, or null if it failed the check
+
+        /**
+         * The ghost behind a top 10 entry, or null if it cannot be raced. Replays come from
+         * other players, so each one is re-flown and must produce exactly the listed score.
+         */
+        function boardGhost(entry) {
+          const code = entry.replay;
+          if (typeof code !== 'string') return null;
+          if (!boardGhosts.has(code)) {
+            const ghost = decodeRun(code);
+            if (ghost) ghost.timeline = scoreTimeline(ghost);
+            boardGhosts.set(code, ghost && ghost.timeline ? ghost : null);
+          }
+          const ghost = boardGhosts.get(code);
+          return ghost && ghost.score === entry.score ? { ...ghost, name: entry.player_name } : null;
+        }
+
         /* ---------------- Game over ---------------- */
         let scorePrompt = null; // { run, crashedAt } while a high-score prompt is waiting
         // Once the shell confirms the score was saved, the "Enter high score" button goes.
-        const submitOpts = {
+        // The replay goes with the score so others can race it (not if the tap log hit its
+        // cap, because such a replay is incomplete).
+        const submitOpts = (r) => ({
+          replay: r.taps.length < MAX_TAPS ? encodeRun(r) : undefined,
           onSubmitted: () => {
-            $('btnEnter').hidden = true;
+            if (run === r) $('btnEnter').hidden = true;
+            refreshTopScores();
           },
-        };
+        });
         let lastInputAt = 0; // time of the most recent tap or key press
 
         /**
@@ -1753,10 +1825,10 @@
           const sinceCrash = now - scorePrompt.crashedAt;
           if ($('over').hidden || sinceCrash < 500) return;
           if (now - lastInputAt < 450 && sinceCrash < 1600) return;
-          const score = scorePrompt.run.score;
+          const scored = scorePrompt.run;
           scorePrompt = null;
           $('btnRetry').disabled = $('btnOverGhosts').disabled = false;
-          if (window.voaLeaderboard) window.voaLeaderboard.submit(score, submitOpts);
+          if (window.voaLeaderboard) window.voaLeaderboard.submit(scored.score, submitOpts(scored));
           else $('btnRetry').focus();
         }
 
@@ -1859,8 +1931,8 @@
             const won = run.score > run.ghost.score;
             line.hidden = false;
             line.textContent = won
-              ? `You beat the ghost (${run.ghost.score.toLocaleString()})!`
-              : `Ghost wins with ${run.ghost.score.toLocaleString()}. Go again!`;
+              ? `You beat ${rival.name || 'the ghost'} (${run.ghost.score.toLocaleString()})!`
+              : `${rival.name || 'Ghost'} wins with ${run.ghost.score.toLocaleString()}. Go again!`;
             if (run.rules !== RULES) line.textContent += ' Flown without the Cheer meter, so it does not count toward your bests.';
             line.style.color = won ? 'var(--sd-pine)' : 'var(--sd-red)';
           } else {
@@ -1930,8 +2002,8 @@
           const items = listGhosts();
           const { best, old } = save.runs;
           const saved = Math.max(best ? best.s : 0, old ? old.s : 0);
-          let note = 'Fly the same course against one of your saved runs.';
-          if (!items.length) note = 'Nothing to race yet. Finish a run that scores and it will be saved here.';
+          let note = 'Fly the same course against a saved run.';
+          if (!items.length) note = 'Finish a run that scores and it will be saved here to race.';
           else if (save.all > saved) note += ` Your ${save.all.toLocaleString()} record is from before runs were saved.`;
           $('ghostsNote').textContent = note;
           const list = $('ghostList');
@@ -1950,6 +2022,75 @@
           $('over').hidden = true;
           $('ghosts').hidden = false;
           (list.firstChild || $('btnGhostsBack')).focus();
+          loadBoard();
+        }
+
+        /** Fetch the top 10 and check its replays one at a time, so the page never stalls. */
+        async function loadBoard() {
+          const loading = document.createElement('h3');
+          loading.textContent = 'Loading the top 10\u2026';
+          $('ghostBoard').replaceChildren(loading);
+          await refreshTopScores();
+          for (const entry of topScores || []) {
+            if ($('ghosts').hidden) return; // left the picker, maybe to fly
+            boardGhost(entry);
+            await new Promise((done) => setTimeout(done));
+          }
+          renderBoard();
+        }
+
+        /** Top 10 part of the ghost picker: your next rival, then every entry. */
+        function renderBoard() {
+          const box = $('ghostBoard');
+          if ($('ghosts').hidden) return;
+          box.textContent = '';
+          const heading = document.createElement('h3');
+          heading.textContent = topScores ? 'Top 10' : 'Top 10 is not available right now';
+          box.append(heading);
+          if (!topScores) return;
+          if (!topScores.length) heading.textContent = 'Top 10: no scores yet';
+          const rows = topScores.map((entry) => ({
+            entry,
+            // Equal scores share a rank, and the next score skips the places they fill
+            rank: 1 + topScores.filter((o) => o.score > entry.score).length,
+            ghost: boardGhost(entry),
+          }));
+
+          // Next rival: the lowest raceable score above your own best
+          const mine = save.runs.best ? save.runs.best.s : 0;
+          const next = rows.filter((x) => x.ghost && x.entry.score > mine).pop();
+          if (next) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'btn btn-gold';
+            const sub = document.createElement('small');
+            sub.textContent = `beat ${next.entry.score.toLocaleString()}`;
+            b.append(`Next rival: ${next.entry.player_name}`, sub);
+            b.addEventListener('click', () => startRace(next.ghost));
+            heading.before(b);
+          }
+
+          rows.forEach(({ entry, rank, ghost }) => {
+            const row = document.createElement(ghost ? 'button' : 'div');
+            row.className = 'boardRow';
+            const name = document.createElement('span');
+            name.textContent = `${rank}. ${entry.player_name}`;
+            row.append(name, entry.score.toLocaleString());
+            if (ghost) {
+              row.type = 'button';
+              const go = document.createElement('i');
+              go.textContent = 'Race';
+              row.append(go);
+              row.addEventListener('click', () => startRace(ghost));
+            }
+            box.append(row);
+          });
+          if (rows.some((x) => !x.ghost)) {
+            const p = document.createElement('p');
+            p.className = 'muted';
+            p.textContent = 'Scores without a Race button have no replay to fly against.';
+            box.append(p);
+          }
         }
 
         /** Single flight input: start the run, or flap. */
@@ -2740,7 +2881,7 @@
             if (gx > -60 && gx < VW + 160) {
               drawChain(gx, gh.y, onScreen(gh.chain), 0.32, noBob);
               drawSleigh(gx, gh.y, clamp(gh.vy * 0.05, -0.5, 0.7), 0.38, false);
-              drawText('ghost', gx, gh.y - 38, 11, '#bfdbfe');
+              drawText(gh.name, gx, gh.y - 38, 11, '#bfdbfe');
             }
           }
 
@@ -3027,7 +3168,7 @@
         $('btnRetry').addEventListener('click', retry);
         // Re-open name entry if the prompt was dismissed by accident
         $('btnEnter').addEventListener('click', () => {
-          if (window.voaLeaderboard) window.voaLeaderboard.submit(run.score, submitOpts);
+          if (window.voaLeaderboard) window.voaLeaderboard.submit(run.score, submitOpts(run));
         });
         $('btnMenu').addEventListener('click', showMenu);
         $('btnBoard').addEventListener('click', () => {
