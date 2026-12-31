@@ -9,13 +9,22 @@ const APP_ID_RE = /^\d{4}\/\d{2}\/\d{2}\/[a-z0-9-]+$/;
 // Player names: 2–20 chars, letters/numbers/spaces/dashes/underscores only
 const PLAYER_NAME_RE = /^[a-zA-Z0-9 _\-]{2,20}$/;
 
+// Replays: an opaque URL-safe string chosen by the game (dot-separated base64url parts).
+// The length matches the check constraint on leaderboard_scores.replay.
+const REPLAY_RE = /^[A-Za-z0-9._-]{1,4096}$/;
+
+// Postgres unique_violation
+const UNIQUE_VIOLATION = '23505';
+
 /**
  * GET /api/scores?appId=YYYY/MM/DD/app-id
  * Returns the top 10 scores for the given app, ordered by score descending.
+ * Add &replays=1 to include each score's replay (null when it has none).
  */
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const appId = searchParams.get('appId');
+  const withReplays = searchParams.get('replays') === '1';
 
   if (!appId || !APP_ID_RE.test(appId)) {
     return Response.json({ error: 'Invalid app ID' }, { status: 400 });
@@ -28,7 +37,9 @@ export async function GET(request) {
 
   const { data, error } = await supabase
     .from('leaderboard_scores')
-    .select('player_name, score, created_at')
+    .select(
+      withReplays ? 'player_name, score, created_at, replay' : 'player_name, score, created_at'
+    )
     .eq('app_id', appId)
     .order('score', { ascending: false })
     .order('created_at', { ascending: true })
@@ -44,6 +55,7 @@ export async function GET(request) {
     player_name: row.player_name,
     score: row.score,
     created_at: row.created_at,
+    ...(withReplays && { replay: row.replay ?? null }),
   }));
 
   return Response.json({ scores });
@@ -51,7 +63,7 @@ export async function GET(request) {
 
 /**
  * POST /api/scores
- * Body: { appId, playerName, score, turnstileToken }
+ * Body: { appId, playerName, score, turnstileToken, replay? }
  * Submits a new high score for the given app after validating all inputs.
  * Returns the updated top 10 on success.
  */
@@ -68,7 +80,7 @@ export async function POST(request) {
     return Response.json({ error: 'Invalid request body' }, { status: 400 });
   }
 
-  const { appId, playerName: rawPlayerName, score, turnstileToken } = body;
+  const { appId, playerName: rawPlayerName, score, turnstileToken, replay } = body;
   const playerName = typeof rawPlayerName === 'string' ? rawPlayerName.trim() : '';
 
   // Validate appId
@@ -89,6 +101,11 @@ export async function POST(request) {
   // Enforce per-game max score if configured in meta.json / apps.json
   if (typeof appEntry.maxScore === 'number' && score > appEntry.maxScore) {
     return Response.json({ error: 'Score exceeds maximum allowed value' }, { status: 400 });
+  }
+
+  // Validate the optional replay
+  if (replay !== undefined && (typeof replay !== 'string' || !REPLAY_RE.test(replay))) {
+    return Response.json({ error: 'Invalid replay' }, { status: 400 });
   }
 
   // Validate player name format
@@ -131,9 +148,13 @@ export async function POST(request) {
     app_id: appId,
     player_name: playerName,
     score,
+    ...(replay !== undefined && { replay }),
   });
 
   if (insertError) {
+    if (insertError.code === UNIQUE_VIOLATION) {
+      return Response.json({ error: 'This run is already on the leaderboard' }, { status: 409 });
+    }
     console.error('Supabase error inserting score:', insertError);
     return Response.json({ error: 'Failed to save score' }, { status: 500 });
   }

@@ -448,6 +448,11 @@ if (window.voaLeaderboard) {
   // e.g. window.voaLeaderboard.submit(score, { label: 'pipes passed' });
   // Optional: pass { onSubmitted: ({ playerName, score, scores }) => {...} } to run code
   // once the score is saved, e.g. to hide an in-game "Enter high score" button.
+  // Optional: pass { replay: '...' } to store a recording of the run with the score, so
+  // others can race it. 1-4096 characters from A-Z a-z 0-9 . _ - ; it is public, and the
+  // same replay cannot be submitted twice. Read them back with
+  // GET /api/scores?appId=<id>&replays=1 and treat them as untrusted input: re-simulate
+  // each one and ignore any that do not produce the listed score.
 }
 ```
 

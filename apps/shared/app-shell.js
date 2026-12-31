@@ -1358,11 +1358,11 @@
       return data.scores || [];
     }
 
-    async function submitScore(appId, playerName, score, turnstileToken) {
+    async function submitScore(appId, playerName, score, turnstileToken, replay) {
       const res = await fetch('/api/scores', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ appId, playerName, score, turnstileToken }),
+        body: JSON.stringify({ appId, playerName, score, turnstileToken, replay }),
       });
       return res.json();
     }
@@ -1683,7 +1683,13 @@
         submitBtn.disabled = true;
         submitBtn.textContent = 'Submitting\u2026';
         try {
-          const result = await submitScore(appId, name, score, turnstileToken || '');
+          const result = await submitScore(
+            appId,
+            name,
+            score,
+            turnstileToken || '',
+            opts && typeof opts.replay === 'string' ? opts.replay : undefined
+          );
           if (result.scores) {
             try {
               localStorage.setItem(`${prefix}_player_name`, name);
