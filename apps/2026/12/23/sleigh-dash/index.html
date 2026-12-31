@@ -397,7 +397,8 @@
               <li><b>Tap / Space</b> to lift. Thread the gaps between icicles and pines.</li>
               <li>
                 Your <b>3 reindeer</b> add speed and act as spare lives. A hit knocks the last
-                one loose; crash with none left and the run is over.
+                one loose; it waits a few gates ahead, so <b>catch it</b> to win it back. Crash
+                with none left and the run is over.
               </li>
               <li><b>Skim</b> a hazard closely to raise your multiplier, up to <b>x5</b>.</li>
               <li>Fly <b>low over chimneys</b> to drop presents. Grab gifts and power-ups.</li>
@@ -494,6 +495,13 @@
         const REIN_HITCH_LEN = 26; // rope from the hitch to the first reindeer
         // How far behind the sleigh hazards still matter
         const CHAIN_REACH = REIN_HITCH_X + REIN_HITCH_LEN + REIN_GAP * (REIN_START - 1) + 40;
+
+        /** Runaway rescue: a lost reindeer waits ahead, and catching it re-hitches it. */
+        const RESCUE_GATES = 3; // it waits in the gap of the 3rd gate ahead of the hit
+        const RESCUE_OFFSET = 15; // its centre sits this far inside the icicle tip / treetop
+        const RESCUE_R = 12; // catch radius around the waiting reindeer
+        const RESCUE_BONUS = 10; // points for a rescue (times the combo)
+        const RESCUE_TRAVEL = 70; // frames the runaway takes to gallop to its spot (cosmetic)
 
         /* ---------------- Small utilities ---------------- */
         const $ = (id) => document.getElementById(id);
@@ -606,29 +614,32 @@
         }
 
         /**
-         * Pack a finished run (seed, score, end step, tap steps, reindeer-loss steps) into a
-         * URL-safe string. Version 2 adds the loss steps; version 1 links predate reindeer.
+         * Pack a finished run (seed, score, end step, tap steps, reindeer-loss steps,
+         * reindeer-rescue steps) into a URL-safe string. Version 3 adds the rescue steps;
+         * version 2 has losses only; version 1 links predate reindeer.
          */
         function encodeRun(r) {
           // If the tap log hit its cap, end the ghost shortly after its last recorded tap.
           const end = r.taps.length >= MAX_TAPS ? r.taps[r.taps.length - 1] + 30 : r.step;
-          return ['2', r.seed.toString(36), r.score.toString(36), end.toString(36), packSteps(r.taps), packSteps(r.losses)].join('.');
+          return ['3', r.seed.toString(36), r.score.toString(36), end.toString(36), packSteps(r.taps), packSteps(r.losses), packSteps(r.gains)].join('.');
         }
 
         /** Parse a challenge string. Returns null for anything malformed. */
         function decodeRun(str) {
           try {
-            const [v, seed36, score36, end36, b64 = '', lossB64 = ''] = String(str).split('.');
-            if (v !== '1' && v !== '2') return null;
+            const [v, seed36, score36, end36, b64 = '', lossB64 = '', gainB64 = ''] = String(str).split('.');
+            if (v !== '1' && v !== '2' && v !== '3') return null;
             const seed = parseInt(seed36, 36);
             const score = parseInt(score36, 36);
             const end = parseInt(end36, 36);
             if (![seed, score, end].every(Number.isFinite) || end < 0 || end > 1e6) return null;
             const taps = unpackSteps(b64, MAX_TAPS);
             // Version 1 runs were flown without reindeer, at the plain tier speed.
-            const reindeer = v === '2' ? REIN_START : 0;
-            const losses = v === '2' ? unpackSteps(lossB64, REIN_START) : [];
-            return { seed: seed >>> 0, score: Math.max(0, Math.floor(score)), end, taps, reindeer, losses };
+            const reindeer = v === '1' ? 0 : REIN_START;
+            // Version 2 runs could lose at most REIN_START reindeer; rescues allow more.
+            const losses = v === '1' ? [] : unpackSteps(lossB64, v === '2' ? REIN_START : MAX_TAPS);
+            const gains = v === '3' ? unpackSteps(gainB64, MAX_TAPS) : [];
+            return { seed: seed >>> 0, score: Math.max(0, Math.floor(score)), end, taps, reindeer, losses, gains };
           } catch {
             return null;
           }
@@ -719,6 +730,11 @@
         }
 
         const sfx = {
+          rescue: () => {
+            if (!ac) return;
+            [1568, 2093, 2637, 3136].forEach((f, i) => tone(f, ac.currentTime + i * 0.05, 0.3, 'triangle', 0.12));
+            tone(6200, ac.currentTime + 0.22, 0.05, 'square', 0.02);
+          },
           flap: () => ac && tone(420, ac.currentTime, 0.09, 'sine', 0.12, 640),
           gift: () => {
             if (!ac) return;
@@ -962,11 +978,15 @@
             reindeer: REIN_START,
             chain: makeChain(REIN_START),
             losses: [], // steps at which a reindeer was knocked loose (for the ghost replay)
+            gains: [], // steps at which a runaway reindeer was rescued (for the ghost replay)
+            rescues: [], // runaway reindeer waiting ahead: { x, y, fromX, fromY, t, done }
+            rescued: 0,
             taps: [],
             ghost: ghost
               ? {
                   taps: new Set(ghost.taps),
                   losses: new Set(ghost.losses),
+                  gains: new Set(ghost.gains),
                   end: ghost.end,
                   score: ghost.score,
                   y: 300,
@@ -1025,12 +1045,45 @@
           buzz(12);
         }
 
-        /** Send a flyer's rearmost reindeer tumbling off in an arc (cosmetic only). */
+        /**
+         * Unhitch a flyer's rearmost reindeer. A ghost's tumbles off in an arc (cosmetic);
+         * the player's runs away instead (see startRescue).
+         */
         function detachReindeer(o, ghostly) {
           const last = o.chain[o.chain.length - 1];
-          if (last) flyoffs.push({ x: last.x, y: last.y, vx: -1.2, vy: -5.5, spin: 0, t: 0, ghostly });
+          if (last && ghostly) flyoffs.push({ x: last.x, y: last.y, vx: -1.2, vy: -5.5, spin: 0, t: 0, ghostly });
           o.reindeer--;
           o.chain.pop();
+        }
+
+        /** Hitch one more reindeer at the back of a flyer's chain (never above REIN_START). */
+        function rejoinReindeer(o) {
+          if (o.reindeer >= REIN_START) return;
+          const rear = o.chain[o.chain.length - 1];
+          const x = rear ? rear.x - REIN_GAP : o.dist + SX - REIN_HITCH_X - REIN_HITCH_LEN;
+          const y = rear ? rear.y : o.y + REIN_HITCH_Y;
+          o.chain.push({ x, y, px: x, py: y, dx: 1, dy: 0 });
+          o.reindeer++;
+        }
+
+        /**
+         * A runaway reindeer: it gallops ahead and waits in the gap of the RESCUE_GATES-th
+         * gate ahead, hugging the icicle tip (odd losses) or the treetop (even losses).
+         * The spot comes from gates already on the course, so no random numbers are used.
+         */
+        function startRescue(from, wx) {
+          const ahead = run.course.gates.filter((g) => g.x > wx);
+          const g = ahead[RESCUE_GATES - 1];
+          if (!g) return;
+          const top = run.losses.length % 2 === 1;
+          run.rescues.push({
+            x: g.x + GATE_W / 2,
+            y: top ? g.top + RESCUE_OFFSET : g.bot - RESCUE_OFFSET,
+            fromX: from ? from.x : wx,
+            fromY: from ? from.y : run.y,
+            t: 0,
+            done: false,
+          });
         }
 
         /** True if a hazard circle at (x, y) with radius r touches any attached reindeer. */
@@ -1062,8 +1115,9 @@
             const last = run.chain[run.chain.length - 1];
             detachReindeer(run, false);
             run.losses.push(run.step);
+            startRescue(last, wx);
             run.inv = REIN_INV;
-            floatText(run.reindeer ? `Reindeer lost! ${run.reindeer} left` : 'Last reindeer lost!', wx, run.y - 30, '#fca5a5');
+            floatText(run.reindeer ? `Reindeer ran off! ${run.reindeer} left` : 'Last reindeer ran off!', wx, run.y - 30, '#fca5a5');
             if (last) burst(last.x, last.y, '#d6a77a', 14, 3.5);
             sfx.shieldPop();
             buzz([20, 30, 20]);
@@ -1099,6 +1153,7 @@
             gh.tier = tierOf(gh.gi);
             stepChain(gh);
             if (gh.reindeer > 0 && gh.losses.has(run.step + 1)) detachReindeer(gh, true);
+            if (gh.gains.has(run.step + 1)) rejoinReindeer(gh);
             if (run.step >= gh.end) {
               gh.alive = false;
               burst(gh.dist + SX, gh.y, '#93c5fd', 14, 3);
@@ -1241,6 +1296,31 @@
             if (chainHits(b.x, b.y, 12)) {
               hitHazard();
               if (state !== 'play') return;
+            }
+          }
+
+          // Runaway reindeer: fly through one to re-hitch it; pass its gate and it is gone
+          for (const r of run.rescues) {
+            if (r.done) continue;
+            if (Math.hypot(wx - r.x, y - r.y) < R + RESCUE_R) {
+              r.done = true;
+              if (run.reindeer < REIN_START) {
+                rejoinReindeer(run);
+                run.gains.push(run.step);
+                run.rescued++;
+                const v = addScore(RESCUE_BONUS);
+                floatText(`Rescued! +${v}`, r.x, r.y - 26, '#86efac');
+                banner = { text: 'RESCUED!', sub: 'Reindeer back on the team', t: 0 };
+                burst(r.x, r.y, '#fde68a', 18, 3.5);
+                const rear = run.chain[run.chain.length - 1];
+                if (rear) burst(rear.x, rear.y, '#fde68a', 12, 2.5);
+                sfx.rescue();
+                buzz([15, 20, 15]);
+              }
+            } else if (wx - R > r.x + GATE_W / 2) {
+              r.done = true;
+              flyoffs.push({ x: r.x, y: r.y, vx: 1.2, vy: -4.5, spin: 0, t: 0, ghostly: false });
+              floatText('It got away', r.x, r.y - 24, '#cbd5e1');
             }
           }
 
@@ -1402,7 +1482,8 @@
           $('overScore').textContent = run.score.toLocaleString();
           $('overStats').textContent =
             `Tier ${run.tier + 1} \u00b7 ${run.passed} gates \u00b7 ${run.gifts} gifts \u00b7 ` +
-            `${run.deliveries} deliveries \u00b7 best combo x${run.bestMult}`;
+            `${run.deliveries} deliveries \u00b7 best combo x${run.bestMult}` +
+            (run.rescued ? ` \u00b7 ${run.rescued} rescued` : '');
           const line = $('raceLine');
           if (run.ghost) {
             const won = run.score > run.ghost.score;
@@ -2117,6 +2198,47 @@
             }
           }
 
+          // Runaway reindeer galloping to (or waiting at) their rescue spots
+          if (state === 'play' || state === 'dead') {
+            for (const r of run.rescues) {
+              if (r.done) continue;
+              const p = clamp(r.t / RESCUE_TRAVEL, 0, 1);
+              const e = p * p * (3 - 2 * p);
+              const rx = toScreen(r.fromX + (r.x - r.fromX) * e);
+              const ry = r.fromY + (r.y - r.fromY) * e - Math.sin(p * Math.PI) * 40;
+              if (rx < -40) continue;
+              if (rx > VW + 20) {
+                // Off screen ahead: a pulsing arrow on the right edge at its height
+                const ay = clamp(ry, 60, GROUND - 40);
+                const pulse = 0.5 + 0.5 * Math.sin(idle * 0.2);
+                ctx.globalAlpha = 0.6 + pulse * 0.4;
+                ctx.fillStyle = '#fde68a';
+                ctx.beginPath();
+                ctx.moveTo(VW - 6, ay);
+                ctx.lineTo(VW - 22, ay - 11);
+                ctx.lineTo(VW - 22, ay + 11);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+                continue;
+              }
+              if (p >= 1) {
+                // Pulsing gold ring marks the catch zone
+                const pulse = 0.5 + 0.5 * Math.sin(idle * 0.15);
+                ctx.strokeStyle = `rgba(253,230,138,${0.45 + pulse * 0.45})`;
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(rx, ry, R + RESCUE_R + pulse * 3, 0, 6.29);
+                ctx.stroke();
+              }
+              // Faces back toward the sleigh while it waits
+              ctx.save();
+              ctx.translate(rx, ry + (p >= 1 ? Math.sin(idle * 0.12) * 2 : 0));
+              if (p >= 1) ctx.scale(-1, 1);
+              drawReindeer(0, 0, 0.9, 1, 0);
+              ctx.restore();
+            }
+          }
+
           // Reindeer knocked loose, tumbling away
           for (const f of flyoffs) {
             ctx.save();
@@ -2209,6 +2331,7 @@
             f.t += n;
           }
           flyoffs = flyoffs.filter((f) => f.t < 60);
+          if (run) for (const r of run.rescues) if (!r.done) r.t += 1;
           for (const f of floaters) f.t += 1;
           floaters = floaters.filter((f) => f.t < 55);
           if (banner && ++banner.t > 130) banner = null;
