@@ -446,6 +446,8 @@ if (window.voaLeaderboard) {
   window.voaLeaderboard.submit(score);
   // Optional: pass { label: 'points' } to customize the score unit shown in the modal
   // e.g. window.voaLeaderboard.submit(score, { label: 'pipes passed' });
+  // Optional: pass { onSubmitted: ({ playerName, score, scores }) => {...} } to run code
+  // once the score is saved, e.g. to hide an in-game "Enter high score" button.
 }
 ```
 

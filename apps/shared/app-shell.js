@@ -1694,6 +1694,15 @@
             lbContentArea.innerHTML = '';
             lbContentArea.appendChild(renderScoreTable(result.scores, name));
             appendLbCloseBtn();
+            // Let the game know the score is on the board (e.g. to hide its own
+            // "enter score" button). A failing callback must not break the modal.
+            if (opts && typeof opts.onSubmitted === 'function') {
+              try {
+                opts.onSubmitted({ playerName: name, score, scores: result.scores });
+              } catch {
+                /* ignore app callback errors */
+              }
+            }
           } else {
             errorMsg.textContent = result.error || 'Failed to submit score. Please try again.';
             resetTurnstileToken();

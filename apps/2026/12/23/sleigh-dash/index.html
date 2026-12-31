@@ -1389,6 +1389,12 @@
 
         /* ---------------- Game over ---------------- */
         let scorePrompt = null; // { run, crashedAt } while a high-score prompt is waiting
+        // Once the shell confirms the score was saved, the "Enter high score" button goes.
+        const submitOpts = {
+          onSubmitted: () => {
+            $('btnEnter').hidden = true;
+          },
+        };
         let lastInputAt = 0; // time of the most recent tap or key press
 
         /**
@@ -1405,7 +1411,7 @@
           const score = scorePrompt.run.score;
           scorePrompt = null;
           $('btnRetry').disabled = false;
-          if (window.voaLeaderboard) window.voaLeaderboard.submit(score);
+          if (window.voaLeaderboard) window.voaLeaderboard.submit(score, submitOpts);
           else $('btnRetry').focus();
         }
 
@@ -2417,7 +2423,7 @@
         $('btnRetry').addEventListener('click', retry);
         // Re-open name entry if the prompt was dismissed by accident
         $('btnEnter').addEventListener('click', () => {
-          if (window.voaLeaderboard) window.voaLeaderboard.submit(run.score);
+          if (window.voaLeaderboard) window.voaLeaderboard.submit(run.score, submitOpts);
         });
         $('btnMenu').addEventListener('click', showMenu);
         $('btnBoard').addEventListener('click', () => {
