@@ -38,6 +38,17 @@
       "agentName": "Claude Code",
       "llmModel": "claude-opus-5-5",
       "notes": "Assumptions: a lantern shield still absorbs a hit before a reindeer is lost; the skim multiplier is kept on a reindeer loss; the ground counts as an obstacle. Only moving hazards (drones, snowballs) are hit-tested against the chain, because the chain retraces the path the sleigh already cleared. The ghost now keeps its own distance, tier and reindeer count; v2 challenge links add reindeer-loss steps, and older v1 links replay at plain tier speed with no reindeer. Minimum camera offset raised from 80 to 116 so the chain stays on screen on narrow phones. Leaderboard scores set before this change were flown without spare lives. Not verified in Safari."
+    },
+    {
+      "issueNumber": 620,
+      "issueUrl": "https://github.com/jeffholst/valley-of-ai/issues/620",
+      "runId": "run-20261231T150236Z-6e73ec",
+      "description": "Reindeer chain now keeps a constant length: each reindeer sits a fixed straight-line rope distance behind the one ahead along the flight path, so the chain no longer stretches on dives and climbs.",
+      "requestor": "Jeff",
+      "implementedAt": "2026-12-31T15:02:36Z",
+      "agentName": "Claude Code",
+      "llmModel": "claude-opus-5-5",
+      "notes": "Chose fixed straight-line rope length over arc length along the path: arc spacing removed the stretch but squeezed reindeer to about 13 units apart at the sharp V where each flap begins, so they overlapped. Measured over 5 autopilot runs: every gap is now exactly 32 units (before: up to about 96). Ghost replays unaffected (they use recorded loss steps). Thumbnail unchanged. Not verified in Safari."
     }
   ]
 }

@@ -873,26 +873,45 @@
         }
 
         /**
-         * World positions of a flyer's first `n` reindeer. Each one sits a fixed distance
-         * back along the sleigh's own flight path, so the chain curves exactly where the
-         * sleigh flew, with a delay that shrinks as speed rises. Pure arithmetic on the
-         * deterministic sim, so a ghost's chain matches the original run too.
+         * World positions of a flyer's first `n` reindeer. Walking back along the
+         * sleigh's own flight path, each reindeer sits where the path is exactly REIN_GAP
+         * (straight-line rope length) from the one ahead of it. The chain therefore keeps
+         * a constant length on dives and climbs: it bunches horizontally on steep paths
+         * but never stretches. Pure arithmetic on the deterministic sim (ghost replays
+         * use recorded loss steps, not these positions).
          */
         function chainOf(o, n) {
           const tr = o.trail;
           const out = [];
-          let j = tr.length - 1;
+          let prev = tr[tr.length - 1]; // the sleigh itself (newest trail point)
+          let j = tr.length - 1; // walking segment tr[j] -> tr[j - 1], newest first
           for (let k = 1; k <= n; k++) {
-            const tx = o.dist + SX - k * REIN_GAP;
-            while (j > 0 && tr[j - 1].x > tx) j--;
-            if (j === 0) {
-              out.push({ x: tx, y: tr[0].y });
-              continue;
+            let placed = null;
+            while (j > 0) {
+              const a = tr[j - 1];
+              const b = tr[j];
+              const ax = a.x - prev.x;
+              const ay = a.y - prev.y;
+              if (ax * ax + ay * ay >= REIN_GAP * REIN_GAP) {
+                // The rope circle around `prev` is crossed on this segment: solve
+                // |b + t(a - b) - prev| = REIN_GAP for t in [0, 1] (b lies inside).
+                const dx = a.x - b.x;
+                const dy = a.y - b.y;
+                const ex = b.x - prev.x;
+                const ey = b.y - prev.y;
+                const A = dx * dx + dy * dy;
+                const B = 2 * (ex * dx + ey * dy);
+                const C = ex * ex + ey * ey - REIN_GAP * REIN_GAP;
+                const t = A ? (-B + Math.sqrt(Math.max(0, B * B - 4 * A * C))) / (2 * A) : 0;
+                placed = { x: b.x + dx * t, y: b.y + dy * t, dx: -dx, dy: -dy };
+                break;
+              }
+              j--;
             }
-            const a = tr[j - 1];
-            const b = tr[j];
-            const f = clamp((tx - a.x) / (b.x - a.x), 0, 1);
-            out.push({ x: tx, y: a.y + (b.y - a.y) * f, dy: b.y - a.y, dx: b.x - a.x });
+            // Ran out of history (only right after a start): continue level behind it
+            if (!placed) placed = { x: prev.x - REIN_GAP, y: prev.y };
+            out.push(placed);
+            prev = placed;
           }
           return out;
         }
