@@ -446,6 +446,10 @@
               <li>
                 Down a reindeer? Ring all <b>5 golden bells</b> in a row to call a stray back.
               </li>
+              <li>
+                Keep your <b>Cheer</b> up! It drains as you fly; <b>candy canes</b>, gifts and
+                deliveries refill it. Run out and the sleigh falls, reindeer or not.
+              </li>
               <li><b>Skim</b> a hazard closely to raise your multiplier, up to <b>x5</b>.</li>
               <li>Fly <b>low over chimneys</b> to drop presents. Grab gifts and power-ups.</li>
               <li>Everyone gets the same Daily course. Race your own ghost, or share a run so friends can.</li>
@@ -530,9 +534,24 @@
          * Pacing rules. They shape both the course and the flight speed, so each run keeps
          * the rules it was flown under and older challenge links still replay exactly.
          * tierAt: gates passed to enter each tier. fullSpeed: losing reindeer costs no speed.
+         * cheer: the Cheer meter and its candy canes are in play.
          */
-        const RULES = { tierAt: [0, 5, 12, 22, 34], fullSpeed: true };
-        const RULES_V3 = { tierAt: [0, 8, 20, 36, 56], fullSpeed: false }; // links up to version 3
+        const RULES = { tierAt: [0, 5, 12, 22, 34], fullSpeed: true, cheer: true };
+        const RULES_V4 = { tierAt: [0, 5, 12, 22, 34], fullSpeed: true, cheer: false }; // version 4 links
+        const RULES_V3 = { tierAt: [0, 8, 20, 36, 56], fullSpeed: false, cheer: false }; // links up to version 3
+
+        /** Cheer meter: the magic that keeps the sleigh up. At zero it falls and the run ends. */
+        const CHEER_MAX = 100;
+        const CHEER_DRAIN = 0.14; // lost per step in tier 1 (a full meter lasts about 12 s)
+        const CHEER_RAMP = 0.08; // extra drain per tier above the first, as a share of CHEER_DRAIN
+        const CHEER_LOW = 25; // below this the warnings start
+        const CHEER_CANE = 30;
+        const CHEER_DELIVERY = 18;
+        const CHEER_GIFT = 10;
+        const CHEER_SKIM = 4;
+        const CANE_EVERY = 3; // one candy cane every this many gates
+        const CANE_OFF = 100; // it floats this far above or below the easy line through the gaps
+        const CANE_R = 18; // catch radius around a candy cane
         const TIER_NAME = ['Silent Night', 'Snowball Alley', 'Drone Patrol', 'Wind Gusts', 'Blizzard Run'];
         const SPEED = [2.7, 3.0, 3.3, 3.6, 3.9];
         const GAP = [192, 180, 168, 158, 148];
@@ -631,6 +650,14 @@
             if (raw.muted && !('music' in raw)) save.music = save.sfx = false;
             delete save.muted;
             if (!save.runs || typeof save.runs !== 'object') save.runs = {};
+            // Replays from before the Cheer meter are easier to score in, so they do not
+            // compete with new ones: the best is kept in a slot of its own
+            const { best, day } = save.runs;
+            if (best && !String(best.r).startsWith('5.')) {
+              save.runs.old = best;
+              delete save.runs.best;
+            }
+            if (day && !String(day.r).startsWith('5.')) delete save.runs.day;
           }
         } catch {
           /* storage unavailable or corrupt — start fresh */
@@ -694,21 +721,22 @@
 
         /**
          * Pack a finished run (seed, score, end step, tap steps, reindeer-loss steps,
-         * reindeer-rescue steps) into a URL-safe string. Version 4 has the same fields as
-         * version 3 but uses the current pacing rules; version 3 adds the rescue steps;
+         * reindeer-rescue steps) into a URL-safe string. Versions 4 and 5 have the same fields
+         * as version 3; 5 uses the current rules and 4 predates the Cheer meter; version 3 adds the rescue steps;
          * version 2 has losses only; version 1 links predate reindeer.
          */
         function encodeRun(r) {
           // If the tap log hit its cap, end the ghost shortly after its last recorded tap.
           const end = r.taps.length >= MAX_TAPS ? r.taps[r.taps.length - 1] + 30 : r.step;
-          return [r.rules === RULES ? '4' : '3', r.seed.toString(36), r.score.toString(36), end.toString(36), packSteps(r.taps), packSteps(r.losses), packSteps(r.gains)].join('.');
+          const v = r.rules === RULES ? '5' : r.rules === RULES_V4 ? '4' : '3';
+          return [v, r.seed.toString(36), r.score.toString(36), end.toString(36), packSteps(r.taps), packSteps(r.losses), packSteps(r.gains)].join('.');
         }
 
         /** Parse a challenge string. Returns null for anything malformed. */
         function decodeRun(str) {
           try {
             const [v, seed36, score36, end36, b64 = '', lossB64 = '', gainB64 = ''] = String(str).split('.');
-            if (!['1', '2', '3', '4'].includes(v)) return null;
+            if (!['1', '2', '3', '4', '5'].includes(v)) return null;
             const seed = parseInt(seed36, 36);
             const score = parseInt(score36, 36);
             const end = parseInt(end36, 36);
@@ -718,8 +746,8 @@
             const reindeer = v === '1' ? 0 : REIN_START;
             // Version 2 runs could lose at most REIN_START reindeer; rescues allow more.
             const losses = v === '1' ? [] : unpackSteps(lossB64, v === '2' ? REIN_START : MAX_TAPS);
-            const gains = v === '3' || v === '4' ? unpackSteps(gainB64, MAX_TAPS) : [];
-            const rules = v === '4' ? RULES : RULES_V3;
+            const gains = v >= '3' ? unpackSteps(gainB64, MAX_TAPS) : [];
+            const rules = v === '5' ? RULES : v === '4' ? RULES_V4 : RULES_V3;
             return { seed: seed >>> 0, score: Math.max(0, Math.floor(score)), end, taps, reindeer, losses, gains, rules };
           } catch {
             return null;
@@ -863,6 +891,16 @@
             tone(300, ac.currentTime, 0.25, 'square', 0.1, 120);
             noise(0.12, 0.15);
           },
+          cane: () => {
+            if (!ac) return;
+            [784, 1047, 1319, 1568].forEach((f, i) => tone(f, ac.currentTime + i * 0.045, 0.2, 'triangle', 0.14));
+          },
+          low: () => {
+            if (!ac) return;
+            tone(659, ac.currentTime, 0.16, 'sine', 0.13);
+            tone(494, ac.currentTime + 0.14, 0.22, 'sine', 0.13);
+          },
+          fall: () => ac && tone(880, ac.currentTime, 0.9, 'triangle', 0.16, 110),
           crash: () => {
             if (!ac) return;
             tone(220, ac.currentTime, 0.45, 'sawtooth', 0.16, 50);
@@ -909,6 +947,7 @@
             gifts: [],
             pows: [],
             balls: [],
+            canes: [],
           };
         }
 
@@ -938,11 +977,13 @@
             const mx = g.x + GATE_W + (sp - GATE_W) / 2;
             const roll = r();
             let house = false;
+            let drone = null;
             if (roll < 0.3) {
               house = true;
               c.houses.push({ x: mx - 46, w: 92, done: false, ok: false, hue: c.i % 3 });
             } else if (t >= 2 && roll < 0.5) {
-              c.drones.push({ x: mx, y0: 150 + r() * 250, amp: 40 + r() * 50, ph: r() * 6.28, near: 99, passed: false });
+              drone = { x: mx, y0: 150 + r() * 250, amp: 40 + r() * 50, ph: r() * 6.28, near: 99, passed: false };
+              c.drones.push(drone);
             } else if (t >= 3 && roll < 0.7) {
               c.winds.push({ x0: g.x + GATE_W + 10, x1: g.x + sp - 10, f: (r() < 0.5 ? -1 : 1) * 0.15 });
             } else if (roll > 0.75) {
@@ -957,6 +998,15 @@
             // A power-up every 13 gates
             if (c.i % 13 === 6) {
               c.pows.push({ x: mx, y: house ? 250 : 140 + r() * 240, k: Math.floor(r() * 3), got: false });
+            }
+
+            // A candy cane off the easy line, on the side away from a house or drone. Placed
+            // from the gate, so it uses no random numbers and leaves the course unchanged.
+            if (c.rules.cheer && c.i % CANE_EVERY === 1) {
+              let side = Math.floor(c.i / CANE_EVERY) % 2 ? -1 : 1;
+              if (house) side = -1;
+              else if (drone) side = drone.y0 > cy ? -1 : 1;
+              c.canes.push({ x: mx, y: clamp(cy + side * CANE_OFF, 70, GROUND - 90), got: false });
             }
 
             c.i++;
@@ -1085,6 +1135,10 @@
             gifts: 0,
             deliveries: 0,
             skims: 0,
+            cheer: CHEER_MAX,
+            cheerShown: CHEER_MAX, // eased value the meter draws
+            cheerFlash: 0, // frames left of the refill glow
+            starved: false, // the run ended on an empty meter
             shield: false,
             slowT: 0,
             cocoaT: 0,
@@ -1142,6 +1196,13 @@
           return v;
         }
 
+        /** Refill the Cheer meter (it never goes above full). */
+        function addCheer(v) {
+          if (!run.rules.cheer) return;
+          run.cheer = Math.min(CHEER_MAX, run.cheer + v);
+          run.cheerFlash = 18;
+        }
+
         function floatText(text, x, y, color) {
           floaters.push({ text, x, y, color, t: 0 });
         }
@@ -1160,6 +1221,7 @@
           run.bestMult = Math.max(run.bestMult, run.mult);
           run.multT = MULT_HOLD;
           run.skims++;
+          addCheer(CHEER_SKIM);
           const v = addScore(2);
           floatText(`SKIM x${run.mult}  +${v}`, x, y - 26, '#fbbf24');
           burst(x, y, '#fde68a', 8, 2.5);
@@ -1371,8 +1433,17 @@
             run.multT = MULT_HOLD;
           }
 
-          // Sparkle trail
-          if (run.step % 3 === 0) {
+          if (run.rules.cheer) {
+            const wasLow = run.cheer < CHEER_LOW;
+            run.cheer = Math.max(0, run.cheer - CHEER_DRAIN * (1 + CHEER_RAMP * run.tier));
+            if (run.cheer < CHEER_LOW) {
+              if (!wasLow) buzz([15, 40, 15]);
+              if (!wasLow || run.step % 60 === 0) sfx.low();
+            }
+          }
+
+          // Sparkle trail (it thins out as the Cheer runs low)
+          if (run.step % (run.cheer < CHEER_LOW ? 12 : 3) === 0) {
             particles.push({ x: wx - 22, y: y + 10, vx: -0.6, vy: (Math.random() - 0.5) * 0.6, life: 26, color: run.cocoaT > 0 ? '#fdba74' : '#fde68a', r: 1.8 });
           }
 
@@ -1429,6 +1500,7 @@
               if (y > chTop - 170) {
                 h.ok = true;
                 run.deliveries++;
+                addCheer(CHEER_DELIVERY);
                 const v = addScore(5);
                 floatText(`Delivered! +${v}`, chx, chTop - 30, '#86efac');
                 particles.push({ x: chx, y: y + 8, vx: 0, vy: 3, life: Math.max(4, (chTop - y) / 5), color: '#ef4444', r: 6, box: true });
@@ -1525,6 +1597,7 @@
             if (!g.got && Math.hypot(wx - g.x, y - g.y) < R + 18) {
               g.got = true;
               run.gifts++;
+              addCheer(CHEER_GIFT);
               const v = addScore(3);
               floatText(`+${v}`, g.x, g.y - 16, '#fca5a5');
               burst(g.x, g.y, '#fca5a5', 8, 2.5);
@@ -1547,6 +1620,25 @@
             }
           }
 
+          // Candy canes
+          for (const k of c.canes) {
+            if (!k.got && Math.hypot(wx - k.x, y - k.y) < R + CANE_R) {
+              k.got = true;
+              addCheer(CHEER_CANE);
+              floatText(`+${CHEER_CANE} Cheer`, k.x, k.y - 26, '#fecaca');
+              burst(k.x, k.y, '#fecaca', 14, 3);
+              sfx.cane();
+              buzz(15);
+            }
+          }
+
+          // Out of Cheer: checked after every pickup, so a last-moment catch still counts
+          if (run.rules.cheer && run.cheer <= 0) {
+            run.starved = true;
+            crash();
+            return;
+          }
+
           // Ghost race: announce the moment the target score is beaten
           if (gh && gh.timeline) while (gh.ti < gh.timeline.length && gh.timeline[gh.ti][0] <= run.step) gh.now = gh.timeline[gh.ti++][1];
           if (gh && !gh.beaten && run.score > gh.score) {
@@ -1564,6 +1656,7 @@
             c.winds = c.winds.filter((w) => w.x1 > cut);
             c.gifts = c.gifts.filter((g) => g.x > cut && !g.got);
             c.pows = c.pows.filter((p) => p.x > cut && !p.got);
+            c.canes = c.canes.filter((k) => k.x > cut && !k.got);
             c.balls = c.balls.filter((b) => !b.on || b.x > cut);
           }
         }
@@ -1596,19 +1689,19 @@
         }
 
         /** Keep the finished run's replay as the last run, and as a best if it beats the saved one. */
-        function saveReplay(isDaily) {
+        function saveReplay(isDaily, counts) {
           if (run.score <= 0) return;
           const rec = { s: run.score, r: encodeRun(run) };
           const { best, day } = save.runs;
           save.runs.last = rec;
-          if (!best || rec.s > best.s) save.runs.best = rec;
+          if (counts && (!best || rec.s > best.s)) save.runs.best = rec;
           const k = periodKeys().day;
           if (isDaily && (!day || day.k !== k || rec.s > day.s)) save.runs.day = { ...rec, k };
         }
 
         /** Ghosts the player can race: [{ label, ghost }]. A run in several slots is listed once. */
         function listGhosts() {
-          const { best, day, last } = save.runs;
+          const { best, day, last, old } = save.runs;
           const out = new Map();
           const add = (label, code) => {
             const ghost = code && decodeRun(code);
@@ -1619,6 +1712,7 @@
           add('Best run', best && best.r);
           add("Today's best", day && day.k === periodKeys().day && day.r);
           add('Last run', last && last.r);
+          add('Best before Cheer', old && old.r);
           return [...out.values()];
         }
 
@@ -1666,36 +1760,52 @@
           else $('btnRetry').focus();
         }
 
+        function crashLanding(x, y) {
+          burst(x, y, '#e11d48', 22, 5);
+          burst(x, y, '#ffffff', 16, 4);
+          shake = 14;
+          sfx.crash();
+          buzz([40, 40, 80]);
+        }
+
         function crash() {
           state = 'dead';
           if (quiet) return;
           syncMusic();
           const wx = run.dist + SX;
-          burst(wx, run.y, '#e11d48', 22, 5);
-          burst(wx, run.y, '#ffffff', 16, 4);
-          shake = 14;
-          sfx.crash();
-          buzz([40, 40, 80]);
+          if (run.starved) {
+            // The magic runs out: a last hop, the reindeer scatter, and the sleigh tumbles down
+            run.vy = -6;
+            for (const d of run.chain) flyoffs.push({ x: d.x, y: d.y, vx: -1.2, vy: -4.5, spin: 0, t: 0, ghostly: false });
+            burst(wx, run.y, '#fde68a', 16, 3);
+            banner = { text: 'OUT OF CHEER!', sub: 'The magic ran out', t: 0 };
+            sfx.fall();
+          } else {
+            crashLanding(wx, run.y);
+          }
 
           // Personal bests (daily counts only on today's shared course)
+          // Runs flown under older rules (an old link or ghost) have no Cheer meter, which
+          // makes scoring easier, so they count toward no bests and not the global board.
+          const counts = run.rules === RULES;
           const keys = periodKeys();
-          const isDaily = run.seed === dailySeed() && run.rules === RULES;
+          const isDaily = run.seed === dailySeed() && counts;
           const fresh = { day: false, week: false, season: false, all: false };
           if (isDaily && run.score > bestFor('day')) {
             save.day = { k: keys.day, s: run.score };
             fresh.day = true;
           }
           for (const slot of ['week', 'season']) {
-            if (run.score > bestFor(slot)) {
+            if (counts && run.score > bestFor(slot)) {
               save[slot] = { k: keys[slot], s: run.score };
               fresh[slot] = true;
             }
           }
-          if (run.score > save.all) {
+          if (counts && run.score > save.all) {
             save.all = run.score;
             fresh.all = true;
           }
-          saveReplay(isDaily);
+          saveReplay(isDaily, counts);
           persist();
 
           // Global leaderboard: offered whenever the score would make the top 10, so
@@ -1709,14 +1819,14 @@
           // tapping (see maybeOpenScorePrompt). Opening it right now would put the
           // modal's backdrop under a finger that is still flapping, and a tap on the
           // backdrop dismisses it before it is ever seen.
-          scorePrompt = qualifies && run.score > 0 ? { run, crashedAt: performance.now() } : null;
+          scorePrompt = counts && qualifies && run.score > 0 ? { run, crashedAt: performance.now() } : null;
           $('btnRetry').disabled = $('btnOverGhosts').disabled = !!scorePrompt;
           $('btnEnter').hidden = !scorePrompt;
 
           const finished = run;
           setTimeout(() => {
             if (run === finished && state === 'dead') showGameOver(fresh);
-          }, 450);
+          }, run.starved ? 1500 : 450);
         }
 
         function renderBests(el, fresh) {
@@ -1738,7 +1848,7 @@
         }
 
         function showGameOver(fresh) {
-          $('overTitle').textContent = fresh.all && run.score > 0 ? 'New personal best!' : 'Crashed!';
+          $('overTitle').textContent = fresh.all && run.score > 0 ? 'New personal best!' : run.starved ? 'Out of Cheer!' : 'Crashed!';
           $('overScore').textContent = run.score.toLocaleString();
           $('overStats').textContent =
             `Tier ${run.tier + 1} \u00b7 ${run.passed} gates \u00b7 ${run.gifts} gifts \u00b7 ` +
@@ -1751,6 +1861,7 @@
             line.textContent = won
               ? `You beat the ghost (${run.ghost.score.toLocaleString()})!`
               : `Ghost wins with ${run.ghost.score.toLocaleString()}. Go again!`;
+            if (run.rules !== RULES) line.textContent += ' Flown without the Cheer meter, so it does not count toward your bests.';
             line.style.color = won ? 'var(--sd-pine)' : 'var(--sd-red)';
           } else {
             line.hidden = true;
@@ -1817,10 +1928,11 @@
         /** Open the ghost picker from the menu or the game-over panel; Back returns there. */
         function showGhosts() {
           const items = listGhosts();
-          const best = save.runs.best;
+          const { best, old } = save.runs;
+          const saved = Math.max(best ? best.s : 0, old ? old.s : 0);
           let note = 'Fly the same course against one of your saved runs.';
           if (!items.length) note = 'Nothing to race yet. Finish a run that scores and it will be saved here.';
-          else if (best && save.all > best.s) note += ` Your ${save.all.toLocaleString()} record is from before runs were saved.`;
+          else if (save.all > saved) note += ` Your ${save.all.toLocaleString()} record is from before runs were saved.`;
           $('ghostsNote').textContent = note;
           const list = $('ghostList');
           list.textContent = '';
@@ -1858,6 +1970,7 @@
         const ctx = canvas.getContext('2d');
         let VW = 400; // logical view width
         let scale = 1;
+        let cssScale = 1; // the same without the screen's pixel density
         let camX = 100; // where the sleigh sits on screen (logical x)
 
         function resize() {
@@ -1866,6 +1979,7 @@
           canvas.width = Math.max(1, Math.round(rect.width * dpr));
           canvas.height = Math.max(1, Math.round(rect.height * dpr));
           scale = canvas.height / H;
+          cssScale = canvas.clientHeight / H;
           VW = canvas.width / scale;
           camX = clamp(VW * 0.28, 124, 240); // room for the reindeer chain behind the sleigh
         }
@@ -2170,6 +2284,84 @@
             ctx.quadraticCurveTo(sx - 1, y - 10, sx + 2, y - 13);
             ctx.stroke();
           }
+        }
+
+        /** Path of a candy cane: hook tip, over the top, then down the stem. */
+        function canePath(x, y, k) {
+          ctx.beginPath();
+          ctx.moveTo(x - 9 * k, y - 4 * k);
+          ctx.arc(x - 3 * k, y - 6 * k, 6 * k, Math.PI, 0);
+          ctx.lineTo(x + 3 * k, y + 14 * k);
+        }
+
+        /** Candy cane pickup. */
+        function drawCane(c, sx) {
+          const y = c.y + Math.sin(idle * 0.07 + c.x) * 4;
+          const glow = ctx.createRadialGradient(sx, y, 4, sx, y, 32);
+          glow.addColorStop(0, 'rgba(254,202,202,0.75)');
+          glow.addColorStop(1, 'rgba(254,202,202,0)');
+          ctx.fillStyle = glow;
+          ctx.fillRect(sx - 32, y - 32, 64, 64);
+          ctx.save();
+          ctx.lineCap = 'round';
+          canePath(sx, y, 1.25);
+          ctx.lineWidth = 10;
+          ctx.strokeStyle = '#7f1d1d';
+          ctx.stroke();
+          ctx.lineWidth = 7.5;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+          ctx.lineCap = 'butt';
+          ctx.setLineDash([5, 6]);
+          ctx.strokeStyle = '#e11d48';
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        /**
+         * Cheer meter: a long candy cane lying in the snow, where nothing else is drawn. The
+         * striped part is what is left, and it shrinks toward the hook.
+         */
+        function drawMeter() {
+          const big = clamp(0.8 / cssScale, 1, 1.7); // larger on short screens, where the world is scaled down
+          const w = Math.min(VW - 28, 560 * big);
+          const x = (VW - w) / 2 + 20;
+          const y = 586;
+          const hook = 13;
+          const end = (VW + w) / 2 - 10;
+          const len = Math.PI * hook + end - x; // hook, then the straight stem
+          run.cheerShown += (run.cheer - run.cheerShown) * 0.2;
+          const fill = (len * run.cheerShown) / CHEER_MAX;
+          const low = run.cheer < CHEER_LOW;
+          const pulse = low ? 0.5 + 0.5 * Math.sin(idle * 0.2) : 0;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(x, y - hook, hook, -Math.PI / 2, Math.PI / 2, true);
+          ctx.lineTo(end, y);
+          ctx.lineCap = 'round';
+          ctx.lineWidth = 20;
+          ctx.strokeStyle = run.cheerFlash > 0 ? '#fbbf24' : low ? `rgba(225,29,72,${0.55 + pulse * 0.45})` : '#1e293b';
+          ctx.stroke();
+          ctx.lineWidth = 15;
+          ctx.strokeStyle = low ? '#4c0519' : '#475569';
+          ctx.stroke();
+          if (fill > 0.5) {
+            ctx.lineCap = 'butt';
+            ctx.setLineDash([fill, len * 2]);
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+            // Red stripes up to the same point: whole ones, then whatever part of one is left
+            const dash = [];
+            for (let at = 0; at < fill; at += 20) dash.push(Math.min(10, fill - at), 10);
+            dash.push(0, len * 2);
+            ctx.setLineDash(dash);
+            ctx.strokeStyle = low && pulse > 0.5 ? '#fb7185' : '#e11d48';
+            ctx.stroke();
+          }
+          ctx.restore();
+          const label = run.starved ? 'OUT OF CHEER' : low ? 'CHEER LOW! Grab a candy cane' : 'CHEER';
+          drawText(label, x + 22, 570, 13 * big, low ? '#fecaca' : '#ffffff', 'left');
+          if (run.cheerFlash > 0) run.cheerFlash--;
         }
 
         function drawDrone(d, sx) {
@@ -2510,6 +2702,10 @@
             const sx = toScreen(p.x);
             if (!p.got && sx > -40 && sx < VW + 40) drawPower(p, sx);
           }
+          for (const k of c.canes) {
+            const sx = toScreen(k.x);
+            if (!k.got && sx > -40 && sx < VW + 40) drawCane(k, sx);
+          }
           for (const d of c.drones) {
             const sx = toScreen(d.x);
             if (sx > -40 && sx < VW + 40) drawDrone(d, sx);
@@ -2637,6 +2833,10 @@
             run.vy = Math.min(12, run.vy + 0.5);
             run.y = Math.min(GROUND - 8, run.y + run.vy);
             drawSleigh(camX, run.y, run.y >= GROUND - 8 ? 2.4 : run.deadSpin, 1, false);
+            if (run.starved && !run.landed && run.y >= GROUND - 8) {
+              run.landed = true;
+              crashLanding(run.dist + SX, run.y);
+            }
           }
 
           // Floating score text
@@ -2661,6 +2861,8 @@
             ctx.fill();
           }
           ctx.globalAlpha = 1;
+
+          if (run.rules.cheer && state !== 'menu') drawMeter();
 
           // Tier / ghost banner
           if (banner) {
