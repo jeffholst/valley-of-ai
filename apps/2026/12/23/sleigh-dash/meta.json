@@ -115,6 +115,17 @@
       "agentName": "Claude Code",
       "llmModel": "claude-opus-5-6",
       "notes": "Music and effects have separate gain nodes; the music one exists only during a run, so notes queued ahead are cut at the crash. Each run starts the tune from the beginning. Saves with the old mute on load with both switches off. Measured channel output in WebKit 26.5 and Chromium for menu, tap-to-start, flight, mid-run switching, game over and a second run. Simulation unchanged: old and new challenge links replay exactly. The sanity check was high (daily improvement limit); the repo owner explicitly overrode it for this issue. Thumbnail unchanged. Not checked by ear on a real iPhone."
+    },
+    {
+      "issueNumber": 637,
+      "issueUrl": "https://github.com/jeffholst/valley-of-ai/issues/637",
+      "runId": "run-20261231T185249Z-97ccec",
+      "description": "Added Race a ghost to the start and game over screens: race your best run, today's best Daily run or your last run on its own course, with a live score gap showing how far ahead or behind you are.",
+      "requestor": "Jeff",
+      "implementedAt": "2026-12-31T18:52:49Z",
+      "agentName": "Claude Code",
+      "llmModel": "claude-opus-5-6",
+      "notes": "Replays are kept in localStorage in the challenge-link format; bests set before this change have no replay and cannot be raced. The gap comes from re-flying the ghost's taps silently before the race; if that does not land on the recorded score (some older or altered links), the pill shows the ghost's final score as before. Physics and link format unchanged (v4). The friend-link button now reads Race your friend. The sanity check was high (daily improvement limit); the repo owner explicitly overrode it. Thumbnail unchanged. Tested in WebKit 26.5 and Chromium, not on a real iPhone."
     }
   ]
 }
