@@ -1,0 +1,4147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Delivery Dash - __MAIN_SITE_NAME__</title>
+
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=__GA_MEASUREMENT_ID__"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag('js', new Date());
+      gtag('config', '__GA_MEASUREMENT_ID__');
+    </script>
+
+    <meta name="voa-main-site-url" content="__MAIN_SITE_URL__" />
+    <meta name="voa-main-site-name" content="__MAIN_SITE_NAME__" />
+    <meta name="voa-github-url" content="__GITHUB_URL__" />
+    <meta name="voa-social-x-url" content="__SOCIAL_X_URL__" />
+    <meta name="voa-social-facebook-url" content="__SOCIAL_FACEBOOK_URL__" />
+    <meta name="voa-social-instagram-url" content="__SOCIAL_INSTAGRAM_URL__" />
+    <meta name="application-name" content="Delivery Dash" />
+    <meta name="voa-app-id" content="2026/12/23/delivery-dash" />
+    <script src="/apps/shared/app-shell.js" defer></script>
+
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230b1026'/%3E%3Crect x='20' y='42' width='56' height='24' rx='10' fill='%23e11d48'/%3E%3Cpath d='M18 76h54q12 0 12-12' fill='none' stroke='%23fbbf24' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='70' cy='24' r='5' fill='%23fff'/%3E%3C/svg%3E"
+    />
+
+    <style>
+      :root {
+        --bg: #0f172a;
+        --text: #f9fafb;
+        --surface: #1e293b;
+      }
+      [data-theme='light'] {
+        --bg: #ffffff;
+        --text: #1f2937;
+        --surface: #f3f4f6;
+      }
+
+      /* Game palette (the night scene itself is the same in both themes) */
+      :root {
+        --sd-red: #e11d48;
+        --sd-gold: #fbbf24;
+        --sd-ice: #7dd3fc;
+        --sd-pine: #16a34a;
+        --sd-muted: #94a3b8;
+        --sd-border: #334155;
+      }
+      [data-theme='light'] {
+        --sd-muted: #64748b;
+        --sd-border: #cbd5e1;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, -apple-system, sans-serif;
+        overscroll-behavior: none;
+      }
+      [hidden] {
+        display: none !important;
+      }
+
+      /* Full-viewport game area sitting exactly between the shell header and footer */
+      #wrap {
+        position: fixed;
+        top: 64px;
+        bottom: 56px;
+        left: 0;
+        right: 0;
+        background: #0b1026;
+        overflow: hidden;
+        display: flex;
+        justify-content: center;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #stage {
+        position: relative;
+        height: 100%;
+        width: 100%;
+        max-width: calc((100dvh - 120px) * 2.4);
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        cursor: pointer;
+      }
+
+      /* ---------- HUD ---------- */
+      #hud {
+        position: absolute;
+        top: 8px;
+        left: 10px;
+        right: 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 8px;
+        pointer-events: none;
+        color: #fff;
+        text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+      }
+      #score {
+        font-size: clamp(2rem, 9vw, 3rem);
+        font-weight: 900;
+        line-height: 1;
+      }
+      .pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 6px;
+      }
+      .pill {
+        font-size: 0.8rem;
+        font-weight: 800;
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.7);
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        text-shadow: none;
+        white-space: nowrap;
+      }
+      #mult {
+        position: relative;
+        overflow: hidden;
+        border-color: var(--sd-gold);
+        color: var(--sd-gold);
+      }
+      #mult.hot {
+        background: var(--sd-gold);
+        color: #1f1300;
+      }
+      #multBar {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        height: 3px;
+        background: currentColor;
+        opacity: 0.7;
+      }
+      #deerPill.out {
+        border-color: var(--sd-red);
+        color: #fecaca;
+      }
+      #bellPill {
+        border-color: var(--sd-gold);
+        letter-spacing: -2px;
+        padding-right: 11px;
+      }
+      #bellPill i {
+        font-style: normal;
+        opacity: 0.35;
+      }
+      #bellPill i.got {
+        opacity: 1;
+      }
+      #bellPill i.miss {
+        opacity: 0.15;
+        filter: grayscale(1);
+      }
+      #hudRight {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 6px;
+      }
+      #sndHud {
+        display: flex;
+        gap: 6px;
+      }
+      #sndHud button {
+        pointer-events: auto;
+        width: 46px;
+        height: 46px;
+        border-radius: 50%;
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        background: rgba(15, 23, 42, 0.7);
+        color: #fff;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #sndHud button:focus-visible,
+      .btn:focus-visible {
+        outline: 3px solid var(--sd-ice);
+        outline-offset: 2px;
+      }
+
+      /* Sound toggles (HUD and menu): the slash shows only while switched off */
+      [data-snd][aria-pressed='true'] .offMark,
+      [data-snd][aria-pressed='false'] .onMark {
+        display: none;
+      }
+      [data-snd][aria-pressed='false'] {
+        opacity: 0.75;
+      }
+
+      /* ---------- Overlays ---------- */
+      .overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 12px;
+        background: rgba(5, 8, 22, 0.55);
+        overflow-y: auto;
+      }
+      .panel {
+        width: min(420px, 100%);
+        max-height: 100%;
+        overflow-y: auto;
+        background: var(--surface);
+        color: var(--text);
+        border: 1px solid var(--sd-border);
+        border-radius: 20px;
+        padding: 16px;
+        box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+        text-align: center;
+        animation: rise 0.22s ease;
+      }
+      @keyframes rise {
+        from {
+          transform: translateY(14px);
+          opacity: 0;
+        }
+        to {
+          transform: none;
+          opacity: 1;
+        }
+      }
+      .panel h1 {
+        margin: 0;
+        font-size: clamp(1.7rem, 8vw, 2.3rem);
+        font-weight: 900;
+        letter-spacing: -0.02em;
+        color: var(--sd-red);
+      }
+      .panel h1 span {
+        color: var(--sd-gold);
+      }
+      .panel p {
+        margin: 6px 0 0;
+        line-height: 1.35;
+      }
+      .muted {
+        color: var(--sd-muted);
+        font-size: 0.9rem;
+      }
+      .btn {
+        display: flex;
+        width: 100%;
+        min-height: 48px;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        margin-top: 10px;
+        padding: 8px 14px;
+        border-radius: 14px;
+        border: 2px solid transparent;
+        font: inherit;
+        font-weight: 800;
+        font-size: 1.05rem;
+        cursor: pointer;
+        touch-action: manipulation;
+        transition: transform 0.1s ease;
+      }
+      .btn:active {
+        transform: scale(0.97);
+      }
+      .btn:disabled {
+        opacity: 0.5;
+        cursor: wait;
+      }
+      .btn small {
+        font-weight: 600;
+        opacity: 0.85;
+      }
+      .btn-primary {
+        background: var(--sd-red);
+        color: #fff;
+        box-shadow: 0 6px 18px rgba(225, 29, 72, 0.4);
+      }
+      .btn-gold {
+        background: var(--sd-gold);
+        color: #1f1300;
+      }
+      .btn-ghost {
+        background: transparent;
+        color: var(--text);
+        border-color: var(--sd-border);
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+      }
+      .bests {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+        margin-top: 12px;
+      }
+      .bests div {
+        background: var(--bg);
+        border: 1px solid var(--sd-border);
+        border-radius: 12px;
+        padding: 6px 2px;
+        font-size: 0.72rem;
+        color: var(--sd-muted);
+      }
+      .bests b {
+        display: block;
+        font-size: 1.1rem;
+        color: var(--text);
+      }
+      .bests .new b {
+        color: var(--sd-gold);
+      }
+      .how {
+        text-align: left;
+        margin: 12px 0 0;
+        padding: 0 0 0 18px;
+        font-size: 0.88rem;
+        line-height: 1.45;
+      }
+      #overScore {
+        font-size: clamp(2.6rem, 13vw, 3.6rem);
+        font-weight: 900;
+        line-height: 1.05;
+      }
+      #ghostBoard h3 {
+        margin: 14px 0 0;
+        font-size: 0.9rem;
+        text-align: left;
+        color: var(--sd-muted);
+      }
+      .boardRow {
+        display: flex;
+        width: 100%;
+        min-height: 44px;
+        align-items: center;
+        gap: 8px;
+        margin-top: 6px;
+        padding: 6px 12px;
+        border: 1px solid var(--sd-border);
+        border-radius: 12px;
+        background: transparent;
+        color: var(--text);
+        font: inherit;
+        font-weight: 700;
+        text-align: left;
+      }
+      .boardRow span {
+        flex: 1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .boardRow.noReplay {
+        color: var(--sd-muted);
+      }
+      .rowBtn {
+        min-height: 44px;
+        padding: 0 12px;
+        border: 2px solid var(--sd-gold);
+        border-radius: 999px;
+        background: var(--sd-gold);
+        color: #1f1300;
+        font: inherit;
+        font-size: 0.9rem;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      .rowBtn.watch {
+        background: transparent;
+        color: var(--text);
+      }
+      @media (max-width: 420px) {
+        /* Two lines, so the buttons do not squeeze the name */
+        .boardRow:not(.noReplay) {
+          flex-wrap: wrap;
+        }
+        .boardRow:not(.noReplay) span {
+          flex-basis: 100%;
+        }
+        .rowBtn.watch {
+          margin-left: auto;
+        }
+      }
+      #ghostsTitle,
+      #watchTitle,
+      #overTitle {
+        font-size: 1.2rem;
+        font-weight: 900;
+        margin: 0;
+      }
+      #ghostPill.ahead {
+        border-color: #4ade80;
+        color: #bbf7d0;
+      }
+      #ghostPill.behind {
+        border-color: #fca5a5;
+        color: #fecaca;
+      }
+      #watchBar {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 6px;
+      }
+      #watchPill {
+        max-width: 46vw;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #btnWatchExit {
+        pointer-events: auto;
+        min-height: 46px;
+        padding: 0 16px;
+        border: 2px solid #fff;
+        border-radius: 999px;
+        background: var(--sd-red);
+        color: #fff;
+        font: inherit;
+        font-weight: 800;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #btnWatchExit:focus-visible,
+      .rowBtn:focus-visible {
+        outline: 3px solid var(--sd-ice);
+        outline-offset: 2px;
+      }
+      #overCause {
+        margin: 0;
+        font-weight: 700;
+      }
+      #raceLine {
+        font-weight: 800;
+      }
+      @media (max-height: 520px) {
+        .how {
+          display: none;
+        }
+        .panel {
+          padding: 10px 14px;
+        }
+        .btn {
+          min-height: 44px;
+          margin-top: 6px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="wrap">
+      <div id="stage">
+        <canvas id="game" aria-label="Delivery Dash game area. Tap or press Space to fly."></canvas>
+
+        <div id="hud" hidden>
+          <div>
+            <div id="score" aria-live="off">0</div>
+            <div class="pills">
+              <span class="pill" id="mult">x1<i id="multBar"></i></span>
+              <span class="pill" id="tierPill">Tier 1</span>
+              <span class="pill" id="deerPill" aria-label="Reindeer: 3">&#129420; &times;3</span>
+              <span class="pill" id="bellPill" hidden></span>
+              <span class="pill" id="pwShield" hidden>Shield</span>
+              <span class="pill" id="pwSlow" hidden>Slow-mo</span>
+              <span class="pill" id="pwCocoa" hidden>2x</span>
+            </div>
+          </div>
+          <div id="hudRight">
+            <div id="sndHud">
+              <button type="button" data-snd="music" aria-label="Music" aria-pressed="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9 17.5V5.5l10-2v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+                  <circle cx="6.5" cy="17.5" r="2.8" fill="currentColor" />
+                  <circle cx="16.5" cy="15.5" r="2.8" fill="currentColor" />
+                  <path class="offMark" d="M3 3l18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                </svg>
+              </button>
+              <button type="button" data-snd="sfx" aria-label="Sound effects" aria-pressed="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" />
+                  <path class="onMark" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                  <path class="offMark" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                </svg>
+              </button>
+            </div>
+            <span class="pill" id="ghostPill" hidden></span>
+            <div id="watchBar" hidden>
+              <span class="pill" id="watchPill"></span>
+              <button id="btnWatchExit" type="button">Exit</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Main menu -->
+        <div class="overlay" id="menu">
+          <div class="panel">
+            <h1>Delivery <span>Dash</span></h1>
+            <p class="muted"><span id="greeting"></span>One tap to fly. Skim the hazards. Deliver the presents.</p>
+            <button class="btn btn-gold" id="btnRace" type="button" hidden></button>
+            <button class="btn btn-primary" id="btnDaily" type="button">
+              Daily Challenge <small id="dailyDate"></small>
+            </button>
+            <button class="btn btn-ghost" id="btnFree" type="button">Free Flight</button>
+            <button class="btn btn-ghost" id="btnGhosts" type="button">Race a ghost</button>
+            <div class="row">
+              <button class="btn btn-ghost" type="button" data-snd="music" aria-pressed="true">
+                Music <small class="onMark">On</small><small class="offMark">Off</small>
+              </button>
+              <button class="btn btn-ghost" type="button" data-snd="sfx" aria-pressed="true">
+                Effects <small class="onMark">On</small><small class="offMark">Off</small>
+              </button>
+            </div>
+            <div class="bests" id="menuBests"></div>
+            <ul class="how">
+              <li><b>Tap / Space</b> to lift. Thread the gaps between icicles and pines.</li>
+              <li>
+                Your <b>3 reindeer</b> are your spare lives. A hit knocks the last
+                one loose; it waits a few gates ahead, so <b>catch it</b> to win it back. Crash
+                with none left and the run is over.
+              </li>
+              <li>
+                Down a reindeer? Ring all <b>5 golden bells</b> in a row to call a stray back.
+              </li>
+              <li>
+                Keep your <b>Cheer</b> up! It drains as you fly; <b id="treatName">candy canes</b>, gifts and
+                deliveries refill it. Run out and you fall, reindeer or not.
+              </li>
+              <li><b>Skim</b> a hazard closely to raise your multiplier, up to <b>x5</b>.</li>
+              <li>Fly <b>low over chimneys</b> to drop presents. Grab gifts and power-ups.</li>
+              <li>Everyone gets the same Daily course. Race your own ghost or a top 10 player, or share a run with friends.</li>
+            </ul>
+            <button class="btn btn-ghost" id="btnBoard" type="button">Global top 10</button>
+          </div>
+        </div>
+
+        <!-- Ghost picker -->
+        <div class="overlay" id="ghosts" hidden>
+          <div class="panel">
+            <h2 id="ghostsTitle">Race a ghost</h2>
+            <p class="muted" id="ghostsNote"></p>
+            <div id="ghostList"></div>
+            <div id="ghostBoard"></div>
+            <button class="btn btn-ghost" id="btnGhostsBack" type="button">Back</button>
+          </div>
+        </div>
+
+        <!-- End of a watched replay -->
+        <div class="overlay" id="watchEnd" hidden>
+          <div class="panel">
+            <h2 id="watchTitle"></h2>
+            <p id="watchCause"></p>
+            <button class="btn btn-primary" id="btnWatchDone" type="button">Exit replay</button>
+            <button class="btn btn-ghost" id="btnWatchAgain" type="button">Watch again</button>
+            <button class="btn btn-gold" id="btnWatchRace" type="button">Race this ghost</button>
+          </div>
+        </div>
+
+        <!-- Game over -->
+        <div class="overlay" id="over" hidden>
+          <div class="panel">
+            <p id="overTitle">Crashed!</p>
+            <p id="overCause"></p>
+            <div id="overScore">0</div>
+            <p class="muted" id="overStats"></p>
+            <p id="raceLine" hidden></p>
+            <div class="bests" id="overBests"></div>
+            <button class="btn btn-gold" id="btnEnter" type="button" hidden>
+              Enter high score
+            </button>
+            <button class="btn btn-primary" id="btnRetry" type="button">
+              Retry <small>(Space)</small>
+            </button>
+            <button class="btn btn-ghost" id="btnOverGhosts" type="button">Race a ghost</button>
+            <div class="row">
+              <button class="btn btn-gold" id="btnShare" type="button">Challenge a friend</button>
+              <button class="btn btn-ghost" id="btnMenu" type="button">Menu</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      /**
+       * Delivery Dash — a one-tap arcade flyer with themes that follow the calendar.
+       *
+       * Architecture notes
+       * ------------------
+       * - The simulation runs on a fixed 60 Hz step in a logical 600-unit-tall world, so
+       *   physics are identical on every screen size and refresh rate.
+       * - Courses come from a seeded PRNG. The Daily Challenge seed is derived from the
+       *   player's local date, so it changes at their midnight and everyone flies the same
+       *   course for a given date.
+       * - Because the sim is deterministic, a run can be replayed from just its seed and
+       *   the step numbers of each tap. That replay is packed into a "challenge link"
+       *   (URL hash) and shown to the recipient as a ghost sleigh. No server is involved.
+       * - The calendar theme (see THEMES) changes art, music and wording only. The sim never
+       *   reads it, so courses, scores and replays are the same under every theme.
+       * - All art is drawn with canvas paths (no emoji glyphs via fillText, which render
+       *   blank on Safari). All audio is synthesised with Web Audio.
+       */
+      (() => {
+        'use strict';
+
+        const APP_NAME = 'Delivery Dash';
+        const STORE_KEY = 'voa:sleigh-dash:v1'; // the game's first name, kept so saved bests carry over
+
+        /* ---------------- World constants (logical units) ---------------- */
+        const H = 600; // logical world height
+        const GROUND = 552; // y of the snow line
+        const SX = 90; // sleigh's fixed x offset inside the world window
+        const R = 14; // sleigh collision radius
+        const GRAV = 0.42;
+        const FLAP = -7.2;
+        const MAX_FALL = 9.5;
+        const STEP_MS = 1000 / 60;
+        const GATE_W = 64;
+        const MAX_TAPS = 1500; // cap on recorded taps so challenge links stay short
+        const BALL_LEAD = 1500; // snowballs activate this far ahead of the sleigh
+        const SKIM_DIST = 15; // clearance (units) that counts as a skim
+        const MULT_HOLD = 420; // steps a multiplier level lasts without a new skim
+
+        /** Difficulty tiers, indexed 0–4 (shown to players as Tier 1–5). */
+        /**
+         * Pacing rules. They shape both the course and the flight speed, so each run keeps
+         * the rules it was flown under and older challenge links still replay exactly.
+         * tierAt: gates passed to enter each tier. fullSpeed: losing reindeer costs no speed.
+         * cheer: the Cheer meter and its candy canes are in play.
+         * ramp: ease in from EASY to the top tier's pace (see paceAt) instead of stepping up by tier.
+         */
+        const RULES = { tierAt: [0, 9, 13, 18, 24], fullSpeed: true, cheer: true, ramp: true };
+        const RULES_V5 = { tierAt: [0, 5, 12, 22, 34], fullSpeed: true, cheer: true }; // version 5 links
+        const RULES_V4 = { tierAt: [0, 5, 12, 22, 34], fullSpeed: true, cheer: false }; // version 4 links
+        const RULES_V3 = { tierAt: [0, 8, 20, 36, 56], fullSpeed: false, cheer: false }; // links up to version 3
+
+        /** Cheer meter: the magic that keeps the sleigh up. At zero it falls and the run ends. */
+        const CHEER_MAX = 100;
+        const CHEER_DRAIN = 0.14; // lost per step at a drain of 1 (a full meter then lasts about 12 s)
+        const CHEER_RAMP = 0.08; // extra drain per tier above the first, as a share of CHEER_DRAIN
+        const CHEER_LOW = 25; // below this the warnings start
+        const STALL_MS = 1100; // out of Cheer: how long the sleigh sputters before it drops
+        const DOWN_MS = 1200; // and how long it lies in the snow before the results show
+        const CHEER_CANE = 30;
+        const CHEER_DELIVERY = 18;
+        const CHEER_GIFT = 10;
+        const CHEER_SKIM = 4;
+        const CANE_EVERY = 3; // one candy cane every this many gates
+        const CANE_OFF = 100; // it floats this far above or below the easy line through the gaps
+        const CANE_R = 18; // catch radius around a candy cane
+        const TIER_NAME = ['Silent Night', 'Snowball Alley', 'Drone Patrol', 'Wind Gusts', 'Blizzard Run'];
+        const SPEED = [2.7, 3.0, 3.3, 3.6, 3.9];
+        const GAP = [192, 180, 168, 158, 148];
+        const SPACING = [310, 300, 290, 280, 270];
+        const JUMP = 150; // most the gap centre can move from one gate to the next
+        const DRAIN_TOP = 1 + CHEER_RAMP * 4; // Cheer drain in the top tier, as a multiple of CHEER_DRAIN
+
+        /** Gentle opening: this pace holds for the first EASY_GATES gates (about 17 s). */
+        const EASY_GATES = 9;
+        const EASY = { speed: 2.35, gap: 216, spacing: 320, jump: 100, drain: 0.6 };
+        const BALL_DELAY = 2; // gates to hold snowballs back: they meet the sleigh before their own gate
+
+        const POWERS = ['shield', 'slow', 'cocoa'];
+        const SLOW_STEPS = 200;
+        const SLOW_SCALE = 0.55;
+        const COCOA_STEPS = 600;
+
+        /** Reindeer team: spare lives that trail the sleigh. */
+        const REIN_START = 3; // reindeer at the start of every run
+        const REIN_BOOST = 0.08; // speed per reindeer, as a share of the tier speed (see speedOf)
+        const REIN_GAP = 32; // rope length between neighbours in the chain (units)
+        const REIN_R = 10; // reindeer collision radius
+        const REIN_INV = 90; // invulnerable steps after losing a reindeer (1.5 s)
+        const REIN_DRAG_X = 0.9; // share of horizontal velocity a reindeer keeps each step
+        const REIN_DRAG_Y = 0.7; // share of vertical velocity a reindeer keeps each step
+        const REIN_BEND = 20 / 57.3; // rope joints bent past this (radians) ease back
+        const REIN_BEND_EASE = 0.35; // share of the excess bend removed each step
+        const REIN_HITCH_X = 22; // rope hitch: this far behind the sleigh's centre...
+        const REIN_HITCH_Y = 4; // ...and this far below it
+        const REIN_HITCH_LEN = 26; // rope from the hitch to the first reindeer
+        // How far behind the sleigh hazards still matter
+        const CHAIN_REACH = REIN_HITCH_X + REIN_HITCH_LEN + REIN_GAP * (REIN_START - 1) + 40;
+
+        /** Runaway rescue: a lost reindeer waits ahead, and catching it re-hitches it. */
+        const RESCUE_GATES = 3; // it waits in the gap of the 3rd gate ahead of the hit
+        const RESCUE_OFFSET = 15; // its centre sits this far inside the icicle tip / treetop
+        const RESCUE_R = 12; // catch radius around the waiting reindeer
+        const RESCUE_BONUS = 10; // points for a rescue (times the combo)
+        const RESCUE_TRAVEL = 70; // frames the runaway takes to gallop to its spot (cosmetic)
+
+        /** Bell rally: while the team is below 3, ring every bell in a row to call a stray. */
+        const RALLY_GATES = 3; // a rally spans 3 gates: a bell in each gap, one between each pair
+        const RALLY_COOLDOWN = 2; // gates to wait after a hit or a finished or failed rally
+        const RALLY_LEAD = 240; // the first rally gate is at least this far ahead of the sleigh
+        const RALLY_EDGE = 0.28; // a gap bell sits this share of the gap in from the ice or tree
+        const RALLY_ARC = 24; // a bell between gates sits this far above the line joining the gaps
+        const BELL_R = 10; // catch radius around a bell
+        const RALLY_BONUS = 15; // points for finishing a rally (times the combo)
+        const RALLY_FADE = 40; // steps the rest of a failed rally takes to fade out
+
+        /* ---------------- Small utilities ---------------- */
+        const $ = (id) => document.getElementById(id);
+        const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+        const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+        /** Seeded PRNG (mulberry32). Returns a function yielding floats in [0, 1). */
+        function mulberry32(seed) {
+          let a = seed >>> 0;
+          return () => {
+            a = (a + 0x6d2b79f5) >>> 0;
+            let t = a;
+            t = Math.imul(t ^ (t >>> 15), t | 1);
+            t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+          };
+        }
+
+        /** 32-bit FNV-1a string hash, used to turn a date into a course seed. */
+        function hashStr(s) {
+          let h = 2166136261;
+          for (let i = 0; i < s.length; i++) {
+            h ^= s.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+          }
+          return h >>> 0;
+        }
+
+        /** Period keys (the player's local date) for the personal-best boards. */
+        function periodKeys() {
+          const now = new Date();
+          // Local calendar date held as a UTC date, so the date sums below ignore clock changes
+          const d = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+          const day = d.toISOString().slice(0, 10);
+          // ISO week number
+          const t = new Date(d);
+          const dow = t.getUTCDay() || 7;
+          t.setUTCDate(t.getUTCDate() + 4 - dow);
+          const yearStart = Date.UTC(t.getUTCFullYear(), 0, 1);
+          const week = `${t.getUTCFullYear()}-W${Math.ceil(((t - yearStart) / 86400000 + 1) / 7)}`;
+          // Seasons: Dec–Feb winter, Mar–May spring, Jun–Aug summer, Sep–Nov autumn
+          const m = d.getUTCMonth();
+          const names = ['winter', 'spring', 'summer', 'autumn'];
+          const season = `${d.getUTCFullYear() + (m === 11 ? 1 : 0)}-${names[Math.floor(((m + 1) % 12) / 3)]}`;
+          return { day, week, season };
+        }
+
+        // Seeded with the game's first name, so the Daily course did not change with the rename
+        const dailySeed = () => hashStr('sleigh-dash-' + periodKeys().day);
+
+        /* ---------------- Persistence ---------------- */
+        let save = { music: true, sfx: true, runs: {}, day: null, week: null, season: null, all: 0 };
+        try {
+          const raw = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+          if (raw && typeof raw === 'object') {
+            save = { ...save, ...raw };
+            // Saves from before the split had one mute switch for everything
+            if (raw.muted && !('music' in raw)) save.music = save.sfx = false;
+            delete save.muted;
+            if (!save.runs || typeof save.runs !== 'object') save.runs = {};
+            // Replays from before the Cheer meter are easier to score in, so they do not
+            // compete with new ones: the best is kept in a slot of its own
+            const { best, day } = save.runs;
+            if (best && !/^[56]\./.test(best.r)) {
+              save.runs.old = best;
+              delete save.runs.best;
+            }
+            if (day && !String(day.r).startsWith('6.')) delete save.runs.day;
+          }
+        } catch {
+          /* storage unavailable or corrupt — start fresh */
+        }
+        function persist() {
+          try {
+            localStorage.setItem(STORE_KEY, JSON.stringify(save));
+          } catch {
+            /* storage unavailable */
+          }
+        }
+        /** Current best for a period slot, or 0 if the stored one is from an older period. */
+        function bestFor(slot) {
+          const keys = periodKeys();
+          const rec = save[slot];
+          return rec && rec.k === keys[slot] ? rec.s : 0;
+        }
+
+        /* ---------------- Challenge-link codec ---------------- */
+
+        /** Pack ascending step numbers as delta varints in URL-safe base64. */
+        function packSteps(steps) {
+          const bytes = [];
+          let prev = 0;
+          for (const s of steps) {
+            let d = s - prev;
+            prev = s;
+            while (d >= 128) {
+              bytes.push((d & 127) | 128);
+              d >>>= 7;
+            }
+            bytes.push(d);
+          }
+          return btoa(String.fromCharCode(...bytes))
+            .replace(/\+/g, '-')
+            .replace(/\//g, '_')
+            .replace(/=+$/, '');
+        }
+
+        /** Inverse of packSteps, reading at most `max` steps. Throws on bad base64. */
+        function unpackSteps(b64, max) {
+          const bin = atob(b64.replace(/-/g, '+').replace(/_/g, '/'));
+          const steps = [];
+          let acc = 0;
+          let shift = 0;
+          let pos = 0;
+          for (let i = 0; i < bin.length && steps.length < max; i++) {
+            const b = bin.charCodeAt(i);
+            acc |= (b & 127) << shift;
+            if (b & 128) {
+              shift += 7;
+            } else {
+              pos += acc;
+              steps.push(pos);
+              acc = 0;
+              shift = 0;
+            }
+          }
+          return steps;
+        }
+
+        /**
+         * Pack a finished run (seed, score, end step, tap steps, reindeer-loss steps,
+         * reindeer-rescue steps) into a URL-safe string. Versions 4 to 6 have the same fields
+         * as version 3; 6 uses the current rules, 5 predates the gentle opening and 4 the Cheer meter; version 3 adds the rescue steps;
+         * version 2 has losses only; version 1 links predate reindeer.
+         */
+        function encodeRun(r) {
+          // If the tap log hit its cap, end the ghost shortly after its last recorded tap.
+          const end = r.taps.length >= MAX_TAPS ? r.taps[r.taps.length - 1] + 30 : r.step;
+          const v = r.rules === RULES ? '6' : r.rules === RULES_V5 ? '5' : r.rules === RULES_V4 ? '4' : '3';
+          return [v, r.seed.toString(36), r.score.toString(36), end.toString(36), packSteps(r.taps), packSteps(r.losses), packSteps(r.gains)].join('.');
+        }
+
+        /** Parse a challenge string. Returns null for anything malformed. */
+        function decodeRun(str) {
+          try {
+            const [v, seed36, score36, end36, b64 = '', lossB64 = '', gainB64 = ''] = String(str).split('.');
+            if (!['1', '2', '3', '4', '5', '6'].includes(v)) return null;
+            const seed = parseInt(seed36, 36);
+            const score = parseInt(score36, 36);
+            const end = parseInt(end36, 36);
+            if (![seed, score, end].every(Number.isFinite) || end < 0 || end > 1e6) return null;
+            const taps = unpackSteps(b64, MAX_TAPS);
+            // Version 1 runs were flown without reindeer, at the plain tier speed.
+            const reindeer = v === '1' ? 0 : REIN_START;
+            // Version 2 runs could lose at most REIN_START reindeer; rescues allow more.
+            const losses = v === '1' ? [] : unpackSteps(lossB64, v === '2' ? REIN_START : MAX_TAPS);
+            const gains = v >= '3' ? unpackSteps(gainB64, MAX_TAPS) : [];
+            const rules = v === '6' ? RULES : v === '5' ? RULES_V5 : v === '4' ? RULES_V4 : RULES_V3;
+            return { seed: seed >>> 0, score: Math.max(0, Math.floor(score)), end, taps, reindeer, losses, gains, rules };
+          } catch {
+            return null;
+          }
+        }
+
+        let raceData = null; // decoded challenge from the URL hash, if any
+        {
+          const m = /[#&]race=([^&]+)/.exec(window.location.hash);
+          if (m) raceData = decodeRun(decodeURIComponent(m[1]));
+        }
+
+        /* ---------------- Audio (Web Audio, synthesised) ---------------- */
+        let ac = null;
+        let quiet = false; // true while a run is being re-flown off screen (see scoreTimeline)
+        let sfxBus = null; // every sound effect plays through this
+        let musicBus = null; // exists only while music is playing
+        let musicTimer = null;
+        let nextNoteAt = 0;
+        let noteIdx = 0;
+
+        /** Create/resume the audio context. Must be called from a user gesture. */
+        function wakeAudio() {
+          if (!ac) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            ac = new Ctx();
+            sfxBus = ac.createGain();
+            sfxBus.gain.value = save.sfx ? 0.5 : 0;
+            sfxBus.connect(ac.destination);
+          }
+          if (ac.state === 'suspended') ac.resume();
+        }
+
+        /**
+         * Start or stop the music to match the game: it plays only while a run is being
+         * flown and the Music setting is on. Call after changing either one.
+         */
+        function syncMusic() {
+          const want = state === 'play' && save.music;
+          if (want && !musicBus && ac) {
+            musicBus = ac.createGain();
+            musicBus.gain.value = 0.5;
+            musicBus.connect(ac.destination);
+            nextNoteAt = ac.currentTime + 0.05;
+            scheduleMusic();
+            musicTimer = setInterval(scheduleMusic, 120);
+          } else if (!want && musicBus) {
+            clearInterval(musicTimer);
+            // Notes are queued slightly ahead, so cut their bus (with a tiny fade to avoid a click)
+            const bus = musicBus;
+            musicBus = null;
+            bus.gain.setTargetAtTime(0, ac.currentTime, 0.015);
+            setTimeout(() => bus.disconnect(), 120);
+          }
+        }
+
+        /** Play one enveloped oscillator note, as a sound effect unless given another bus. */
+        function tone(freq, at, dur, type, vol, slideTo, bus = sfxBus) {
+          if (!ac || !freq || quiet) return;
+          const o = ac.createOscillator();
+          const g = ac.createGain();
+          o.type = type;
+          o.frequency.setValueAtTime(freq, at);
+          if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, at + dur);
+          g.gain.setValueAtTime(0.0001, at);
+          g.gain.exponentialRampToValueAtTime(vol, at + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+          o.connect(g).connect(bus);
+          o.start(at);
+          o.stop(at + dur + 0.02);
+        }
+
+        /** Short filtered noise burst (crash / snow puff). */
+        function noise(dur, vol) {
+          if (!ac || quiet) return;
+          const buf = ac.createBuffer(1, Math.floor(ac.sampleRate * dur), ac.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+          const src = ac.createBufferSource();
+          const g = ac.createGain();
+          g.gain.value = vol;
+          src.buffer = buf;
+          src.connect(g).connect(sfxBus);
+          src.start();
+        }
+
+        // Tunes, one note per step (frequencies in Hz, 0 = rest), with a bass note every 4 steps
+        const N = { C3: 130.8, F2: 87.3, G2: 98, A2: 110, G4: 392, A4: 440, C5: 523.3, D5: 587.3, E5: 659.3, F5: 698.5, G5: 784, A5: 880, C6: 1046.5, D6: 1174.7, E6: 1318.5 };
+        // Original sleigh-bell loop
+        const TUNE_SLEIGH = {
+          melody: [
+            N.E5, N.G5, N.C6, N.G5, N.A5, N.G5, N.E5, 0,
+            N.D5, N.F5, N.A5, N.F5, N.G5, N.E5, N.C5, 0,
+            N.E5, N.G5, N.C6, N.E6, N.D6, N.C6, N.A5, 0,
+            N.G5, N.A5, N.G5, N.F5, N.E5, N.D5, N.C5, 0,
+          ],
+          bass: [N.C3, N.A2, N.F2, N.G2, N.C3, N.A2, N.F2, N.G2],
+        };
+        // Auld Lang Syne (traditional)
+        const TUNE_AULD = {
+          melody: [
+            N.C5, 0, 0, N.C5, N.C5, 0, N.E5, 0,
+            N.D5, 0, 0, N.C5, N.D5, 0, N.E5, 0,
+            N.C5, 0, 0, N.C5, N.E5, 0, N.G5, 0,
+            N.A5, 0, 0, 0, 0, 0, N.A5, 0,
+            N.G5, 0, 0, N.E5, N.E5, 0, N.C5, 0,
+            N.D5, 0, 0, N.C5, N.D5, 0, N.E5, 0,
+            N.C5, 0, 0, N.A4, N.A4, 0, N.G4, 0,
+            N.C5, 0, 0, 0, 0, 0, N.G4, 0,
+          ],
+          bass: [N.C3, N.C3, N.G2, N.G2, N.C3, N.C3, N.F2, N.F2, N.C3, N.C3, N.G2, N.G2, N.A2, N.F2, N.C3, N.C3],
+        };
+        // Original, calmer loop for the rest of the year
+        const TUNE_WINTER = {
+          melody: [
+            N.A4, N.C5, N.E5, 0, N.G5, 0, N.E5, 0,
+            N.F5, N.E5, N.C5, 0, N.D5, 0, N.C5, 0,
+            N.A4, N.C5, N.E5, 0, N.A5, 0, N.G5, 0,
+            N.E5, N.D5, N.C5, 0, N.D5, 0, N.G4, 0,
+          ],
+          bass: [N.A2, N.C3, N.F2, N.G2, N.A2, N.F2, N.C3, N.G2],
+        };
+
+        /* ---------------- Calendar themes ---------------- */
+        /**
+         * To add a theme, add an entry here. from and to are inclusive month * 100 + day, and a
+         * range may cross the new year. The first match wins; the last entry has no dates and
+         * covers every other day.
+         *   greeting   opens the menu's tagline
+         *   fireworks  colours of the bursts behind the peaks, if any
+         *   star       the guiding star shines over the valley
+         *   lights     four colours for the lights on the eaves, if any
+         *   wreath     wreaths on the doors
+         *   folkHat    'bobble' or 'party', for the people outside the houses
+         *   gifts      four wrapping colours, then the ribbon
+         *   treat      what refills Cheer: its name, plural and how to paint it at (x, y)
+         *   stripe     stripes of the Cheer meter
+         *   sleigh     body (top, bottom) and metalwork
+         *   rider      coat, hat ('santa', 'party' or 'bobble'), hat colours and beard
+         *   tune       the music in flight
+         */
+        const THEMES = [
+          {
+            id: 'newyear',
+            from: 1231,
+            to: 106,
+            greeting: 'Happy New Year! ',
+            fireworks: ['#fcd34d', '#e2e8f0', '#f9a8d4', '#7dd3fc'],
+            star: false,
+            lights: ['#fcd34d', '#f8fafc', '#fbbf24', '#cbd5e1'],
+            wreath: false,
+            folkHat: 'party',
+            gifts: ['#7c3aed', '#64748b', '#be185d', '#0e7490', '#fcd34d'],
+            treat: { one: 'sparkler', many: 'sparklers', paint: paintSparkler },
+            stripe: '#d97706',
+            sleigh: { top: '#fcd34d', bottom: '#b45309', metal: '#e2e8f0' },
+            rider: { coat: '#7c3aed', hat: 'party', hatColor: '#e2e8f0', trim: '#db2777', beard: false },
+            tune: TUNE_AULD,
+          },
+          {
+            id: 'christmas',
+            from: 1201,
+            to: 1230,
+            greeting: '',
+            fireworks: null,
+            star: true,
+            lights: ['#f87171', '#fde047', '#4ade80', '#60a5fa'],
+            wreath: true,
+            folkHat: 'bobble',
+            gifts: ['#ef4444', '#22c55e', '#3b82f6', '#a855f7', '#fde68a'],
+            treat: { one: 'candy cane', many: 'candy canes', paint: paintCane },
+            stripe: '#e11d48',
+            sleigh: { top: '#f43f5e', bottom: '#9f1239', metal: '#fbbf24' },
+            rider: { coat: '#dc2626', hat: 'santa', hatColor: '#dc2626', trim: '#ffffff', beard: true },
+            tune: TUNE_SLEIGH,
+          },
+          {
+            id: 'winter',
+            greeting: '',
+            fireworks: null,
+            star: false,
+            lights: null,
+            wreath: false,
+            folkHat: 'bobble',
+            gifts: ['#0d9488', '#ea580c', '#3b82f6', '#a855f7', '#f8fafc'],
+            treat: { one: 'mitten', many: 'mittens', paint: paintMitten },
+            stripe: '#0284c7',
+            sleigh: { top: '#2dd4bf', bottom: '#115e59', metal: '#fbbf24' },
+            rider: { coat: '#ea580c', hat: 'bobble', hatColor: '#2563eb', trim: '#f8fafc', beard: false },
+            tune: TUNE_WINTER,
+          },
+        ];
+
+        /** The theme for a local date. */
+        function themeFor(date) {
+          const md = (date.getMonth() + 1) * 100 + date.getDate();
+          return THEMES.find((t) => !t.from || (t.from <= t.to ? md >= t.from && md <= t.to : md >= t.from || md <= t.to));
+        }
+
+        // Chosen once, as the page loads, so it never changes mid-run. ?theme=<id> previews one.
+        const previewId = new URLSearchParams(window.location.search).get('theme');
+        const theme = THEMES.find((t) => t.id === previewId) || themeFor(new Date());
+
+        /** Look-ahead scheduler: queues notes ~0.3 s ahead of the audio clock. */
+        function scheduleMusic() {
+          if (!ac || ac.state !== 'running') return;
+          if (nextNoteAt < ac.currentTime) nextNoteAt = ac.currentTime + 0.05;
+          while (nextNoteAt < ac.currentTime + 0.3) {
+            const { melody, bass } = theme.tune;
+            const i = noteIdx % melody.length;
+            tone(melody[i], nextNoteAt, 0.22, 'triangle', 0.09, 0, musicBus);
+            if (i % 4 === 0) tone(bass[i / 4], nextNoteAt, 0.5, 'sine', 0.12, 0, musicBus);
+            if (i % 2 === 0) tone(6200, nextNoteAt, 0.04, 'square', 0.012, 0, musicBus); // sleigh-bell tick
+            noteIdx++;
+            nextNoteAt += 0.19;
+          }
+        }
+
+        const RALLY_NOTES = [1319, 1568, 1760, 2093, 2637]; // rising chime, one per bell
+        const sfx = {
+          bell: (i) => {
+            if (!ac) return;
+            tone(RALLY_NOTES[i % RALLY_NOTES.length], ac.currentTime, 0.28, 'triangle', 0.13);
+            tone(6200, ac.currentTime + 0.02, 0.04, 'square', 0.015);
+          },
+          rescue: () => {
+            if (!ac) return;
+            [1568, 2093, 2637, 3136].forEach((f, i) => tone(f, ac.currentTime + i * 0.05, 0.3, 'triangle', 0.12));
+            tone(6200, ac.currentTime + 0.22, 0.05, 'square', 0.02);
+          },
+          flap: () => ac && tone(420, ac.currentTime, 0.09, 'sine', 0.12, 640),
+          gift: () => {
+            if (!ac) return;
+            tone(988, ac.currentTime, 0.1, 'triangle', 0.16);
+            tone(1319, ac.currentTime + 0.07, 0.16, 'triangle', 0.16);
+          },
+          skim: () => ac && tone(700, ac.currentTime, 0.18, 'sawtooth', 0.07, 1500),
+          deliver: () => {
+            if (!ac) return;
+            [1047, 1319, 1568].forEach((f, i) => tone(f, ac.currentTime + i * 0.06, 0.25, 'sine', 0.14));
+          },
+          power: () => {
+            if (!ac) return;
+            [523, 659, 784, 1047].forEach((f, i) => tone(f, ac.currentTime + i * 0.05, 0.15, 'square', 0.06));
+          },
+          shieldPop: () => {
+            if (!ac) return;
+            tone(300, ac.currentTime, 0.25, 'square', 0.1, 120);
+            noise(0.12, 0.15);
+          },
+          cane: () => {
+            if (!ac) return;
+            [784, 1047, 1319, 1568].forEach((f, i) => tone(f, ac.currentTime + i * 0.045, 0.2, 'triangle', 0.14));
+          },
+          low: () => {
+            if (!ac) return;
+            tone(659, ac.currentTime, 0.16, 'sine', 0.13);
+            tone(494, ac.currentTime + 0.14, 0.22, 'sine', 0.13);
+          },
+          sputter: (i) => {
+            if (!ac) return;
+            tone(330 - i * 70, ac.currentTime, 0.2, 'square', 0.07, 150 - i * 30);
+            noise(0.09, 0.1);
+          },
+          fall: () => ac && tone(880, ac.currentTime, 0.9, 'triangle', 0.16, 110),
+          crash: () => {
+            if (!ac) return;
+            tone(220, ac.currentTime, 0.45, 'sawtooth', 0.16, 50);
+            noise(0.35, 0.3);
+          },
+        };
+
+        /** Haptic buzz where supported (Android; iOS Safari has no vibrate API). */
+        function buzz(pattern) {
+          if (quiet) return;
+          try {
+            if (navigator.vibrate) navigator.vibrate(pattern);
+          } catch {
+            /* ignored */
+          }
+        }
+
+        /** Apply the saved Music and Sound effects settings to the audio and every toggle. */
+        function applySound() {
+          if (sfxBus) sfxBus.gain.value = save.sfx ? 0.5 : 0;
+          syncMusic();
+          for (const b of document.querySelectorAll('[data-snd]')) b.setAttribute('aria-pressed', String(save[b.dataset.snd]));
+        }
+
+        /* ---------------- Course generation ---------------- */
+
+        /**
+         * Pace at a gate: flight speed, gap height, gate spacing, largest height change and
+         * Cheer drain. Under the current rules it holds at EASY for the opening, then climbs a
+         * little at every gate to the top tier's pace. Older rules step up once per tier.
+         */
+        function paceAt(gateIndex, rules) {
+          if (!rules.ramp) {
+            const t = tierOf(gateIndex, rules);
+            return { speed: SPEED[t], gap: GAP[t], spacing: SPACING[t], jump: JUMP, drain: 1 + CHEER_RAMP * t };
+          }
+          const k = clamp((gateIndex - EASY_GATES) / (rules.tierAt[4] - EASY_GATES), 0, 1);
+          const mix = (from, to) => from + (to - from) * k;
+          return {
+            speed: mix(EASY.speed, SPEED[4]),
+            gap: mix(EASY.gap, GAP[4]),
+            spacing: mix(EASY.spacing, SPACING[4]),
+            jump: mix(EASY.jump, JUMP),
+            drain: mix(EASY.drain, DRAIN_TOP),
+          };
+        }
+
+        const tierOf = (gateIndex, { tierAt }) => {
+          let t = 0;
+          for (let k = 1; k < tierAt.length; k++) if (gateIndex >= tierAt[k]) t = k;
+          return t;
+        };
+
+        function makeCourse(seed, rules) {
+          return {
+            rules,
+            rng: mulberry32(seed),
+            x: 520, // world x of the next gate to generate
+            i: 0, // index of the next gate
+            c: 300, // previous gap centre
+            gates: [],
+            houses: [],
+            drones: [],
+            winds: [],
+            gifts: [],
+            pows: [],
+            balls: [],
+            canes: [],
+          };
+        }
+
+        /**
+         * Generate course content until world x `until`. Everything is drawn from the
+         * seeded PRNG in a fixed order, so the same seed always yields the same course
+         * no matter how far ahead a given screen needs to see.
+         */
+        function extendCourse(c, until) {
+          const r = c.rng;
+          while (c.x < until) {
+            const t = tierOf(c.i, c.rules);
+            const { gap, spacing: sp, jump } = paceAt(c.i, c.rules);
+            const cy = clamp(c.c + (r() * 2 - 1) * jump, 70 + gap / 2, GROUND - 60 - gap / 2);
+            c.c = cy;
+            const g = { x: c.x, top: cy - gap / 2, bot: cy + gap / 2, passed: false, near: 99 };
+            c.gates.push(g);
+
+            // Risky gift tucked against one edge of the gap
+            if (r() < 0.35) {
+              const side = r() < 0.5 ? -1 : 1;
+              c.gifts.push({ x: g.x + GATE_W / 2, y: cy + side * (gap / 2 - 30), hue: c.i % 4, got: false });
+            }
+
+            // One feature in the open stretch between this gate and the next
+            const mx = g.x + GATE_W + (sp - GATE_W) / 2;
+            const roll = r();
+            let house = false;
+            let drone = null;
+            if (roll < 0.3) {
+              house = true;
+              c.houses.push({ x: mx - 46, w: 92, done: false, ok: false, hue: c.i % 3 });
+            } else if (t >= 2 && roll < 0.5) {
+              drone = { x: mx, y0: 150 + r() * 250, amp: 40 + r() * 50, ph: r() * 6.28, near: 99, passed: false };
+              c.drones.push(drone);
+            } else if (t >= 3 && roll < 0.7) {
+              c.winds.push({ x0: g.x + GATE_W + 10, x1: g.x + sp - 10, f: (r() < 0.5 ? -1 : 1) * 0.15 });
+            } else if (roll > 0.75) {
+              c.gifts.push({ x: mx, y: 110 + r() * 330, hue: (c.i + 2) % 4, got: false });
+            }
+
+            // Snowballs fly in from ahead once the sleigh gets close enough
+            const balls = c.rules.ramp ? c.i >= c.rules.tierAt[1] + BALL_DELAY : t >= 1;
+            if (balls && r() < 0.22 + t * 0.05) {
+              c.balls.push({ trig: g.x - BALL_LEAD, y: 110 + r() * 360, x: 0, on: false, near: 99, passed: false });
+            }
+
+            // A power-up every 13 gates
+            if (c.i % 13 === 6) {
+              c.pows.push({ x: mx, y: house ? 250 : 140 + r() * 240, k: Math.floor(r() * 3), got: false });
+            }
+
+            // A candy cane off the easy line, on the side away from a house or drone. Placed
+            // from the gate, so it uses no random numbers and leaves the course unchanged.
+            if (c.rules.cheer && c.i % CANE_EVERY === 1) {
+              let side = Math.floor(c.i / CANE_EVERY) % 2 ? -1 : 1;
+              if (house) side = -1;
+              else if (drone) side = drone.y0 > cy ? -1 : 1;
+              c.canes.push({ x: mx, y: clamp(cy + side * CANE_OFF, 70, GROUND - 90), got: false });
+            }
+
+            c.i++;
+            c.x += sp;
+          }
+        }
+
+        /** Vertical wind acceleration at world x (0 outside gust zones). */
+        function windAt(c, x) {
+          for (const w of c.winds) if (x >= w.x0 && x <= w.x1) return w.f;
+          return 0;
+        }
+
+        /**
+         * Advance one flyer (the player or the ghost) by one step. Kept as a single
+         * shared function so a ghost replay matches the original flight exactly.
+         */
+        function flyStep(o, flap, wind) {
+          if (flap) o.vy = FLAP;
+          o.vy = Math.min(MAX_FALL, o.vy + GRAV + wind);
+          o.y += o.vy;
+          if (o.y < R + 4) {
+            o.y = R + 4;
+            o.vy = 0;
+          }
+          if (o.y > GROUND - R) {
+            o.y = GROUND - R;
+            o.vy = 0;
+          }
+        }
+
+        /**
+         * Horizontal speed after passing `gates` gates: always the full team's speed under the
+         * current rules; under the oldest rules it depends on the `deer` attached (0 = plain speed).
+         */
+        const speedOf = (gates, deer, rules) => paceAt(gates, rules).speed * (1 + REIN_BOOST * (rules.fullSpeed ? REIN_START : deer));
+
+        /** A fresh reindeer team in level flight behind a sleigh at (dist + SX, 300). */
+        function makeChain(n) {
+          const out = [];
+          const y = 300 + REIN_HITCH_Y;
+          for (let k = 1; k <= n; k++) {
+            const x = SX - REIN_HITCH_X - REIN_HITCH_LEN - (k - 1) * REIN_GAP;
+            out.push({ x, y, px: x, py: y, dx: 1, dy: 0 });
+          }
+          return out;
+        }
+
+        /**
+         * Advance a flyer's reindeer by one step with simple rope physics. Each reindeer
+         * coasts on its own momentum (Verlet integration with drag), then is put back
+         * exactly REIN_GAP from the one ahead of it (the first hangs REIN_HITCH_LEN from
+         * the sleigh's rear hitch). A joint bent sharper than REIN_BEND eases back a little
+         * each step, so the chain trails in smooth curves instead of copying every corner
+         * of the sleigh's flight. Ghost replays use recorded loss steps, so this cannot
+         * desync them.
+         */
+        function stepChain(o) {
+          let hx = o.dist + SX - REIN_HITCH_X; // the rope starts at the sleigh's rear hitch
+          let hy = o.y + REIN_HITCH_Y;
+          let link = REIN_HITCH_LEN;
+          let bx = -1; // backward direction of the segment ahead (level for the sleigh)
+          let by = 0;
+          for (const n of o.chain) {
+            const vx = (n.x - n.px) * REIN_DRAG_X;
+            const vy = (n.y - n.py) * REIN_DRAG_Y;
+            n.px = n.x;
+            n.py = n.y;
+            let dx = n.x + vx - hx;
+            let dy = n.y + vy - hy;
+            const d = Math.sqrt(dx * dx + dy * dy) || 1;
+            dx /= d;
+            dy /= d;
+            const bend = Math.atan2(bx * dy - by * dx, bx * dx + by * dy);
+            if (Math.abs(bend) > REIN_BEND) {
+              const a = bend - (bend - Math.sign(bend) * REIN_BEND) * REIN_BEND_EASE;
+              const c = Math.cos(a);
+              const sn = Math.sin(a);
+              dx = bx * c - by * sn;
+              dy = bx * sn + by * c;
+            }
+            n.x = hx + dx * link;
+            n.y = clamp(hy + dy * link, R + 4, GROUND - REIN_R);
+            link = REIN_GAP;
+            n.dx = -dx; // facing: towards the one ahead (used for tilt)
+            n.dy = -dy;
+            bx = dx;
+            by = dy;
+            hx = n.x;
+            hy = n.y;
+          }
+        }
+
+        /* ---------------- Game state ---------------- */
+        let state = 'menu'; // 'menu' | 'ready' | 'play' | 'dead'
+        let run = null;
+        let tapQueued = false;
+        let acc = 0; // fixed-step accumulator (ms)
+        let lastT = 0;
+        let idle = 0; // frame counter for idle animations
+        let lastMode = 'daily'; // mode of the most recent run, for Retry
+        let particles = [];
+        let floaters = [];
+        let banner = null; // { text, sub, t, y?, hold? }
+        let shake = 0;
+        let flyoffs = []; // detached reindeer tumbling away (cosmetic only)
+
+        // `rules` defaults to the ghost's, because racer and ghost share one course
+        function newRun(mode, seed, ghost, rules = ghost ? ghost.rules : RULES) {
+          lastMode = mode;
+          run = {
+            mode,
+            seed,
+            rules,
+            course: makeCourse(seed, rules),
+            dist: 0,
+            step: 0,
+            y: 300,
+            vy: 0,
+            score: 0,
+            mult: 1,
+            multT: 0,
+            bestMult: 1,
+            tier: 0,
+            passed: 0,
+            gifts: 0,
+            deliveries: 0,
+            skims: 0,
+            cheer: CHEER_MAX,
+            cheerShown: CHEER_MAX, // eased value the meter draws
+            cheerFlash: 0, // frames left of the refill glow
+            starved: false, // the run ended on an empty meter
+            cause: '', // why the run ended, for the results
+            fall: null, // the out-of-Cheer ending while it plays (see stepFall)
+            shield: false,
+            slowT: 0,
+            cocoaT: 0,
+            inv: 0,
+            reindeer: REIN_START,
+            chain: makeChain(REIN_START),
+            losses: [], // steps at which a reindeer was knocked loose (for the ghost replay)
+            gains: [], // steps at which a runaway reindeer was rescued (for the ghost replay)
+            rescues: [], // runaway reindeer waiting ahead: { x, y, fromX, fromY, t, done }
+            rescued: 0,
+            rally: null, // active bell rally: { bells: [{ x, y, got }], next, failT }
+            rallyAfter: 0, // gates passed before the next rally may start
+            rallyN: 0, // rallies started (alternates which edge the first gap bell hugs)
+            rallies: 0, // rallies finished
+            taps: [],
+            ghost: ghost
+              ? {
+                  taps: new Set(ghost.taps),
+                  losses: new Set(ghost.losses),
+                  // Steps -> rejoins: a rescue and a bell rally can both land on the same step
+                  gains: ghost.gains.reduce((m, st) => m.set(st, (m.get(st) || 0) + 1), new Map()),
+                  end: ghost.end,
+                  score: ghost.score,
+                  name: ghost.name || 'ghost', // a top 10 player's name, if that is who it is
+                  timeline: ghost.timeline, // [step, score] pairs, or null (see scoreTimeline)
+                  ti: 0, // index of the next timeline entry
+                  now: 0, // the ghost's score at the current step
+                  y: 300,
+                  vy: 0,
+                  dist: 0,
+                  gi: 0, // index of the next gate the ghost will pass
+                  gx: 520, // world x of that gate (matches makeCourse/extendCourse)
+                  reindeer: ghost.reindeer,
+                  chain: makeChain(ghost.reindeer),
+                  alive: true,
+                  beaten: false,
+                }
+              : null,
+            deadSpin: 0,
+          };
+          extendCourse(run.course, 1800);
+          particles = [];
+          flyoffs = [];
+          floaters = [];
+          banner = null;
+          shake = 0;
+          acc = 0;
+          tapQueued = false;
+        }
+
+        /** Add points, applying the skim multiplier and cocoa doubling. Returns points added. */
+        function addScore(base) {
+          const v = base * run.mult * (run.cocoaT > 0 ? 2 : 1);
+          run.score += v;
+          return v;
+        }
+
+        /** Refill the Cheer meter (it never goes above full). */
+        function addCheer(v) {
+          if (!run.rules.cheer) return;
+          run.cheer = Math.min(CHEER_MAX, run.cheer + v);
+          run.cheerFlash = 18;
+        }
+
+        function floatText(text, x, y, color) {
+          floaters.push({ text, x, y, color, t: 0 });
+        }
+
+        function burst(x, y, color, n, speed) {
+          for (let i = 0; i < n; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const s = speed * (0.4 + Math.random() * 0.8);
+            particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 30 + Math.random() * 20, color, r: 2 + Math.random() * 2.5 });
+          }
+        }
+
+        /** A close shave: bump the multiplier and pay a bonus. */
+        function skim(x, y) {
+          run.mult = Math.min(5, run.mult + 1);
+          run.bestMult = Math.max(run.bestMult, run.mult);
+          run.multT = MULT_HOLD;
+          run.skims++;
+          addCheer(CHEER_SKIM);
+          const v = addScore(2);
+          floatText(`SKIM x${run.mult}  +${v}`, x, y - 26, '#fbbf24');
+          burst(x, y, '#fde68a', 8, 2.5);
+          sfx.skim();
+          buzz(12);
+        }
+
+        /**
+         * Unhitch a flyer's rearmost reindeer. A ghost's tumbles off in an arc (cosmetic);
+         * the player's runs away instead (see startRescue).
+         */
+        function detachReindeer(o, ghostly) {
+          const last = o.chain[o.chain.length - 1];
+          if (last && ghostly) flyoffs.push({ x: last.x, y: last.y, vx: -1.2, vy: -5.5, spin: 0, t: 0, ghostly });
+          o.reindeer--;
+          o.chain.pop();
+        }
+
+        /** Hitch one more reindeer at the back of a flyer's chain (never above REIN_START). */
+        function rejoinReindeer(o) {
+          if (o.reindeer >= REIN_START) return;
+          const rear = o.chain[o.chain.length - 1];
+          const x = rear ? rear.x - REIN_GAP : o.dist + SX - REIN_HITCH_X - REIN_HITCH_LEN;
+          const y = rear ? rear.y : o.y + REIN_HITCH_Y;
+          o.chain.push({ x, y, px: x, py: y, dx: 1, dy: 0 });
+          o.reindeer++;
+        }
+
+        /**
+         * A runaway reindeer: it gallops ahead and waits in the gap of the RESCUE_GATES-th
+         * gate ahead, hugging the icicle tip (odd losses) or the treetop (even losses).
+         * The spot comes from gates already on the course, so no random numbers are used.
+         */
+        function startRescue(from, wx) {
+          const ahead = run.course.gates.filter((g) => g.x > wx);
+          const g = ahead[RESCUE_GATES - 1];
+          if (!g) return;
+          const top = run.losses.length % 2 === 1;
+          run.rescues.push({
+            x: g.x + GATE_W / 2,
+            y: top ? g.top + RESCUE_OFFSET : g.bot - RESCUE_OFFSET,
+            fromX: from ? from.x : wx,
+            fromY: from ? from.y : run.y,
+            t: 0,
+            done: false,
+          });
+        }
+
+        /**
+         * Start a bell rally over the next RALLY_GATES gates at least RALLY_LEAD ahead: a bell in
+         * each gap, near the ice or the tree, and one in the arc between each pair of gaps.
+         * Like a rescue, it is placed from gates already on the course, so no random numbers
+         * are used. A gap bell goes on the same side as a runaway waiting in that gap.
+         */
+        function startRally(wx) {
+          const gates = run.course.gates.filter((g) => g.x > wx + RALLY_LEAD).slice(0, RALLY_GATES);
+          if (gates.length < RALLY_GATES) return;
+          const bells = [];
+          let side = run.rallyN % 2 === 0 ? -1 : 1; // -1 near the ice, 1 near the tree
+          gates.forEach((g, i) => {
+            const mid = g.x + GATE_W / 2;
+            const cy = (g.top + g.bot) / 2;
+            const gap = g.bot - g.top;
+            const waiting = run.rescues.find((r) => !r.done && r.x === mid);
+            const s = waiting ? (waiting.y < cy ? -1 : 1) : side;
+            bells.push({ x: mid, y: cy + s * gap * (0.5 - RALLY_EDGE), got: false });
+            side = -s;
+            const n = gates[i + 1];
+            if (n) {
+              bells.push({ x: (mid + n.x + GATE_W / 2) / 2, y: (cy + (n.top + n.bot) / 2) / 2 - RALLY_ARC, got: false });
+            }
+          });
+          run.rally = { bells, next: 0, failT: 0 };
+          run.rallyN++;
+        }
+
+        /** Advance the bell rally one step: ring the next bell, miss it, or start a new rally. */
+        function stepRally(wx, y) {
+          const ra = run.rally;
+          if (ra && ra.failT > 0) {
+            if (++ra.failT > RALLY_FADE) run.rally = null;
+          } else if (ra) {
+            const b = ra.bells[ra.next];
+            if (Math.hypot(wx - b.x, y - b.y) < R + BELL_R) {
+              b.got = true;
+              ra.next++;
+              burst(b.x, b.y, '#fde68a', 8, 2.5);
+              sfx.bell(ra.next - 1);
+              if (ra.next < ra.bells.length) {
+                floatText(`${ra.next}/${ra.bells.length}`, b.x, b.y - 22, '#fde68a');
+              } else {
+                run.rally = null;
+                run.rallies++;
+                run.rallyAfter = run.passed + RALLY_COOLDOWN;
+                const v = addScore(RALLY_BONUS);
+                floatText(`Bell rally! +${v}`, b.x, b.y - 26, '#86efac');
+                if (run.reindeer < REIN_START) {
+                  rejoinReindeer(run);
+                  run.gains.push(run.step);
+                  run.rescued++;
+                  banner = { text: 'BELL RALLY!', sub: 'A stray reindeer joins the team', t: 0 };
+                  const rear = run.chain[run.chain.length - 1];
+                  if (rear) burst(rear.x, rear.y, '#fde68a', 14, 3);
+                } else {
+                  banner = { text: 'BELL RALLY!', sub: 'Team is full, so bonus points instead', t: 0 };
+                }
+                sfx.rescue();
+                buzz([15, 20, 15]);
+              }
+            } else if (wx - R > b.x + BELL_R) {
+              ra.failT = 1;
+              run.rallyAfter = run.passed + RALLY_COOLDOWN;
+              floatText('Bell missed', b.x, b.y - 22, '#cbd5e1');
+            }
+          }
+          if (!run.rally && run.reindeer < REIN_START && run.passed >= run.rallyAfter) startRally(wx);
+        }
+
+        /** True if a hazard circle at (x, y) with radius r touches any attached reindeer. */
+        function chainHits(x, y, r) {
+          for (const d of run.chain) if (Math.hypot(x - d.x, y - d.y) < r + REIN_R) return true;
+          return false;
+        }
+
+        /**
+         * The sleigh or a reindeer touched a hazard. A shield absorbs one hit; failing
+         * that the rearmost reindeer is lost; with none left the run ends, and `cause`
+         * is what the results give as the reason.
+         */
+        function hitHazard(cause) {
+          if (run.inv > 0) return;
+          const wx = run.dist + SX;
+          if (run.shield) {
+            run.shield = false;
+            run.inv = 80;
+            run.mult = 1;
+            run.multT = 0;
+            floatText('Shield broke!', wx, run.y - 30, '#fde68a');
+            burst(wx, run.y, '#fde68a', 18, 4);
+            sfx.shieldPop();
+            buzz([20, 30, 20]);
+            shake = 8;
+            return;
+          }
+          if (run.reindeer > 0) {
+            const last = run.chain[run.chain.length - 1];
+            detachReindeer(run, false);
+            run.losses.push(run.step);
+            startRescue(last, wx);
+            if (!run.rally) run.rallyAfter = Math.max(run.rallyAfter, run.passed + RALLY_COOLDOWN);
+            run.inv = REIN_INV;
+            floatText(run.reindeer ? `Reindeer ran off! ${run.reindeer} left` : 'Last reindeer ran off!', wx, run.y - 30, '#fca5a5');
+            if (last) burst(last.x, last.y, '#d6a77a', 14, 3.5);
+            sfx.shieldPop();
+            buzz([20, 30, 20]);
+            shake = 8;
+            return;
+          }
+          run.cause = cause;
+          crash();
+        }
+
+        /* ---------------- Simulation step ---------------- */
+        function simStep() {
+          const c = run.course;
+          const flap = tapQueued;
+          tapQueued = false;
+          if (flap) {
+            if (run.taps.length < MAX_TAPS) run.taps.push(run.step);
+            sfx.flap();
+          }
+
+          const wind = windAt(c, run.dist + SX);
+          flyStep(run, flap, wind);
+
+          // The ghost replays its own taps and reindeer losses, so it keeps its own
+          // distance and speed (exactly as the original run moved).
+          const gh = run.ghost;
+          if (gh && gh.alive) {
+            flyStep(gh, gh.taps.has(run.step), windAt(c, gh.dist + SX));
+            gh.dist += speedOf(gh.gi, gh.reindeer, run.rules);
+            while (gh.dist + SX - R >= gh.gx + GATE_W) {
+              gh.gx += paceAt(gh.gi, run.rules).spacing;
+              gh.gi++;
+            }
+            stepChain(gh);
+            if (gh.reindeer > 0 && gh.losses.has(run.step + 1)) detachReindeer(gh, true);
+            for (let k = gh.gains.get(run.step + 1) || 0; k > 0; k--) rejoinReindeer(gh);
+            if (run.step >= gh.end) {
+              gh.alive = false;
+              burst(gh.dist + SX, gh.y, '#93c5fd', 14, 3);
+              floatText('Ghost crashed here', gh.dist + SX, gh.y - 24, '#93c5fd');
+            }
+          }
+
+          run.dist += speedOf(run.passed, run.reindeer, run.rules);
+          run.step++;
+          stepChain(run);
+          extendCourse(c, Math.max(run.dist, gh && gh.alive ? gh.dist : 0) + 1800);
+
+          const wx = run.dist + SX;
+          const y = run.y;
+
+          // Timers
+          if (run.inv > 0) run.inv--;
+          if (run.slowT > 0) run.slowT--;
+          if (run.cocoaT > 0) run.cocoaT--;
+          if (run.mult > 1 && --run.multT <= 0) {
+            run.mult--;
+            run.multT = MULT_HOLD;
+          }
+
+          if (run.rules.cheer) {
+            const wasLow = run.cheer < CHEER_LOW;
+            run.cheer = Math.max(0, run.cheer - CHEER_DRAIN * paceAt(run.passed, run.rules).drain);
+            if (run.cheer < CHEER_LOW) {
+              if (!wasLow) buzz([15, 40, 15]);
+              if (!wasLow || run.step % 60 === 0) sfx.low();
+            }
+          }
+
+          // Sparkle trail (it thins out as the Cheer runs low)
+          if (run.step % (run.cheer < CHEER_LOW ? 12 : 3) === 0) {
+            particles.push({ x: wx - 22, y: y + 10, vx: -0.6, vy: (Math.random() - 0.5) * 0.6, life: 26, color: run.cocoaT > 0 ? '#fdba74' : '#fde68a', r: 1.8 });
+          }
+
+          // Ground: fatal unless shielded/invulnerable (flyStep already clamps position)
+          if (y >= GROUND - R) hitHazard('You flew into the snow');
+          if (state !== 'play') return;
+
+          // Gates: ice pillar above, pine tree below
+          for (const g of c.gates) {
+            if (g.passed) continue;
+            const mid = g.x + GATE_W / 2;
+            if (wx + R > g.x && wx - R < g.x + GATE_W) {
+              const treeH = GROUND - g.bot;
+              const feet = y + R * 0.8;
+              const halfW = ((GATE_W / 2 + 10) * (feet - g.bot)) / treeH;
+              const hitIce = y - R < g.top - 4;
+              const hitPine = feet > g.bot && Math.abs(wx - mid) < halfW + R * 0.5;
+              if (hitIce || hitPine) {
+                hitHazard(hitIce ? 'You hit an icicle' : 'You hit a pine tree');
+                if (state !== 'play') return;
+              }
+              let clear = y - R - g.top;
+              if (Math.abs(wx - mid) < 22) clear = Math.min(clear, g.bot - (y + R));
+              g.near = Math.min(g.near, clear);
+            } else if (wx - R >= g.x + GATE_W) {
+              g.passed = true;
+              run.passed++;
+              addScore(1);
+              if (g.near < SKIM_DIST && run.inv === 0) skim(wx, y);
+              const t = tierOf(run.passed, run.rules);
+              if (t > run.tier) {
+                run.tier = t;
+                banner = { text: `TIER ${t + 1}`, sub: TIER_NAME[t], t: 0 };
+                sfx.power();
+              }
+            }
+          }
+
+          // Houses: roof + chimney are solid; a low pass over the chimney delivers a present
+          for (const h of c.houses) {
+            const chx = h.x + h.w * 0.68 + 7;
+            const chTop = GROUND - 112;
+            if (wx + R > h.x && wx - R < h.x + h.w) {
+              const mid = h.x + h.w / 2;
+              const roofY = GROUND - 58 - 38 * Math.max(0, 1 - Math.abs(wx - mid) / (h.w / 2));
+              const onChimney = Math.abs(wx - chx) < 7 + R * 0.6 && y + R * 0.85 > chTop;
+              if (y + R * 0.85 > roofY || onChimney) {
+                hitHazard(onChimney ? 'You hit a chimney' : 'You hit a rooftop');
+                if (state !== 'play') return;
+              }
+            }
+            if (!h.done && wx >= chx) {
+              h.done = true;
+              if (y > chTop - 170) {
+                h.ok = true;
+                run.deliveries++;
+                addCheer(CHEER_DELIVERY);
+                const v = addScore(5);
+                floatText(`Delivered! +${v}`, chx, chTop - 30, '#86efac');
+                particles.push({ x: chx, y: y + 8, vx: 0, vy: 3, life: Math.max(4, (chTop - y) / 5), color: '#ef4444', r: 6, box: true });
+                sfx.deliver();
+                buzz(15);
+              } else {
+                floatText('Too high', chx, chTop - 30, '#cbd5e1');
+              }
+            }
+          }
+
+          // Drone bots bob up and down between gates
+          // (Only moving hazards are tested against the reindeer chain; scenery is not.)
+          for (const d of c.drones) {
+            d.y = d.y0 + d.amp * Math.sin(run.step * 0.05 + d.ph);
+            if (d.x < wx - CHAIN_REACH) continue;
+            if (!d.passed) {
+              const dd = Math.hypot(wx - d.x, y - d.y) - (R + 15);
+              d.near = Math.min(d.near, dd);
+              if (dd < 0) {
+                hitHazard('You hit a drone bot');
+                if (state !== 'play') return;
+              }
+              if (d.x < wx - 40) {
+                d.passed = true;
+                if (d.near < SKIM_DIST && run.inv === 0) skim(wx, y);
+              }
+            }
+            if (chainHits(d.x, d.y, 15)) {
+              hitHazard('You hit a drone bot');
+              if (state !== 'play') return;
+            }
+          }
+
+          // Snowballs
+          for (const b of c.balls) {
+            if (!b.on) {
+              if (run.dist >= b.trig) {
+                b.on = true;
+                b.x = run.dist + BALL_LEAD;
+              }
+              continue;
+            }
+            b.x -= 2.2;
+            if (b.x < wx - CHAIN_REACH) continue;
+            if (!b.passed) {
+              const dd = Math.hypot(wx - b.x, y - b.y) - (R + 12);
+              b.near = Math.min(b.near, dd);
+              if (dd < 0) {
+                hitHazard('A snowball hit you');
+                if (state !== 'play') return;
+              }
+              if (b.x < wx - 40) {
+                b.passed = true;
+                if (b.near < SKIM_DIST && run.inv === 0) skim(wx, y);
+              }
+            }
+            if (chainHits(b.x, b.y, 12)) {
+              hitHazard('A snowball hit you');
+              if (state !== 'play') return;
+            }
+          }
+
+          // Runaway reindeer: fly through one to re-hitch it; pass its gate and it is gone
+          for (const r of run.rescues) {
+            if (r.done) continue;
+            if (Math.hypot(wx - r.x, y - r.y) < R + RESCUE_R) {
+              r.done = true;
+              if (run.reindeer < REIN_START) {
+                rejoinReindeer(run);
+                run.gains.push(run.step);
+                run.rescued++;
+                const v = addScore(RESCUE_BONUS);
+                floatText(`Rescued! +${v}`, r.x, r.y - 26, '#86efac');
+                banner = { text: 'RESCUED!', sub: 'Reindeer back on the team', t: 0 };
+                burst(r.x, r.y, '#fde68a', 18, 3.5);
+                const rear = run.chain[run.chain.length - 1];
+                if (rear) burst(rear.x, rear.y, '#fde68a', 12, 2.5);
+                sfx.rescue();
+                buzz([15, 20, 15]);
+              }
+            } else if (wx - R > r.x + GATE_W / 2) {
+              r.done = true;
+              flyoffs.push({ x: r.x, y: r.y, vx: 1.2, vy: -4.5, spin: 0, t: 0, ghostly: false });
+              floatText('It got away', r.x, r.y - 24, '#cbd5e1');
+            }
+          }
+
+          // Bell rally
+          stepRally(wx, y);
+
+          // Gifts
+          for (const g of c.gifts) {
+            if (!g.got && Math.hypot(wx - g.x, y - g.y) < R + 18) {
+              g.got = true;
+              run.gifts++;
+              addCheer(CHEER_GIFT);
+              const v = addScore(3);
+              floatText(`+${v}`, g.x, g.y - 16, '#fca5a5');
+              burst(g.x, g.y, '#fca5a5', 8, 2.5);
+              sfx.gift();
+            }
+          }
+
+          // Power-ups
+          for (const p of c.pows) {
+            if (!p.got && Math.hypot(wx - p.x, y - p.y) < R + 20) {
+              p.got = true;
+              const kind = POWERS[p.k];
+              if (kind === 'shield') run.shield = true;
+              if (kind === 'slow') run.slowT = SLOW_STEPS;
+              if (kind === 'cocoa') run.cocoaT = COCOA_STEPS;
+              floatText(['Lantern shield!', 'Snow globe slow-mo!', 'Cocoa 2x!'][p.k], p.x, p.y - 26, '#fde68a');
+              burst(p.x, p.y, '#fde68a', 14, 3);
+              sfx.power();
+              buzz(25);
+            }
+          }
+
+          // Candy canes
+          for (const k of c.canes) {
+            if (!k.got && Math.hypot(wx - k.x, y - k.y) < R + CANE_R) {
+              k.got = true;
+              addCheer(CHEER_CANE);
+              floatText(`+${CHEER_CANE} Cheer`, k.x, k.y - 26, '#fecaca');
+              burst(k.x, k.y, '#fecaca', 14, 3);
+              sfx.cane();
+              buzz(15);
+            }
+          }
+
+          // Out of Cheer: checked after every pickup, so a last-moment catch still counts
+          if (run.rules.cheer && run.cheer <= 0) {
+            run.starved = true;
+            run.cause = 'Your Cheer meter ran out';
+            crash();
+            return;
+          }
+
+          // Ghost race: announce the moment the target score is beaten
+          if (gh && gh.timeline) while (gh.ti < gh.timeline.length && gh.timeline[gh.ti][0] <= run.step) gh.now = gh.timeline[gh.ti++][1];
+          if (gh && !gh.beaten && run.score > gh.score) {
+            gh.beaten = true;
+            banner = { text: 'GHOST BEATEN!', sub: `You passed ${gh.score}`, t: 0 };
+            sfx.deliver();
+          }
+
+          // Drop everything well behind the sleigh
+          if (run.step % 40 === 0) {
+            const cut = Math.min(run.dist, gh && gh.alive ? gh.dist : run.dist) - 320;
+            c.gates = c.gates.filter((g) => g.x > cut);
+            c.houses = c.houses.filter((h) => h.x > cut);
+            c.drones = c.drones.filter((d) => d.x > cut);
+            c.winds = c.winds.filter((w) => w.x1 > cut);
+            c.gifts = c.gifts.filter((g) => g.x > cut && !g.got);
+            c.pows = c.pows.filter((p) => p.x > cut && !p.got);
+            c.canes = c.canes.filter((k) => k.x > cut && !k.got);
+            c.balls = c.balls.filter((b) => !b.on || b.x > cut);
+          }
+        }
+
+        /* ---------------- Saved runs and ghosts ---------------- */
+
+        /**
+         * Work out a ghost's score at every moment by re-flying its taps off screen, so a
+         * race can show who is ahead. Racers under the same rules always fly side by side,
+         * so position alone cannot. Returns null if the replay does not land on its recorded
+         * score (links from before reindeer rescues, or altered ones). The current run is put back.
+         */
+        function scoreTimeline(ghost) {
+          const taps = new Set(ghost.taps);
+          const out = [];
+          const kept = [run, state, lastMode];
+          quiet = true;
+          try {
+            newRun('race', ghost.seed, null, ghost.rules);
+            state = 'play';
+            while (state === 'play' && run.step < ghost.end) {
+              tapQueued = taps.has(run.step);
+              const before = run.score;
+              simStep();
+              if (run.score !== before) out.push([run.step, run.score]);
+            }
+            return state === 'dead' && run.step === ghost.end && run.score === ghost.score ? out : null;
+          } finally {
+            quiet = false;
+            [run, state, lastMode] = kept;
+          }
+        }
+
+        /** Keep the finished run's replay as the last run, and as a best if it beats the saved one. */
+        function saveReplay(isDaily, counts) {
+          if (run.score <= 0) return;
+          const rec = { s: run.score, r: encodeRun(run) };
+          const { best, day } = save.runs;
+          save.runs.last = rec;
+          if (counts && (!best || rec.s > best.s)) save.runs.best = rec;
+          const k = periodKeys().day;
+          if (isDaily && (!day || day.k !== k || rec.s > day.s)) save.runs.day = { ...rec, k };
+        }
+
+        /** Ghosts the player can race: [{ label, ghost }]. A run in several slots is listed once. */
+        function listGhosts() {
+          const { best, day, last, old } = save.runs;
+          const out = new Map();
+          const add = (label, code) => {
+            const ghost = code && decodeRun(code);
+            if (!ghost) return;
+            if (out.has(code)) out.get(code).label += ` \u00b7 ${label}`;
+            else out.set(code, { label, ghost });
+          };
+          add('Best run', best && best.r);
+          add("Today's best", day && day.k === periodKeys().day && day.r);
+          add('Last run', last && last.r);
+          add('Best before Cheer', old && old.r);
+          return [...out.values()];
+        }
+
+        /* ---------------- Global top 10 (read-only copy) ---------------- */
+        let topScores = null; // highest first; null until the board has been read
+
+        /** Quietly refresh the shared top 10 so game over knows if a score qualifies. */
+        function refreshTopScores() {
+          const appId = document.querySelector('meta[name="voa-app-id"]').content;
+          return fetch(`/api/scores?appId=${encodeURIComponent(appId)}&replays=1`)
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+              if (data && Array.isArray(data.scores)) topScores = data.scores;
+            })
+            .catch(() => {
+              /* offline or API unavailable — keep the last known board */
+            });
+        }
+
+        const boardGhosts = new Map(); // replay string -> ghost, or null if it failed the check
+
+        /**
+         * The ghost behind a top 10 entry, or null if it cannot be raced. Replays come from
+         * other players, so each one is re-flown and must produce exactly the listed score.
+         */
+        function boardGhost(entry) {
+          const code = entry.replay;
+          if (typeof code !== 'string') return null;
+          if (!boardGhosts.has(code)) {
+            const ghost = decodeRun(code);
+            if (ghost) ghost.timeline = scoreTimeline(ghost);
+            boardGhosts.set(code, ghost && ghost.timeline ? ghost : null);
+          }
+          const ghost = boardGhosts.get(code);
+          return ghost && ghost.score === entry.score ? { ...ghost, name: entry.player_name } : null;
+        }
+
+        /* ---------------- Game over ---------------- */
+        let scorePrompt = null; // { run, crashedAt } while a high-score prompt is waiting
+        // Once the shell confirms the score was saved, the "Enter high score" button goes.
+        // The replay goes with the score so others can race it (not if the tap log hit its
+        // cap, because such a replay is incomplete).
+        const submitOpts = (r) => ({
+          replay: r.taps.length < MAX_TAPS ? encodeRun(r) : undefined,
+          onSubmitted: () => {
+            if (run === r) $('btnEnter').hidden = true;
+            refreshTopScores();
+          },
+        });
+        let lastInputAt = 0; // time of the most recent tap or key press
+
+        /**
+         * Open the shared leaderboard's name-entry prompt for a qualifying score,
+         * but only after the game-over panel is up and input has been quiet for a
+         * moment (or 1.6 s at most). Retry is held until then so a fast restart
+         * cannot skip the prompt. Guard: the shell may not have loaded.
+         */
+        function maybeOpenScorePrompt(now) {
+          if (!scorePrompt) return;
+          const sinceCrash = now - scorePrompt.crashedAt;
+          if ($('over').hidden || sinceCrash < 500) return;
+          if (now - lastInputAt < 450 && sinceCrash < 1600) return;
+          const scored = scorePrompt.run;
+          scorePrompt = null;
+          $('btnRetry').disabled = $('btnOverGhosts').disabled = false;
+          if (window.voaLeaderboard) window.voaLeaderboard.submit(scored.score, submitOpts(scored));
+          else $('btnRetry').focus();
+        }
+
+        function crashLanding(x, y) {
+          burst(x, y, '#e11d48', 22, 5);
+          burst(x, y, '#ffffff', 16, 4);
+          shake = 14;
+          sfx.crash();
+          buzz([40, 40, 80]);
+        }
+
+        function crash() {
+          state = 'dead';
+          if (quiet) return;
+          syncMusic();
+          const wx = run.dist + SX;
+          if (run.starved) {
+            // The sleigh stalls, tumbles down and lands before the results show (see stepFall)
+            run.fall = { phase: 'stall', t: 0, coughs: 0, smokeT: 0, bounced: false };
+            // Below a high sleigh, so the text does not cover it
+            banner = { text: 'OUT OF CHEER!', sub: `${watch ? 'The' : 'Your'} Cheer meter hit empty`, t: 0, hold: true, y: run.y < 260 ? 380 : 150 };
+            buzz([30, 60, 30, 60, 30]);
+          } else {
+            crashLanding(wx, run.y);
+          }
+          const finished = run;
+          if (run.mode === 'watch') {
+            // Someone else's run: nothing is saved or submitted (stepFall ends an empty meter)
+            if (!run.fall) {
+              setTimeout(() => {
+                if (run === finished) showWatchEnd();
+              }, 900);
+            }
+            return;
+          }
+
+          // Personal bests (daily counts only on today's shared course)
+          // Runs flown without the Cheer meter (an old link or ghost) score more easily, so
+          // they count toward no bests and not the global board.
+          const counts = run.rules.cheer;
+          const keys = periodKeys();
+          const isDaily = run.seed === dailySeed() && run.rules === RULES;
+          const fresh = { day: false, week: false, season: false, all: false };
+          if (isDaily && run.score > bestFor('day')) {
+            save.day = { k: keys.day, s: run.score };
+            fresh.day = true;
+          }
+          for (const slot of ['week', 'season']) {
+            if (counts && run.score > bestFor(slot)) {
+              save[slot] = { k: keys[slot], s: run.score };
+              fresh[slot] = true;
+            }
+          }
+          if (counts && run.score > save.all) {
+            save.all = run.score;
+            fresh.all = true;
+          }
+          saveReplay(isDaily, counts);
+          persist();
+
+          // Global leaderboard: offered whenever the score would make the top 10, so
+          // ordinary crashes keep the instant retry. If the board could not be read,
+          // fall back to offering it on a new personal best.
+          // Guard: the shell may not have loaded.
+          const qualifies = topScores
+            ? topScores.length < 10 || run.score > topScores[topScores.length - 1].score
+            : fresh.all;
+          // The prompt is opened from the frame loop once the player has stopped
+          // tapping (see maybeOpenScorePrompt). Opening it right now would put the
+          // modal's backdrop under a finger that is still flapping, and a tap on the
+          // backdrop dismisses it before it is ever seen.
+          scorePrompt = counts && qualifies && run.score > 0 ? { run, crashedAt: performance.now() } : null;
+          $('btnRetry').disabled = $('btnOverGhosts').disabled = !!scorePrompt;
+          $('btnEnter').hidden = !scorePrompt;
+
+          run.fresh = fresh; // kept so the results can be shown again after watching a replay
+          if (run.fall) {
+            // stepFall shows the results once the sleigh has landed
+            return;
+          }
+          setTimeout(() => {
+            if (run === finished && state === 'dead') showGameOver(fresh);
+          }, 450);
+        }
+
+        /**
+         * The out-of-Cheer ending, in real time so it lasts as long on any screen: the sleigh
+         * stalls and sputters over the empty meter, tumbles down, bounces once, and lies in the
+         * snow for a moment. Only then do the results (and any high-score prompt) appear.
+         */
+        function stepFall(dt) {
+          const f = run.fall;
+          const n = dt / STEP_MS;
+          const wx = run.dist + SX;
+          f.t += dt;
+          if (f.phase === 'stall') {
+            if (f.coughs < 3 && f.t >= 100 + f.coughs * 330) {
+              sfx.sputter(f.coughs++);
+              for (let i = 0; i < 5; i++) puff(wx - 18, run.y + 8);
+            }
+            if (f.t < STALL_MS) return;
+            // The last of the magic goes: the reindeer scatter and the sleigh drops
+            f.phase = 'drop';
+            run.vy = -5;
+            for (const d of run.chain) flyoffs.push({ x: d.x, y: d.y, vx: -1.2, vy: -4.5, spin: 0, t: 0, ghostly: false });
+            burst(wx, run.y, '#fde68a', 16, 3);
+            sfx.fall();
+          } else if (f.phase === 'drop') {
+            run.vy = Math.min(12, run.vy + 0.45 * n);
+            run.y = Math.min(GROUND - 8, run.y + run.vy * n);
+            run.deadSpin += 0.16 * n;
+            f.smokeT += dt;
+            if (f.smokeT >= 50) {
+              f.smokeT = 0;
+              puff(wx, run.y);
+            }
+            if (run.vy <= 0 || run.y < GROUND - 8) return;
+            if (!f.bounced) {
+              f.bounced = true;
+              run.vy = -5;
+              crashLanding(wx, run.y);
+            } else {
+              f.phase = 'down';
+              f.t = 0;
+              burst(wx, run.y, '#ffffff', 14, 3);
+            }
+          } else if (f.phase === 'down' && f.t >= DOWN_MS) {
+            f.phase = 'done';
+            if (banner) banner.hold = false;
+            // Restart the prompt's wait, so the results are seen before it opens
+            if (scorePrompt) scorePrompt.crashedAt = performance.now();
+            if (run.mode === 'watch') showWatchEnd();
+            else showGameOver(run.fresh);
+          }
+        }
+
+        /** A puff of grey smoke from the stalled sleigh. */
+        function puff(x, y) {
+          particles.push({ x, y, vx: -0.5 - Math.random(), vy: -0.8 - Math.random() * 0.8, life: 34, color: '#94a3b8', r: 3 + Math.random() * 4 });
+        }
+
+        function renderBests(el, fresh) {
+          el.textContent = '';
+          const cells = [
+            ['Today', bestFor('day'), 'day'],
+            ['Week', bestFor('week'), 'week'],
+            ['Season', bestFor('season'), 'season'],
+            ['All-time', save.all, 'all'],
+          ];
+          for (const [label, value, slot] of cells) {
+            const d = document.createElement('div');
+            if (fresh && fresh[slot]) d.className = 'new';
+            const b = document.createElement('b');
+            b.textContent = value.toLocaleString();
+            d.append(b, label);
+            el.append(d);
+          }
+        }
+
+        function showGameOver(fresh) {
+          $('overTitle').textContent = fresh.all && run.score > 0 ? 'New personal best!' : run.starved ? 'Out of Cheer!' : 'Crashed!';
+          $('overCause').textContent = run.cause;
+          $('overScore').textContent = run.score.toLocaleString();
+          $('overStats').textContent =
+            `Tier ${run.tier + 1} \u00b7 ${count(run.passed, 'gate')} \u00b7 ${count(run.gifts, 'gift')} \u00b7 ` +
+            `${count(run.deliveries, 'delivery', 'deliveries')} \u00b7 best combo x${run.bestMult}` +
+            (run.rescued ? ` \u00b7 ${run.rescued} rescued` : '');
+          const line = $('raceLine');
+          if (run.ghost) {
+            const won = run.score > run.ghost.score;
+            line.hidden = false;
+            line.textContent = won
+              ? `You beat ${rival.name || 'the ghost'} (${run.ghost.score.toLocaleString()})!`
+              : `${rival.name || 'Ghost'} wins with ${run.ghost.score.toLocaleString()}. Go again!`;
+            if (!run.rules.cheer) line.textContent += ' Flown without the Cheer meter, so it does not count toward your bests.';
+            line.style.color = won ? 'var(--sd-pine)' : 'var(--sd-red)';
+          } else {
+            line.hidden = true;
+          }
+          renderBests($('overBests'), fresh);
+          $('hud').hidden = true;
+          $('over').hidden = false;
+          if (!scorePrompt) $('btnRetry').focus();
+        }
+
+        /* ---------------- Flow control ---------------- */
+        let rival = null; // the ghost being raced; Retry races the same one again
+
+        function startRace(ghost) {
+          rival = ghost;
+          startMode('race');
+        }
+
+        function startMode(mode) {
+          leaveWatch();
+          wakeAudio();
+          refreshTopScores(); // picks up scores submitted since the last run
+          scorePrompt = null;
+          $('btnRetry').disabled = $('btnOverGhosts').disabled = false;
+          let seed;
+          let ghost = null;
+          if (mode === 'race' && rival) {
+            seed = rival.seed;
+            ghost = rival;
+            if (ghost.timeline === undefined) ghost.timeline = scoreTimeline(ghost);
+          } else if (mode === 'daily') {
+            seed = dailySeed();
+          } else {
+            seed = (Math.random() * 4294967296) >>> 0;
+          }
+          newRun(mode, seed, ghost);
+          updateHud(); // so the reindeer count shows the fresh team before the first tap
+          state = 'ready';
+          syncMusic();
+          $('menu').hidden = true;
+          $('ghosts').hidden = true;
+          $('over').hidden = true;
+          $('hud').hidden = false;
+          const gp = $('ghostPill');
+          gp.hidden = !ghost;
+          gp.className = 'pill';
+          if (ghost) gp.textContent = `Ghost: ${ghost.score.toLocaleString()}`;
+          if (document.activeElement) document.activeElement.blur();
+        }
+
+        /* ---------------- Watching a replay ---------------- */
+        let watch = null; // { ghost, taps, back } while a replay plays or its end panel is up
+
+        /** Fly a top 10 run by itself, using its own taps. The player's own run is set aside. */
+        function startWatch(ghost) {
+          const back = watch ? watch.back : { run, state, lastMode, picker: !$('ghosts').hidden };
+          wakeAudio();
+          watch = { ghost, taps: new Set(ghost.taps), back };
+          newRun('watch', ghost.seed, null, ghost.rules);
+          state = 'play';
+          noteIdx = 0;
+          syncMusic();
+          for (const id of ['menu', 'ghosts', 'over', 'watchEnd', 'ghostPill']) $(id).hidden = true;
+          $('hud').hidden = false;
+          $('watchBar').hidden = false;
+          $('watchPill').textContent = `Watching ${ghost.name}`;
+          $('btnWatchExit').focus();
+        }
+
+        function showWatchEnd() {
+          const { ghost, back } = watch;
+          state = 'dead';
+          syncMusic();
+          $('watchTitle').textContent = `${ghost.name} scored ${ghost.score.toLocaleString()}`;
+          // The causes are worded for the player, so name the replay's owner instead
+          $('watchCause').textContent = run.cause.replace(/^Your/, 'The').replace(/^You\b|\byou$/, () => ghost.name);
+          // Racing would drop a high-score prompt that is still waiting for the player's own run
+          $('btnWatchRace').hidden = !!scorePrompt && scorePrompt.run === back.run;
+          $('hud').hidden = true;
+          $('watchEnd').hidden = false;
+          $('btnWatchDone').focus();
+        }
+
+        /** Clear watch mode without choosing the next screen. */
+        function leaveWatch() {
+          if (!watch) return;
+          lastMode = watch.back.lastMode;
+          watch = null;
+          $('watchBar').hidden = true;
+          $('watchEnd').hidden = true;
+        }
+
+        /** Exit to where the player was: the ghost picker, their results, or the menu. */
+        function exitWatch() {
+          if (!watch) return;
+          const { back } = watch;
+          leaveWatch();
+          newRun(back.run.mode, back.run.seed, null, back.run.rules); // clears the replay's effects
+          run = back.run;
+          lastMode = back.lastMode;
+          if (back.state !== 'dead') {
+            showMenu();
+            if (back.picker) showGhosts();
+            return;
+          }
+          state = 'dead';
+          syncMusic();
+          if (run.fall) run.fall.phase = 'done';
+          showGameOver(run.fresh);
+          if (back.picker) showGhosts();
+        }
+
+        function showMenu() {
+          state = 'menu';
+          syncMusic();
+          $('over').hidden = true;
+          $('ghosts').hidden = true;
+          $('hud').hidden = true;
+          $('menu').hidden = false;
+          renderBests($('menuBests'));
+          $('dailyDate').textContent = `(${periodKeys().day})`;
+          const br = $('btnRace');
+          br.hidden = !raceData;
+          if (raceData) br.textContent = `Race your friend \u2014 beat ${raceData.score.toLocaleString()}`;
+        }
+
+        /** Open the ghost picker from the menu or the game-over panel; Back returns there. */
+        function showGhosts() {
+          const items = listGhosts();
+          const { best, old } = save.runs;
+          const saved = Math.max(best ? best.s : 0, old ? old.s : 0);
+          let note = 'Fly the same course against a saved run.';
+          if (!items.length) note = 'Finish a run that scores and it will be saved here to race.';
+          else if (save.all > saved) note += ` Your ${save.all.toLocaleString()} record is from before runs were saved.`;
+          $('ghostsNote').textContent = note;
+          const list = $('ghostList');
+          list.textContent = '';
+          for (const { label, ghost } of items) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'btn btn-ghost';
+            const sub = document.createElement('small');
+            sub.textContent = `beat ${ghost.score.toLocaleString()}`;
+            b.append(label, sub);
+            b.addEventListener('click', () => startRace(ghost));
+            list.append(b);
+          }
+          $('menu').hidden = true;
+          $('over').hidden = true;
+          $('ghosts').hidden = false;
+          (list.firstChild || $('btnGhostsBack')).focus();
+          loadBoard();
+        }
+
+        /** Fetch the top 10 and check its replays one at a time, so the page never stalls. */
+        async function loadBoard() {
+          const loading = document.createElement('h3');
+          loading.textContent = 'Loading the top 10\u2026';
+          $('ghostBoard').replaceChildren(loading);
+          await refreshTopScores();
+          for (const entry of topScores || []) {
+            if ($('ghosts').hidden) return; // left the picker, maybe to fly
+            boardGhost(entry);
+            await new Promise((done) => setTimeout(done));
+          }
+          renderBoard();
+        }
+
+        /** Top 10 part of the ghost picker: your next rival, then every entry. */
+        function renderBoard() {
+          const box = $('ghostBoard');
+          if ($('ghosts').hidden) return;
+          box.textContent = '';
+          const heading = document.createElement('h3');
+          heading.textContent = topScores ? 'Top 10' : 'Top 10 is not available right now';
+          box.append(heading);
+          if (!topScores) return;
+          if (!topScores.length) heading.textContent = 'Top 10: no scores yet';
+          const rows = topScores.map((entry) => ({
+            entry,
+            // Equal scores share a rank, and the next score skips the places they fill
+            rank: 1 + topScores.filter((o) => o.score > entry.score).length,
+            ghost: boardGhost(entry),
+          }));
+
+          // Next rival: the lowest raceable score above your own best
+          const mine = save.runs.best ? save.runs.best.s : 0;
+          const next = rows.filter((x) => x.ghost && x.entry.score > mine).pop();
+          if (next) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'btn btn-gold';
+            const sub = document.createElement('small');
+            sub.textContent = `beat ${next.entry.score.toLocaleString()}`;
+            b.append(`Next rival: ${next.entry.player_name}`, sub);
+            b.addEventListener('click', () => startRace(next.ghost));
+            heading.before(b);
+          }
+
+          rows.forEach(({ entry, rank, ghost }) => {
+            const row = document.createElement('div');
+            row.className = ghost ? 'boardRow' : 'boardRow noReplay';
+            const name = document.createElement('span');
+            name.textContent = `${rank}. ${entry.player_name}`;
+            row.append(name, entry.score.toLocaleString());
+            if (ghost) {
+              for (const [label, go] of [
+                ['Watch', startWatch],
+                ['Race', startRace],
+              ]) {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = label === 'Watch' ? 'rowBtn watch' : 'rowBtn';
+                b.textContent = label;
+                b.setAttribute('aria-label', `${label} ${entry.player_name}, ${entry.score.toLocaleString()}`);
+                b.addEventListener('click', () => go(ghost));
+                row.append(b);
+              }
+            }
+            box.append(row);
+          });
+          if (rows.some((x) => !x.ghost)) {
+            const p = document.createElement('p');
+            p.className = 'muted';
+            p.textContent = 'Scores without buttons have no saved replay.';
+            box.append(p);
+          }
+        }
+
+        /** Single flight input: start the run, or flap. */
+        function press() {
+          if (watch) return; // the replay does the flying
+          if (state === 'ready') {
+            wakeAudio();
+            state = 'play';
+            noteIdx = 0; // each run opens at the start of the tune
+            syncMusic();
+            tapQueued = true;
+          } else if (state === 'play') {
+            tapQueued = true;
+          }
+        }
+
+        /* ---------------- Rendering ---------------- */
+        const canvas = $('game');
+        const ctx = canvas.getContext('2d');
+        let VW = 400; // logical view width
+        let scale = 1;
+        let cssScale = 1; // the same without the screen's pixel density
+        let camX = 100; // where the sleigh sits on screen (logical x)
+        let art = null; // pre-rendered scenery and obstacles (see buildArt)
+        let artTimer = 0;
+
+        function resize() {
+          const rect = canvas.getBoundingClientRect();
+          const dpr = Math.min(2, window.devicePixelRatio || 1);
+          canvas.width = Math.max(1, Math.round(rect.width * dpr));
+          canvas.height = Math.max(1, Math.round(rect.height * dpr));
+          scale = canvas.height / H;
+          cssScale = canvas.clientHeight / H;
+          VW = canvas.width / scale;
+          camX = clamp(VW * 0.28, 124, 240); // room for the reindeer chain behind the sleigh
+          // Repaint the art once the size settles; until then the old art is drawn stretched
+          clearTimeout(artTimer);
+          if (art) artTimer = setTimeout(buildArt, 150);
+          else buildArt();
+        }
+
+        // Fixed starfield and snowfall (purely decorative, not part of the sim)
+        const TWINKLERS = 30; // stars that twinkle; the rest are painted into the sky
+        const stars = [];
+        {
+          const r = mulberry32(2026);
+          for (let i = 0; i < 90; i++) stars.push({ x: r(), y: r() * 0.62, s: 0.6 + r() * 1.4, tw: r() * 6.28 });
+        }
+        const flakes = [];
+        for (let i = 0; i < 70; i++) {
+          flakes.push({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 2, v: 0.4 + Math.random() * 0.9, d: 0.3 + Math.random() * 0.7 });
+        }
+
+        function roundRect(x, y, w, h, r, g = ctx) {
+          g.beginPath();
+          g.moveTo(x + r, y);
+          g.arcTo(x + w, y, x + w, y + h, r);
+          g.arcTo(x + w, y + h, x, y + h, r);
+          g.arcTo(x, y + h, x, y, r);
+          g.arcTo(x, y, x + w, y, r);
+          g.closePath();
+        }
+
+        /* ---------------- Pre-rendered art ---------------- */
+        // Scenery and obstacles are painted once to off-screen canvases and then copied each
+        // frame, so detail costs nothing during play. Art stays inside the hit boxes that
+        // simStep tests: ice fills the gate's width down to 4 above the gap, and a pine is a
+        // triangle 42 wide each side at the ground.
+        const FAR_W = 1200; // repeat width of each scrolling layer
+        const NEAR_W = 1400;
+        const SNOW_W = 840;
+        const AURORA_W = 900;
+        const ICE_H = 360; // taller than any ice pillar, so its top is always off screen
+        const PINE_STEP = 16; // one pine is painted per this much height, then fitted exactly
+        const PINE_MAX = 352;
+        const PINE_HW = 42; // half-width of a pine at the ground
+
+        const farHill = (x) => 430 + Math.sin((x / FAR_W) * 6.2832) * 30 + Math.sin((x / FAR_W) * 18.8496 + 1.3) * 12;
+        const nearHill = (x) => 488 + Math.sin((x / NEAR_W) * 12.5664) * 24 + Math.sin((x / NEAR_W) * 31.416 + 1.3) * 9;
+
+        /** Paint art once. (x0, y0) is its top-left corner in the art's own units. */
+        function sprite(x0, y0, w, h, res, paint, opaque = false) {
+          const img = document.createElement('canvas');
+          img.width = Math.ceil(w * res - 0.01);
+          img.height = Math.ceil(h * res - 0.01);
+          const g = img.getContext('2d', { alpha: !opaque });
+          g.scale(res, res);
+          g.translate(-x0, -y0);
+          paint(g);
+          return { img, x0, y0, w: img.width / res, h: img.height / res };
+        }
+
+        /** Snap to whole screen pixels: the copy is then exact, which is sharper and faster. */
+        const snap = (v) => Math.round(v * scale) / scale;
+
+        function stamp(s, x, y) {
+          ctx.drawImage(s.img, snap(x + s.x0), snap(y + s.y0), s.w, s.h);
+        }
+
+        /** Copy a repeating layer across the screen. Its art runs 2 units past the repeat. */
+        function stampLayer(s, width, offset) {
+          for (let x = -(((offset % width) + width) % width); x < VW; x += width) stamp(s, x, 0);
+        }
+
+        function fillPoly(g, color, pts) {
+          g.fillStyle = color;
+          g.beginPath();
+          for (let i = 0; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
+          g.fill();
+        }
+
+        function fillHills(g, width, bottom, lineAt, color) {
+          g.fillStyle = color;
+          g.beginPath();
+          g.moveTo(0, bottom);
+          for (let x = 0; x <= width + 8; x += 8) g.lineTo(x, lineAt(x));
+          g.lineTo(width + 8, bottom);
+          g.fill();
+        }
+
+        /** Sky and steady stars: the backdrop that never moves. */
+        function paintSky(g) {
+          const sky = g.createLinearGradient(0, 0, 0, GROUND);
+          sky.addColorStop(0, '#060a1c');
+          sky.addColorStop(0.55, '#142154');
+          sky.addColorStop(1, '#32458a');
+          g.fillStyle = sky;
+          g.fillRect(0, 0, VW, H);
+
+          g.fillStyle = '#fff';
+          stars.forEach((s, i) => {
+            g.globalAlpha = i < TWINKLERS ? 0.2 : 0.35 + (i % 5) * 0.1;
+            g.fillRect(s.x * VW, s.y * H, s.s, s.s);
+          });
+          g.globalAlpha = 1;
+        }
+
+        /** The moon and its halo, centred on (0, 0). */
+        function paintMoon(g) {
+          const glow = g.createRadialGradient(0, 0, 10, 0, 0, 90);
+          glow.addColorStop(0, 'rgba(254,249,195,0.5)');
+          glow.addColorStop(1, 'rgba(254,249,195,0)');
+          g.fillStyle = glow;
+          g.fillRect(-90, -90, 180, 180);
+          g.fillStyle = '#fef9c3';
+          g.beginPath();
+          g.arc(0, 0, 30, 0, 6.29);
+          g.fill();
+          g.fillStyle = 'rgba(203,213,225,0.35)';
+          g.beginPath();
+          g.arc(-9, -8, 6, 0, 6.29);
+          g.arc(10, 8, 4, 0, 6.29);
+          g.fill();
+        }
+
+        /** Curtains of green and violet light. Every wave fits the repeat width exactly. */
+        function paintAurora(g) {
+          const k = 6.2832 / AURORA_W;
+          for (let x = 0; x <= AURORA_W + 2; x += 2) {
+            const foot = 190 + Math.sin(x * k * 2) * 26 + Math.sin(x * k * 5 + 1) * 12;
+            const tall = 105 + Math.sin(x * k * 3 + 2) * 35;
+            const a = clamp(0.5 + 0.3 * Math.sin(x * k * 2 + 4) + 0.14 * Math.sin(x * k * 17) + 0.1 * Math.sin(x * k * 41 + 2), 0, 1);
+            const c = g.createLinearGradient(0, foot - tall, 0, foot + 14);
+            c.addColorStop(0, 'rgba(139,92,246,0)');
+            c.addColorStop(0.4, `rgba(99,102,241,${a * 0.35})`);
+            c.addColorStop(0.85, `rgba(52,211,153,${a * 0.75})`);
+            c.addColorStop(1, 'rgba(52,211,153,0)');
+            g.fillStyle = c;
+            g.fillRect(x, foot - tall, 2, tall + 14);
+          }
+        }
+
+        /** The Valley of AI mountain: twin snow-capped peaks with a V valley, centred on x 0. */
+        function paintPeak(g) {
+          fillPoly(g, '#22366f', [-240, GROUND, -80, 250, -10, 360, 80, 215, 260, GROUND]);
+          // Moonlit right-hand faces
+          fillPoly(g, '#2e4688', [-80, 250, -10, 360, -34, 430, -62, 350]);
+          fillPoly(g, '#2e4688', [80, 215, 260, GROUND, 150, GROUND, 104, 330]);
+          fillPoly(g, '#b4c3e4', [-80, 250, -104, 296, -84, 286, -68, 300, -52, 293]);
+          fillPoly(g, '#b4c3e4', [80, 215, 50, 264, 72, 254, 90, 270, 112, 258]);
+          fillPoly(g, '#dbe5f7', [-80, 250, -74, 284, -68, 300, -52, 293]);
+          fillPoly(g, '#dbe5f7', [80, 215, 84, 250, 90, 270, 112, 258]);
+          if (!theme.star) return;
+          // Guiding star above the valley
+          const glow = g.createRadialGradient(-10, 318, 2, -10, 318, 26);
+          glow.addColorStop(0, 'rgba(253,230,138,0.5)');
+          glow.addColorStop(1, 'rgba(253,230,138,0)');
+          g.fillStyle = glow;
+          g.fillRect(-36, 292, 52, 52);
+          g.fillStyle = '#fde68a';
+          g.beginPath();
+          for (let i = 0; i < 8; i++) {
+            const a = (i * Math.PI) / 4;
+            const rr = i % 2 ? 3 : 9;
+            g.lineTo(-10 + Math.cos(a) * rr, 318 + Math.sin(a) * rr);
+          }
+          g.fill();
+        }
+
+        /** Far hills with three sleepy villages, kept small and dim so nothing looks solid. */
+        function paintFarHills(g) {
+          fillHills(g, FAR_W, 535, farHill, '#263a78');
+          const r = mulberry32(25);
+          for (const start of [70, 480, 860]) {
+            // Warm light on the snow around the village
+            g.save();
+            g.translate(start + 80, farHill(start + 80) + 10);
+            g.scale(1, 0.45);
+            const glow = g.createRadialGradient(0, 0, 8, 0, 0, 105);
+            glow.addColorStop(0, 'rgba(251,191,36,0.3)');
+            glow.addColorStop(1, 'rgba(251,191,36,0)');
+            g.fillStyle = glow;
+            g.fillRect(-105, -105, 210, 210);
+            g.restore();
+            for (let i = 0; i < 9; i++) {
+              const x = start + i * 17 + r() * 5;
+              const y = farHill(x + 6) + 5 + r() * 16;
+              const church = i === 4;
+              const w = church ? 13 : 12 + r() * 4;
+              const h = church ? 17 : 9 + r() * 3;
+              fillPoly(g, '#17234f', [x, y, x, y - h, x + w, y - h, x + w, y]);
+              fillPoly(g, '#8fa3d1', [x - 2, y - h, x + w / 2, y - h - (church ? 18 : 6), x + w + 2, y - h]);
+              g.fillStyle = '#fcd34d';
+              g.globalAlpha = 0.8 + r() * 0.2;
+              g.fillRect(x + 2, y - h + 2.5, 3.4, 4);
+              if (r() < 0.8) g.fillRect(x + w - 5.4, y - h + 2.5, 3.4, 4);
+              g.globalAlpha = 1;
+            }
+          }
+        }
+
+        /** Near hills with a scatter of distant pines. */
+        function paintNearHills(g) {
+          const hill = g.createLinearGradient(0, 455, 0, 560);
+          hill.addColorStop(0, '#5068ab');
+          hill.addColorStop(1, '#3f5596');
+          fillHills(g, NEAR_W, 560, nearHill, hill);
+          const r = mulberry32(7);
+          for (let x = 12; x < NEAR_W - 30; x += 34 + r() * 60) {
+            const h = 26 + r() * 20;
+            const y = nearHill(x) + 8;
+            fillPoly(g, '#1e3160', [x, y - h, x + h * 0.2, y - h * 0.45, x + h * 0.12, y - h * 0.45, x + h * 0.28, y, x - h * 0.28, y, x - h * 0.12, y - h * 0.45, x - h * 0.2, y - h * 0.45]);
+          }
+        }
+
+        function paintSnow(g) {
+          const snow = g.createLinearGradient(0, GROUND - 8, 0, H);
+          snow.addColorStop(0, '#f8fbff');
+          snow.addColorStop(1, '#a9c3ee');
+          fillHills(g, SNOW_W, H, (x) => GROUND - 2 + Math.sin((x / SNOW_W) * 25.1327) * 3, snow);
+        }
+
+        /** Ice pillar: x 0 to GATE_W, with y 0 at the gap. Tips stop at the hit line, y -4. */
+        function paintIce(g, seed) {
+          const r = mulberry32(seed);
+          const ice = g.createLinearGradient(0, 0, GATE_W, 0);
+          ice.addColorStop(0, '#7dd3fc');
+          ice.addColorStop(0.5, '#e0f2fe');
+          ice.addColorStop(1, '#38bdf8');
+          const icicle = (x, w, y, len, color) => {
+            g.fillStyle = color;
+            g.beginPath();
+            g.moveTo(x, y);
+            g.quadraticCurveTo(x + w * 0.38, y + len * 0.45, x + w / 2, y + len);
+            g.quadraticCurveTo(x + w * 0.62, y + len * 0.45, x + w, y);
+            g.fill();
+          };
+          // Back row of tips, then the block, then the front row
+          for (let i = 0; i < 5; i++) icicle(4 + i * 11.5, 11, -36, 24 + r() * 6, '#38a9e4');
+          g.fillStyle = ice;
+          g.fillRect(0, -ICE_H, GATE_W, ICE_H - 33);
+          for (let i = 0; i < 4; i++) icicle(i * 16, 16, -34, i === seed % 4 ? 30 : 26 + r() * 4, ice);
+          // Long frozen streaks
+          for (let i = 0; i < 6; i++) {
+            g.fillStyle = i % 2 ? 'rgba(14,116,184,0.22)' : 'rgba(255,255,255,0.4)';
+            g.fillRect(5 + i * 9.5 + r() * 3, -ICE_H, 1.5 + r() * 2.5, ICE_H - 40 - r() * 12);
+          }
+          // Ledges where melt water froze into fringes of small icicles
+          for (let y = -ICE_H + 30; y < -80; y += 46 + r() * 22) {
+            g.fillStyle = 'rgba(7,89,133,0.28)';
+            g.fillRect(0, y + 3, GATE_W, 4);
+            for (let i = 0; i < 6; i++) {
+              const len = 12 + r() * 20;
+              icicle(i * 10.67 + 1.5, 10, y + 2, len + 3, 'rgba(7,89,133,0.28)');
+              icicle(i * 10.67, 10.67, y, len, '#f0f9ff');
+            }
+            g.fillStyle = '#ffffff';
+            g.fillRect(0, y - 3, GATE_W, 4);
+          }
+          // Bright edge and glints on the front tips
+          g.fillStyle = 'rgba(255,255,255,0.7)';
+          g.fillRect(2, -ICE_H, 2, ICE_H - 36);
+          for (let i = 0; i < 4; i++) icicle(i * 16 + 5, 3, -36, 18, 'rgba(255,255,255,0.8)');
+        }
+
+        /** Pine of height ht: y 0 is the tip, x 0 the trunk. Taller trees get more tiers. */
+        function paintPine(g, ht) {
+          g.fillStyle = '#5b3a1e';
+          g.fillRect(-5, ht - 14, 10, 16);
+          const n = clamp(Math.round(ht / 44), 3, 8);
+          const foot = ht - 5; // where the lowest branches end
+          for (let i = n - 1; i >= 0; i--) {
+            const base = (foot * (i + 1)) / n;
+            const top = i ? (foot * (i - 0.8)) / n : 0;
+            const hw = (PINE_HW * base) / ht + 2;
+            const tall = base - top;
+            const branch = () => {
+              g.beginPath();
+              g.moveTo(0, top);
+              g.quadraticCurveTo(hw * 0.48, top + tall * 0.56, hw, base);
+              // Ragged lower edge
+              for (let k = 1; k < 8; k++) g.lineTo(hw - (hw * k) / 4, base - (k % 2 ? 5 : 0));
+              g.lineTo(-hw, base);
+              g.quadraticCurveTo(-hw * 0.48, top + tall * 0.56, 0, top);
+            };
+            const pine = g.createLinearGradient(-hw, 0, hw, 0);
+            pine.addColorStop(0, '#1f9a4d');
+            pine.addColorStop(0.55, '#15803d');
+            pine.addColorStop(1, '#0f5132');
+            g.fillStyle = pine;
+            branch();
+            g.fill();
+            g.save();
+            g.clip();
+            // Shade cast by the tier above
+            if (i) {
+              const shade = g.createLinearGradient(0, top + tall * 0.3, 0, top + tall * 0.72);
+              shade.addColorStop(0, 'rgba(2,20,14,0.6)');
+              shade.addColorStop(1, 'rgba(2,20,14,0)');
+              g.fillStyle = shade;
+              g.fillRect(-hw, top, hw * 2, tall);
+            }
+            // Snow lying along both boughs, heavier on the left
+            g.strokeStyle = '#f1f5f9';
+            g.lineCap = 'round';
+            for (const side of [-1, 1]) {
+              g.lineWidth = side < 0 ? 7 : 5;
+              g.beginPath();
+              g.moveTo(side * hw * 0.3, top + tall * 0.52);
+              g.quadraticCurveTo(side * hw * 0.5, top + tall * 0.72, side * hw, base);
+              g.stroke();
+            }
+            g.restore();
+          }
+          // Snowy tip
+          fillPoly(g, '#f8fafc', [0, 0, 5, 16, 1, 13, -5, 17]);
+        }
+
+        /** House of one colour. ok: a present has landed; phase: which fairy lights are lit. */
+        function paintHouse(g, hue, ok, phase) {
+          const w = 92;
+          const chx = w * 0.68;
+          // Brick chimney (behind roof) with a cap of snow
+          g.fillStyle = '#8a3a1c';
+          g.fillRect(chx, -112, 14, 40);
+          g.fillStyle = '#5f2410';
+          for (let i = 0; i < 7; i++) {
+            g.fillRect(chx, -108 + i * 5, 14, 0.9);
+            g.fillRect(chx + (i % 2 ? 4 : 9), -112 + i * 5, 0.9, 5);
+          }
+          g.fillStyle = '#f8fafc';
+          roundRect(chx - 2, -116, 18, 6.5, 3, g);
+          g.fill();
+
+          // Walls: planks, bricks or logs, shaded under the eaves
+          g.fillStyle = ['#b45309', '#9f1239', '#1d4ed8'][hue];
+          g.fillRect(6, -58, w - 12, 60);
+          g.fillStyle = 'rgba(15,23,42,0.22)';
+          if (hue === 0) {
+            for (let y = -50; y < 0; y += 8) g.fillRect(6, y, w - 12, 1.6);
+          } else if (hue === 1) {
+            for (let r = 0; r < 10; r++) {
+              g.fillRect(6, -54 + r * 6, w - 12, 0.9);
+              for (let x = 12 + (r % 2) * 6; x < w - 7; x += 12) g.fillRect(x, -54 + r * 6, 0.9, 6);
+            }
+          } else {
+            for (let x = 13; x < w - 8; x += 7) g.fillRect(x, -58, 1.2, 60);
+          }
+          const eaves = g.createLinearGradient(0, -58, 0, -38);
+          eaves.addColorStop(0, 'rgba(2,6,23,0.5)');
+          eaves.addColorStop(1, 'rgba(2,6,23,0)');
+          g.fillStyle = eaves;
+          g.fillRect(6, -58, w - 12, 20);
+          // White corner boards
+          g.fillStyle = '#e2e8f0';
+          g.fillRect(6, -58, 3, 60);
+          g.fillRect(w - 9, -58, 3, 60);
+
+          // Roof: slates under a thick, uneven blanket of snow
+          fillPoly(g, '#334155', [-4, -56, w / 2, -98, w + 4, -56]);
+          g.fillStyle = '#f8fafc';
+          g.beginPath();
+          g.moveTo(-4, -56);
+          g.lineTo(w / 2, -98);
+          g.lineTo(w + 4, -56);
+          g.quadraticCurveTo(w - 4, -56, w - 9, -64);
+          g.quadraticCurveTo(w - 18, -62, w - 23, -73);
+          g.quadraticCurveTo(w - 33, -73, w / 2, -85);
+          g.quadraticCurveTo(33, -73, 23, -73);
+          g.quadraticCurveTo(18, -62, 9, -64);
+          g.quadraticCurveTo(4, -56, -4, -56);
+          g.fill();
+          // Gable: triangle of wall with a round attic window
+          fillPoly(g, '#1e293b', [14, -56, w / 2, -80, w - 14, -56]);
+          g.fillStyle = ok ? '#fef08a' : '#fbbf24';
+          g.beginPath();
+          g.arc(w / 2, -65.5, 5, 0, 6.29);
+          g.fill();
+          g.fillStyle = '#e2e8f0';
+          g.fillRect(w / 2 - 0.6, -70.5, 1.2, 10);
+          g.fillRect(w / 2 - 5, -66.1, 10, 1.2);
+
+          // Windows: warm panes, frames, snowy sills. Brighter once a present lands.
+          for (const x of [15, w - 33]) {
+            const halo = g.createRadialGradient(x + 9, -36, 5, x + 9, -36, 18);
+            halo.addColorStop(0, `rgba(253,224,71,${ok ? 0.65 : 0.35})`);
+            halo.addColorStop(1, 'rgba(253,224,71,0)');
+            g.fillStyle = halo;
+            g.fillRect(x - 9, -54, 36, 36);
+            g.fillStyle = '#f1f5f9';
+            g.fillRect(x - 1, -46, 20, 19);
+            const pane = g.createLinearGradient(0, -44, 0, -29);
+            pane.addColorStop(0, ok ? '#fef9c3' : '#fcd34d');
+            pane.addColorStop(1, ok ? '#fde047' : '#f59e0b');
+            g.fillStyle = pane;
+            g.fillRect(x + 1, -44, 16, 15);
+            g.fillStyle = '#f1f5f9';
+            g.fillRect(x + 8.2, -44, 1.6, 15);
+            g.fillRect(x + 1, -37.5, 16, 1.6);
+            g.fillStyle = '#ffffff';
+            roundRect(x - 2, -29, 22, 4, 2, g);
+            g.fill();
+          }
+
+          // Front door, perhaps with a wreath, and a step
+          g.fillStyle = '#f1f5f9';
+          g.fillRect(w / 2 - 9, -32, 18, 34);
+          g.fillStyle = ['#14532d', '#14532d', '#991b1b'][hue];
+          g.fillRect(w / 2 - 7, -30, 14, 32);
+          if (theme.wreath) {
+            g.strokeStyle = hue === 2 ? '#22c55e' : '#4ade80';
+            g.lineWidth = 2.4;
+            g.beginPath();
+            g.arc(w / 2, -20, 3.8, 0, 6.29);
+            g.stroke();
+            g.fillStyle = '#ef4444';
+            g.fillRect(w / 2 - 1.5, -17.5, 3, 2.5);
+          }
+          g.fillStyle = '#fbbf24';
+          g.fillRect(w / 2 + 3.5, -12, 2, 2);
+
+          // Fairy lights hung along the eaves, every other one lit
+          const colors = theme.lights;
+          for (let i = 0; colors && i < 12; i++) {
+            const x = 4 + (i * (w - 8)) / 11;
+            const y = -54 + Math.abs(Math.sin((i * Math.PI) / 3.67)) * 2.5;
+            const lit = i % 2 === phase;
+            g.fillStyle = colors[i % 4];
+            g.globalAlpha = lit ? 0.35 : 0;
+            g.beginPath();
+            g.arc(x, y, 3.6, 0, 6.29);
+            g.fill();
+            g.globalAlpha = lit ? 1 : 0.45;
+            g.beginPath();
+            g.arc(x, y, 1.7, 0, 6.29);
+            g.fill();
+          }
+          g.globalAlpha = 1;
+
+          // Snow drifted against the walls
+          g.fillStyle = '#f1f5f9';
+          g.beginPath();
+          g.moveTo(-3, 3);
+          g.quadraticCurveTo(8, -8, 22, -2);
+          g.quadraticCurveTo(30, 1, 36, 3);
+          g.moveTo(w - 36, 3);
+          g.quadraticCurveTo(w - 30, 1, w - 22, -2);
+          g.quadraticCurveTo(w - 8, -8, w + 3, 3);
+          g.fill();
+        }
+
+        /** Who waves outside the houses: coat, hat, scarf, skin, hair (if long) and size. */
+        const FOLK = [
+          { coat: '#0f766e', hat: '#dc2626', scarf: '#fde68a', skin: '#fed7aa', size: 1 },
+          { coat: '#7e22ce', hat: '#f8fafc', scarf: '#f472b6', skin: '#8d5524', hair: '#1c1009', size: 0.95 },
+          { coat: '#ea580c', hat: '#2563eb', scarf: '#ffffff', skin: '#c68642', size: 0.72 },
+          { coat: '#be185d', hat: '#16a34a', scarf: '#fde047', skin: '#ffdbac', hair: '#b45309', size: 0.7 },
+        ];
+        const WAVES = [-0.5, -0.1, 0.35]; // tilt of a waving arm in each pre-rendered pose
+
+        /** A villager, feet at (0, 0) and about 31 tall at size 1. cheer: both arms are up. */
+        function paintPerson(g, p, tilt, cheer) {
+          g.scale(p.size, p.size);
+          const arm = (side, up) => {
+            g.save();
+            g.translate(side * 5, -17);
+            g.rotate(up ? side * (0.45 + tilt) : side * 2.75);
+            g.fillStyle = p.coat;
+            roundRect(-1.9, -10, 3.8, 11, 1.9, g);
+            g.fill();
+            g.fillStyle = p.scarf; // mitten
+            g.beginPath();
+            g.arc(0, -11, 2.5, 0, 6.29);
+            g.fill();
+            g.restore();
+          };
+          g.fillStyle = '#1e293b'; // boots
+          roundRect(-5, -5, 4.4, 6, 1.5, g);
+          g.fill();
+          roundRect(0.6, -5, 4.4, 6, 1.5, g);
+          g.fill();
+          arm(-1, cheer);
+          if (p.hair) {
+            g.fillStyle = p.hair;
+            roundRect(-5.4, -27, 10.8, 11, 4, g);
+            g.fill();
+          }
+          g.fillStyle = p.coat;
+          roundRect(-6, -19, 12, 16, 4, g);
+          g.fill();
+          g.fillStyle = 'rgba(255,255,255,0.75)'; // fur hem
+          g.fillRect(-6, -5.5, 12, 2);
+          arm(1, true);
+          g.fillStyle = p.skin;
+          g.beginPath();
+          g.arc(0, -23, 4.8, 0, 6.29);
+          g.fill();
+          g.fillStyle = '#1e1b18';
+          g.fillRect(-2.4, -24, 1.3, 1.6);
+          g.fillRect(1.1, -24, 1.3, 1.6);
+          g.strokeStyle = '#1e1b18';
+          g.lineWidth = 0.9;
+          g.beginPath();
+          g.arc(0, -22.2, 2.1, 0.4, 2.74);
+          g.stroke();
+          g.fillStyle = p.scarf;
+          roundRect(-5, -19.4, 10, 3.2, 1.5, g);
+          g.fill();
+          if (theme.folkHat === 'party') {
+            fillPoly(g, p.hat, [-4.8, -26, 0, -35, 4.8, -26]);
+            fillPoly(g, p.scarf, [-3.2, -29, -2.1, -31, 2.1, -31, 3.2, -29]);
+            return;
+          }
+          // Bobble hat
+          g.fillStyle = p.hat;
+          g.beginPath();
+          g.arc(0, -25.5, 5.1, Math.PI, 0);
+          g.fill();
+          g.fillStyle = p.scarf;
+          roundRect(-5.6, -26.8, 11.2, 2.6, 1.3, g);
+          g.fill();
+          g.beginPath();
+          g.arc(0, -31, 2, 0, 6.29);
+          g.fill();
+        }
+
+        const BURST_R = 90; // radius of a fully open firework
+
+        /** A fully open firework: soft trails ending in sparks, centred on (0, 0). */
+        function paintBurst(g, color) {
+          const glow = g.createRadialGradient(0, 0, 2, 0, 0, BURST_R);
+          glow.addColorStop(0, color);
+          glow.addColorStop(1, 'rgba(0,0,0,0)');
+          g.fillStyle = glow;
+          g.globalAlpha = 0.22;
+          g.fillRect(-BURST_R, -BURST_R, BURST_R * 2, BURST_R * 2);
+          g.strokeStyle = color;
+          g.fillStyle = color;
+          g.lineCap = 'round';
+          for (const [n, reach] of [
+            [22, 1],
+            [15, 0.68],
+            [9, 0.38],
+          ]) {
+            for (let i = 0; i < n; i++) {
+              const a = ((i + reach) / n) * 6.2832;
+              const len = (BURST_R - 4) * reach * (i % 2 ? 0.9 : 1);
+              const dx = Math.cos(a) * len;
+              const dy = Math.sin(a) * len;
+              g.globalAlpha = 0.6;
+              g.lineWidth = 2;
+              g.beginPath();
+              g.moveTo(dx * 0.45, dy * 0.45);
+              g.lineTo(dx, dy);
+              g.stroke();
+              g.globalAlpha = 1;
+              g.beginPath();
+              g.arc(dx, dy, 2.8, 0, 6.29);
+              g.fill();
+            }
+          }
+        }
+
+        /** Drone bot, without its spinning rotors. */
+        function paintDrone(g) {
+          g.fillStyle = '#94a3b8';
+          g.fillRect(-15, -10, 30, 2);
+          g.fillStyle = '#334155';
+          roundRect(-12, -8, 24, 18, 6, g);
+          g.fill();
+          g.fillStyle = '#ef4444';
+          g.beginPath();
+          g.arc(-3, 1, 4.5, 0, 6.29);
+          g.fill();
+          g.fillStyle = '#fecaca';
+          g.fillRect(-4, -1, 2, 2);
+        }
+
+        function paintBall(g) {
+          g.fillStyle = 'rgba(255,255,255,0.5)';
+          g.fillRect(14, -6, 20, 2);
+          g.fillRect(16, 3, 26, 2);
+          const ball = g.createRadialGradient(-4, -4, 2, 0, 0, 13);
+          ball.addColorStop(0, '#ffffff');
+          ball.addColorStop(1, '#93c5fd');
+          g.fillStyle = ball;
+          g.beginPath();
+          g.arc(0, 0, 12, 0, 6.29);
+          g.fill();
+        }
+
+        /** Paint everything at the current screen size. */
+        function buildArt() {
+          const res = Math.min(scale, 2.5); // wide layers are capped to save memory
+          const pines = [];
+          for (let ht = PINE_STEP * 3; ht <= PINE_MAX; ht += PINE_STEP) {
+            pines[ht / PINE_STEP] = sprite(-46, 0, 92, ht + 2, scale, (g) => paintPine(g, ht));
+          }
+          art = {
+            sky: sprite(0, 0, VW, H, scale, paintSky, true),
+            moon: sprite(-90, -90, 180, 180, scale, paintMoon),
+            bursts: (theme.fireworks || []).map((color) => sprite(-BURST_R, -BURST_R, BURST_R * 2, BURST_R * 2, res, (g) => paintBurst(g, color))),
+            aurora: sprite(0, 30, AURORA_W + 2, 215, res, paintAurora),
+            peak: sprite(-240, 210, 500, GROUND - 210, res, paintPeak),
+            far: sprite(0, 350, FAR_W + 2, 185, res, paintFarHills),
+            near: sprite(0, 415, NEAR_W + 2, 145, res, paintNearHills),
+            snow: sprite(0, GROUND - 8, SNOW_W + 2, H - GROUND + 8, res, paintSnow),
+            ice: [1, 2, 3].map((seed) => sprite(0, -ICE_H, GATE_W, ICE_H, scale, (g) => paintIce(g, seed))),
+            pines,
+            // houses[colour][present landed][lights], folk[person][present landed][pose]
+            houses: [0, 1, 2].map((hue) => [false, true].map((ok) => [0, 1].map((phase) => sprite(-5, -118, 102, 121, scale, (g) => paintHouse(g, hue, ok, phase))))),
+            folk: FOLK.map((who) => [false, true].map((cheer) => WAVES.map((tilt) => sprite(-16, -36, 32, 38, scale, (g) => paintPerson(g, who, tilt, cheer))))),
+            drone: sprite(-17, -12, 34, 24, scale, paintDrone),
+            ball: sprite(-14, -14, 58, 28, scale, paintBall),
+          };
+        }
+
+        /**
+         * Fireworks behind the peaks, on real time: a few launchers, each sending up a rocket
+         * that opens slowly and fades. Kept see-through so they never flash or hide a hazard.
+         */
+        function drawFireworks() {
+          const launchers = VW > 600 ? 5 : 3;
+          for (let i = 0; i < launchers; i++) {
+            const shot = lastT / (3400 + i * 500) + i * 0.37;
+            const n = Math.floor(shot);
+            const t = shot - n;
+            const r = mulberry32(n * 5 + i);
+            const x = VW * (0.12 + r() * 0.76);
+            const y = 90 + r() * 130;
+            const size = 0.65 + r() * 0.45;
+            const s = art.bursts[Math.floor(r() * art.bursts.length)];
+            if (t < 0.25) {
+              // Rocket climbing from behind the hills
+              const up = 1 - (1 - t * 4) ** 2;
+              ctx.globalAlpha = 0.5 * (1 - up * 0.6);
+              ctx.fillStyle = '#fde68a';
+              ctx.fillRect(x - 1, 430 + (y - 430) * up, 2, 14);
+            } else {
+              const q = (t - 0.25) / 0.75;
+              const k = size * (1 - (1 - q) ** 3);
+              ctx.globalAlpha = 0.85 * Math.min(1, q * 6) * (1 - q * q);
+              ctx.drawImage(s.img, x + s.x0 * k, y + s.y0 * k + q * q * 22, s.w * k, s.h * k);
+            }
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        function drawBackground(scroll) {
+          ctx.drawImage(art.sky.img, 0, 0, VW, H);
+
+          // A few of the stars twinkle
+          ctx.fillStyle = '#fff';
+          for (let i = 0; i < TWINKLERS; i++) {
+            const s = stars[i];
+            ctx.globalAlpha = 0.4 + 0.4 * Math.sin(idle * 0.03 + s.tw);
+            ctx.fillRect(s.x * VW, s.y * H, s.s, s.s);
+          }
+
+          // Aurora: drifts and breathes on real time, so it is slow on any screen
+          ctx.globalAlpha = 0.34 + 0.1 * Math.sin(lastT * 0.0004);
+          stampLayer(art.aurora, AURORA_W, lastT * 0.006);
+          ctx.globalAlpha = 1;
+          if (theme.fireworks) drawFireworks();
+          stamp(art.moon, VW * 0.78, 92);
+
+          // The peak slides a little to the left over a run but never leaves the screen
+          stamp(art.peak, VW * (0.62 - 0.24 * Math.min(1, scroll / 15000)), 0);
+          stampLayer(art.far, FAR_W, scroll * 0.12);
+          stampLayer(art.near, NEAR_W, scroll * 0.3 + 200);
+          stampLayer(art.snow, SNOW_W, scroll);
+        }
+
+        function drawGate(g, sx) {
+          stamp(art.ice[Math.round(g.x / 10) % 3], sx, g.top);
+          // Nearest pine size, fitted to the exact height so it matches the hit box
+          const ht = GROUND - g.bot;
+          const size = clamp(Math.round(ht / PINE_STEP), 3, PINE_MAX / PINE_STEP);
+          const s = art.pines[size];
+          ctx.drawImage(s.img, sx + GATE_W / 2 + s.x0, g.bot, s.w, (s.h * ht) / (size * PINE_STEP));
+        }
+
+        function drawHouse(h, sx) {
+          const ok = h.ok ? 1 : 0;
+          stamp(art.houses[h.hue][ok][Math.floor(lastT / 700) % 2], sx, GROUND);
+          // A grown-up and a child wave from the front step, and jump for joy at a present.
+          // They stand inside the house's solid area, so they are never an extra hazard.
+          const pick = Math.floor(h.x / 7) % 4;
+          for (let i = 0; i < 2; i++) {
+            const who = i * 2 + ((pick >> i) & 1);
+            const beat = lastT / (ok ? 90 : 150) + i * 1.7;
+            const pose = Math.round(1 + Math.sin(beat));
+            const hop = ok ? Math.abs(Math.sin(beat * 0.6)) * 5 : 0;
+            stamp(art.folk[who][ok][pose], sx + ((pick >> 1) ^ i ? 72 : 21), GROUND + 2 - hop);
+          }
+          if (!h.done) {
+            // Bobbing arrow marking the drop target
+            const chx = sx + h.w * 0.68;
+            const ay = GROUND - 134 + Math.sin(idle * 0.12) * 4;
+            ctx.fillStyle = '#86efac';
+            ctx.beginPath();
+            ctx.moveTo(chx + 7, ay + 12);
+            ctx.lineTo(chx - 1, ay);
+            ctx.lineTo(chx + 15, ay);
+            ctx.fill();
+          }
+        }
+
+        function drawGift(g, sx) {
+          const y = g.y + Math.sin(idle * 0.08 + g.x) * 3;
+          ctx.fillStyle = theme.gifts[g.hue];
+          roundRect(sx - 11, y - 9, 22, 19, 3);
+          ctx.fill();
+          ctx.fillStyle = theme.gifts[4];
+          ctx.fillRect(sx - 2, y - 9, 4, 19);
+          ctx.fillRect(sx - 11, y - 2, 22, 4);
+          ctx.beginPath();
+          ctx.arc(sx - 4, y - 12, 4, 0, 6.29);
+          ctx.arc(sx + 4, y - 12, 4, 0, 6.29);
+          ctx.fill();
+        }
+
+        function drawPower(p, sx) {
+          const y = p.y + Math.sin(idle * 0.07 + p.x) * 4;
+          const glow = ctx.createRadialGradient(sx, y, 4, sx, y, 30);
+          glow.addColorStop(0, 'rgba(253,230,138,0.9)');
+          glow.addColorStop(1, 'rgba(253,230,138,0)');
+          ctx.fillStyle = glow;
+          ctx.fillRect(sx - 30, y - 30, 60, 60);
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(sx, y, 18, 0, 6.29);
+          ctx.fill();
+          ctx.strokeStyle = '#fde68a';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          if (p.k === 0) {
+            // Lantern
+            ctx.fillStyle = '#f59e0b';
+            roundRect(sx - 6, y - 6, 12, 14, 3);
+            ctx.fill();
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(sx - 3, y - 3, 6, 8);
+            ctx.strokeStyle = '#fde68a';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(sx, y - 7, 5, Math.PI, 0);
+            ctx.stroke();
+          } else if (p.k === 1) {
+            // Snow globe
+            ctx.fillStyle = '#bae6fd';
+            ctx.beginPath();
+            ctx.arc(sx, y - 2, 9, 0, 6.29);
+            ctx.fill();
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(sx - 4, y - 5, 2, 2);
+            ctx.fillRect(sx + 2, y - 1, 2, 2);
+            ctx.fillRect(sx - 1, y + 2, 2, 2);
+            ctx.fillStyle = '#b45309';
+            ctx.fillRect(sx - 8, y + 6, 16, 5);
+          } else {
+            // Cocoa mug
+            ctx.fillStyle = '#f8fafc';
+            roundRect(sx - 7, y - 4, 13, 13, 3);
+            ctx.fill();
+            ctx.strokeStyle = '#f8fafc';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(sx + 7, y + 2, 4, -1.4, 1.4);
+            ctx.stroke();
+            ctx.fillStyle = '#7c2d12';
+            ctx.fillRect(sx - 5, y - 3, 9, 3);
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(sx - 3, y - 7);
+            ctx.quadraticCurveTo(sx - 6, y - 10, sx - 3, y - 13);
+            ctx.moveTo(sx + 2, y - 7);
+            ctx.quadraticCurveTo(sx - 1, y - 10, sx + 2, y - 13);
+            ctx.stroke();
+          }
+        }
+
+        /** Path of a candy cane: hook tip, over the top, then down the stem. */
+        function canePath(x, y, k) {
+          ctx.beginPath();
+          ctx.moveTo(x - 9 * k, y - 4 * k);
+          ctx.arc(x - 3 * k, y - 6 * k, 6 * k, Math.PI, 0);
+          ctx.lineTo(x + 3 * k, y + 14 * k);
+        }
+
+        /** Cheer pickup: a candy cane, or whatever the theme has instead. */
+        function drawTreat(c, sx) {
+          const y = c.y + Math.sin(idle * 0.07 + c.x) * 4;
+          const glow = ctx.createRadialGradient(sx, y, 4, sx, y, 32);
+          glow.addColorStop(0, 'rgba(254,202,202,0.75)');
+          glow.addColorStop(1, 'rgba(254,202,202,0)');
+          ctx.fillStyle = glow;
+          ctx.fillRect(sx - 32, y - 32, 64, 64);
+          theme.treat.paint(sx, y);
+        }
+
+        function paintCane(x, y) {
+          ctx.save();
+          ctx.lineCap = 'round';
+          canePath(x, y, 1.25);
+          ctx.lineWidth = 10;
+          ctx.strokeStyle = '#7f1d1d';
+          ctx.stroke();
+          ctx.lineWidth = 7.5;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+          ctx.lineCap = 'butt';
+          ctx.setLineDash([5, 6]);
+          ctx.strokeStyle = '#e11d48';
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        /** A lit sparkler: a wire handle with a twinkling head. */
+        function paintSparkler(x, y) {
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(x - 9, y + 18);
+          ctx.lineTo(x + 2, y - 4);
+          ctx.stroke();
+          ctx.strokeStyle = '#fcd34d';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          for (let i = 0; i < 10; i++) {
+            const a = i * 0.6283 + 0.2;
+            const len = 11 + 4 * Math.sin(idle * 0.15 + i * 2.4);
+            ctx.moveTo(x + 3 + Math.cos(a) * 5, y - 7 + Math.sin(a) * 5);
+            ctx.lineTo(x + 3 + Math.cos(a) * len, y - 7 + Math.sin(a) * len);
+          }
+          ctx.stroke();
+          ctx.fillStyle = '#fffbeb';
+          ctx.beginPath();
+          ctx.arc(x + 3, y - 7, 4.5, 0, 6.29);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        /** A warm woollen mitten. */
+        function paintMitten(x, y) {
+          ctx.strokeStyle = '#7f1d1d';
+          ctx.lineWidth = 2;
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath(); // thumb
+          ctx.ellipse(x + 10, y + 1, 4.5, 8, 0.6, 0, 6.29);
+          ctx.fill();
+          ctx.stroke();
+          roundRect(x - 10, y - 16, 18, 26, 8.5); // hand
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fecaca'; // knitted band
+          ctx.fillRect(x - 9, y - 5, 16, 3);
+          ctx.fillStyle = '#ffffff'; // cuff
+          roundRect(x - 11, y + 8, 20, 8, 3);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        /**
+         * Cheer meter: a long candy cane lying in the snow, where nothing else is drawn. The
+         * striped part is what is left, and it shrinks toward the hook.
+         */
+        function drawMeter() {
+          const big = clamp(0.8 / cssScale, 1, 1.7); // larger on short screens, where the world is scaled down
+          const w = Math.min(VW - 28, 560 * big);
+          const x = (VW - w) / 2 + 20;
+          const y = 586;
+          const hook = 13;
+          const end = (VW + w) / 2 - 10;
+          const len = Math.PI * hook + end - x; // hook, then the straight stem
+          run.cheerShown += (run.cheer - run.cheerShown) * 0.2;
+          const fill = (len * run.cheerShown) / CHEER_MAX;
+          const low = run.cheer < CHEER_LOW;
+          const pulse = low ? 0.5 + 0.5 * Math.sin(idle * 0.2) : 0;
+          const out = run.starved;
+          ctx.save();
+          if (out) {
+            // Empty: a red glow, and a rattle while the sleigh stalls
+            ctx.shadowColor = '#fb7185';
+            ctx.shadowBlur = (12 + pulse * 18) * scale;
+            if (run.fall && run.fall.phase === 'stall') ctx.translate(Math.sin(idle * 1.1) * 3, 0);
+          }
+          ctx.beginPath();
+          ctx.arc(x, y - hook, hook, -Math.PI / 2, Math.PI / 2, true);
+          ctx.lineTo(end, y);
+          ctx.lineCap = 'round';
+          ctx.lineWidth = 20;
+          ctx.strokeStyle = run.cheerFlash > 0 ? '#fbbf24' : low ? `rgba(225,29,72,${0.55 + pulse * 0.45})` : '#1e293b';
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+          ctx.lineWidth = 15;
+          ctx.strokeStyle = low ? '#4c0519' : '#475569';
+          ctx.stroke();
+          if (fill > 0.5) {
+            ctx.lineCap = 'butt';
+            ctx.setLineDash([fill, len * 2]);
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+            // Red stripes up to the same point: whole ones, then whatever part of one is left
+            const dash = [];
+            for (let at = 0; at < fill; at += 20) dash.push(Math.min(10, fill - at), 10);
+            dash.push(0, len * 2);
+            ctx.setLineDash(dash);
+            ctx.strokeStyle = low && pulse > 0.5 ? '#fb7185' : theme.stripe;
+            ctx.stroke();
+          }
+          ctx.restore();
+          const label = out ? 'CHEER: EMPTY' : low ? `CHEER LOW! Grab a ${theme.treat.one}` : 'CHEER';
+          // Once empty, the label moves clear of where the sleigh lands
+          drawText(label, out ? Math.max(x + 22, camX + 38) : x + 22, 570, (out ? 17 : 13) * big, low ? '#fecaca' : '#ffffff', 'left');
+          if (run.cheerFlash > 0) run.cheerFlash--;
+        }
+
+        function drawDrone(d, sx) {
+          const y = d.y === undefined ? d.y0 : d.y;
+          stamp(art.drone, sx, y);
+          // Spinning rotors
+          const rw = 9 * Math.abs(Math.sin(idle * 0.9));
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillRect(sx - 15 - rw, y - 13, rw * 2, 3);
+          ctx.fillRect(sx + 15 - rw, y - 13, rw * 2, 3);
+        }
+
+        function drawBall(b, sx) {
+          stamp(art.ball, sx, b.y);
+        }
+
+        function drawWind(w, sx0, sx1) {
+          ctx.fillStyle = 'rgba(186,230,253,0.10)';
+          ctx.fillRect(sx0, 0, sx1 - sx0, GROUND);
+          ctx.strokeStyle = 'rgba(224,242,254,0.6)';
+          ctx.lineWidth = 3;
+          ctx.lineCap = 'round';
+          const dir = w.f < 0 ? -1 : 1;
+          const flow = (idle * 3 * dir) % 90;
+          for (let x = sx0 + 26; x < sx1 - 10; x += 52) {
+            for (let y = -90; y < GROUND + 90; y += 90) {
+              const yy = y + flow;
+              if (yy < 20 || yy > GROUND - 20) continue;
+              ctx.beginPath();
+              ctx.moveTo(x - 9, yy - 8 * dir);
+              ctx.lineTo(x, yy + 8 * dir);
+              ctx.lineTo(x + 9, yy - 8 * dir);
+              ctx.stroke();
+            }
+          }
+          ctx.lineCap = 'butt';
+        }
+
+        /** The sleigh and its rider, centred on (x, y) and tilted with its velocity. */
+        function drawSleigh(x, y, tilt, alpha, shield) {
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(tilt);
+          ctx.globalAlpha = alpha;
+          const { sleigh, rider } = theme;
+          // Runner
+          ctx.strokeStyle = sleigh.metal;
+          ctx.lineWidth = 3;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-22, 14);
+          ctx.lineTo(14, 14);
+          ctx.quadraticCurveTo(26, 14, 25, 3);
+          ctx.moveTo(-12, 14);
+          ctx.lineTo(-12, 8);
+          ctx.moveTo(8, 14);
+          ctx.lineTo(8, 8);
+          ctx.stroke();
+          // Gift sack
+          ctx.fillStyle = '#92400e';
+          ctx.beginPath();
+          ctx.arc(-12, -6, 9, 0, 6.29);
+          ctx.fill();
+          // Rider
+          ctx.fillStyle = rider.coat;
+          ctx.beginPath();
+          ctx.arc(4, -6, 8, 0, 6.29);
+          ctx.fill();
+          ctx.fillStyle = '#fed7aa';
+          ctx.beginPath();
+          ctx.arc(7, -17, 5.5, 0, 6.29);
+          ctx.fill();
+          if (rider.beard) {
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(8, -13, 5, 0.1, Math.PI - 0.1);
+            ctx.fill();
+          }
+          if (rider.hat === 'santa') {
+            fillPoly(ctx, rider.hatColor, [1, -19, 13, -20, -3, -30]);
+            ctx.fillStyle = rider.trim;
+            ctx.fillRect(1, -21, 12, 3);
+            ctx.beginPath();
+            ctx.arc(-3, -30, 3, 0, 6.29);
+            ctx.fill();
+          } else if (rider.hat === 'party') {
+            fillPoly(ctx, rider.hatColor, [1, -19, 12, -20, 4, -35]);
+            fillPoly(ctx, rider.trim, [1.8, -23, 10.2, -24, 7.8, -28, 2.8, -27]);
+            ctx.fillStyle = rider.trim;
+            ctx.beginPath();
+            ctx.arc(4, -35, 2.6, 0, 6.29);
+            ctx.fill();
+          } else {
+            ctx.fillStyle = rider.hatColor;
+            ctx.beginPath();
+            ctx.arc(7, -19, 6, Math.PI, 0);
+            ctx.fill();
+            ctx.fillStyle = rider.trim;
+            ctx.fillRect(0.5, -21, 13, 3);
+            ctx.beginPath();
+            ctx.arc(7, -26, 2.8, 0, 6.29);
+            ctx.fill();
+          }
+          // Sleigh body
+          const body = ctx.createLinearGradient(0, -6, 0, 10);
+          body.addColorStop(0, sleigh.top);
+          body.addColorStop(1, sleigh.bottom);
+          ctx.fillStyle = body;
+          ctx.beginPath();
+          ctx.moveTo(-24, -12);
+          ctx.quadraticCurveTo(-22, 9, -8, 9);
+          ctx.lineTo(12, 9);
+          ctx.quadraticCurveTo(24, 9, 23, -5);
+          ctx.quadraticCurveTo(15, 0, 4, 0);
+          ctx.lineTo(-10, 0);
+          ctx.quadraticCurveTo(-18, 0, -18, -12);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = sleigh.metal;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(-18, 4);
+          ctx.lineTo(18, 4);
+          ctx.stroke();
+          if (shield) {
+            ctx.strokeStyle = 'rgba(253,230,138,0.9)';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(0, -4, 30 + Math.sin(idle * 0.2) * 1.5, 0, 6.29);
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(253,230,138,0.14)';
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        /** A galloping reindeer facing right, centred on (x, y). `phase` offsets its stride. */
+        function drawReindeer(x, y, phase, alpha, tilt) {
+          const stride = Math.sin(idle * 0.4 + phase);
+          ctx.save();
+          ctx.translate(x, y + stride * 1.5);
+          ctx.rotate(tilt);
+          ctx.globalAlpha = alpha;
+          // Legs: front and back pairs swing in opposition for a gallop
+          ctx.strokeStyle = '#5b3a1e';
+          ctx.lineWidth = 2.4;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          for (const [lx, sw] of [
+            [7, stride],
+            [4, -stride],
+            [-6, -stride],
+            [-9, stride],
+          ]) {
+            ctx.moveTo(lx, 3);
+            ctx.lineTo(lx + sw * 5, 13);
+          }
+          ctx.stroke();
+          // Body and tail
+          ctx.fillStyle = '#9a6a3c';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 12, 6.5, 0, 0, 6.29);
+          ctx.fill();
+          ctx.fillStyle = '#e7d3b0';
+          ctx.beginPath();
+          ctx.ellipse(1, 3, 7, 2.6, 0, 0, 6.29);
+          ctx.arc(-12, -3, 2.6, 0, 6.29);
+          ctx.fill();
+          // Neck and head
+          ctx.fillStyle = '#9a6a3c';
+          ctx.beginPath();
+          ctx.moveTo(6, -4);
+          ctx.lineTo(13, -12);
+          ctx.lineTo(16, -7);
+          ctx.lineTo(10, 1);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(16, -10, 5.5, 3.8, 0.25, 0, 6.29);
+          ctx.fill();
+          ctx.fillStyle = '#3f2a14';
+          ctx.beginPath();
+          ctx.arc(21, -8.5, 1.8, 0, 6.29);
+          ctx.fill();
+          ctx.fillStyle = '#111827';
+          ctx.fillRect(15.5, -12, 1.6, 1.6);
+          // Antlers
+          ctx.strokeStyle = '#e7d3b0';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(14, -13);
+          ctx.lineTo(11, -21);
+          ctx.moveTo(12, -18);
+          ctx.lineTo(8, -20);
+          ctx.moveTo(15, -13);
+          ctx.lineTo(16, -22);
+          ctx.moveTo(15.5, -18);
+          ctx.lineTo(19, -20);
+          ctx.stroke();
+          // Red harness collar with a gold bell
+          ctx.strokeStyle = '#dc2626';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(8, -7);
+          ctx.lineTo(11, -1);
+          ctx.stroke();
+          ctx.fillStyle = '#fbbf24';
+          ctx.beginPath();
+          ctx.arc(10.5, 1, 1.8, 0, 6.29);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        /**
+         * A sleigh's reindeer chain: a gold rope from the sleigh's back through each
+         * reindeer, then the reindeer themselves (rearmost first so nearer ones overlap).
+         */
+        function drawChain(sleighX, sleighY, pts, alpha, bob) {
+          if (!pts.length) return;
+          ctx.save();
+          ctx.globalAlpha = alpha * 0.85;
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(sleighX - REIN_HITCH_X, sleighY + REIN_HITCH_Y);
+          for (let k = 0; k < pts.length; k++) ctx.lineTo(pts[k].sx + 9, pts[k].y + bob(k) - 1);
+          ctx.stroke();
+          ctx.restore();
+          for (let k = pts.length - 1; k >= 0; k--) {
+            const p = pts[k];
+            const tilt = p.dx ? clamp(Math.atan2(p.dy, p.dx), -0.6, 0.6) : 0;
+            drawReindeer(p.sx, p.y + bob(k), k * 1.7, alpha, tilt);
+          }
+        }
+
+        /** A golden sleigh bell (drawn with paths, not a glyph), swinging by `swing` radians. */
+        function drawBell(x, y, swing, alpha, dull) {
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.translate(x, y);
+          ctx.rotate(swing);
+          const body = ctx.createLinearGradient(-10, 0, 10, 0);
+          body.addColorStop(0, dull ? '#64748b' : '#b45309');
+          body.addColorStop(0.45, dull ? '#cbd5e1' : '#fde68a');
+          body.addColorStop(1, dull ? '#475569' : '#d97706');
+          ctx.strokeStyle = dull ? '#94a3b8' : '#fbbf24';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, -12, 3, 0, 6.29);
+          ctx.stroke();
+          ctx.fillStyle = body;
+          ctx.beginPath();
+          ctx.moveTo(-9, 7);
+          ctx.quadraticCurveTo(-8, -10, 0, -10);
+          ctx.quadraticCurveTo(8, -10, 9, 7);
+          ctx.quadraticCurveTo(11, 8, 11, 10);
+          ctx.lineTo(-11, 10);
+          ctx.quadraticCurveTo(-11, 8, -9, 7);
+          ctx.fill();
+          ctx.fillStyle = dull ? '#334155' : '#92400e';
+          ctx.beginPath();
+          ctx.arc(0, 11.5, 2.6, 0, 6.29);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.55)';
+          ctx.beginPath();
+          ctx.ellipse(-4, -3, 1.6, 4, 0.3, 0, 6.29);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        /** Something to catch is off screen ahead: a pulsing arrow on the right edge at its height. */
+        function drawEdgeArrow(y) {
+          const ay = clamp(y, 60, GROUND - 40);
+          const pulse = 0.5 + 0.5 * Math.sin(idle * 0.2);
+          ctx.globalAlpha = 0.6 + pulse * 0.4;
+          ctx.fillStyle = '#fde68a';
+          ctx.beginPath();
+          ctx.moveTo(VW - 6, ay);
+          ctx.lineTo(VW - 22, ay - 11);
+          ctx.lineTo(VW - 22, ay + 11);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+
+        function drawText(text, x, y, size, color, align) {
+          ctx.font = `900 ${size}px ui-rounded, system-ui, sans-serif`;
+          ctx.textAlign = align || 'center';
+          ctx.lineWidth = Math.max(3, size / 6);
+          ctx.strokeStyle = 'rgba(5,8,22,0.85)';
+          ctx.lineJoin = 'round';
+          ctx.strokeText(text, x, y);
+          ctx.fillStyle = color;
+          ctx.fillText(text, x, y);
+        }
+
+        /** Draw a message wholly on screen: moved in from the sides, and shrunk if too wide. */
+        function drawMessage(text, x, y, size, color) {
+          ctx.font = `900 ${size}px ui-rounded, system-ui, sans-serif`;
+          const w = ctx.measureText(text).width + 16; // leaves room for the outline
+          const fit = Math.min(1, VW / w);
+          const half = (w * fit) / 2;
+          drawText(text, clamp(x, half, VW - half), y, size * fit, color);
+        }
+
+        function draw() {
+          ctx.setTransform(scale, 0, 0, scale, 0, 0);
+          const c = run.course;
+          const scroll = run.dist + (state === 'menu' ? idle * 0.6 : 0);
+          const toScreen = (wx) => wx - run.dist - SX + camX;
+
+          ctx.save();
+          if (shake > 0) {
+            ctx.translate(snap((Math.random() - 0.5) * shake), snap((Math.random() - 0.5) * shake));
+            shake *= 0.86;
+            if (shake < 0.4) shake = 0;
+          }
+          drawBackground(scroll);
+
+          for (const w of c.winds) {
+            const a = toScreen(w.x0);
+            const b = toScreen(w.x1);
+            if (b > 0 && a < VW) drawWind(w, a, b);
+          }
+          for (const h of c.houses) {
+            const sx = toScreen(h.x);
+            if (sx > -120 && sx < VW + 20) drawHouse(h, sx);
+          }
+          for (const g of c.gates) {
+            const sx = toScreen(g.x);
+            if (sx > -110 && sx < VW + 30) drawGate(g, sx);
+          }
+          for (const g of c.gifts) {
+            const sx = toScreen(g.x);
+            if (!g.got && sx > -30 && sx < VW + 30) drawGift(g, sx);
+          }
+          for (const p of c.pows) {
+            const sx = toScreen(p.x);
+            if (!p.got && sx > -40 && sx < VW + 40) drawPower(p, sx);
+          }
+          for (const k of c.canes) {
+            const sx = toScreen(k.x);
+            if (!k.got && sx > -40 && sx < VW + 40) drawTreat(k, sx);
+          }
+          for (const d of c.drones) {
+            const sx = toScreen(d.x);
+            if (sx > -40 && sx < VW + 40) drawDrone(d, sx);
+          }
+          for (const b of c.balls) {
+            if (!b.on) continue;
+            const sx = toScreen(b.x);
+            if (sx > -50 && sx < VW + 50) drawBall(b, sx);
+          }
+
+          // Out of Cheer: dim the world so the falling sleigh and the empty meter stand out
+          if (run.fall) {
+            run.fall.dim = Math.min(0.5, (run.fall.dim || 0) + 0.03);
+            ctx.fillStyle = `rgba(2,6,23,${run.fall.dim})`;
+            ctx.fillRect(-20, -20, VW + 40, H + 40);
+          }
+
+          // Particles
+          for (const p of particles) {
+            ctx.globalAlpha = clamp(p.life / 20, 0, 1);
+            ctx.fillStyle = p.color;
+            const sx = toScreen(p.x);
+            if (p.box) ctx.fillRect(sx - p.r, p.y - p.r, p.r * 2, p.r * 2);
+            else {
+              ctx.beginPath();
+              ctx.arc(sx, p.y, p.r, 0, 6.29);
+              ctx.fill();
+            }
+          }
+          ctx.globalAlpha = 1;
+
+          const onScreen = (pts) => pts.map((p) => ({ ...p, sx: toScreen(p.x) }));
+          const noBob = () => 0;
+
+          // Ghost sleigh (it keeps its own distance, so it can drift ahead or behind)
+          const gh = run.ghost;
+          if (gh && gh.alive && state !== 'menu') {
+            const gx = toScreen(gh.dist + SX);
+            if (gx > -60 && gx < VW + 160) {
+              drawChain(gx, gh.y, onScreen(gh.chain), 0.32, noBob);
+              drawSleigh(gx, gh.y, clamp(gh.vy * 0.05, -0.5, 0.7), 0.38, false);
+              drawText(gh.name, gx, gh.y - 38, 11, '#bfdbfe');
+            }
+          }
+
+          // Runaway reindeer galloping to (or waiting at) their rescue spots
+          if (state === 'play' || state === 'dead') {
+            for (const r of run.rescues) {
+              if (r.done) continue;
+              const p = clamp(r.t / RESCUE_TRAVEL, 0, 1);
+              const e = p * p * (3 - 2 * p);
+              const rx = toScreen(r.fromX + (r.x - r.fromX) * e);
+              const ry = r.fromY + (r.y - r.fromY) * e - Math.sin(p * Math.PI) * 40;
+              if (rx < -40) continue;
+              if (rx > VW + 20) {
+                drawEdgeArrow(ry);
+                continue;
+              }
+              if (p >= 1) {
+                // Pulsing gold ring marks the catch zone
+                const pulse = 0.5 + 0.5 * Math.sin(idle * 0.15);
+                ctx.strokeStyle = `rgba(253,230,138,${0.45 + pulse * 0.45})`;
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(rx, ry, R + RESCUE_R + pulse * 3, 0, 6.29);
+                ctx.stroke();
+              }
+              // Faces back toward the sleigh while it waits
+              ctx.save();
+              ctx.translate(rx, ry + (p >= 1 ? Math.sin(idle * 0.12) * 2 : 0));
+              if (p >= 1) ctx.scale(-1, 1);
+              drawReindeer(0, 0, 0.9, 1, 0);
+              ctx.restore();
+            }
+          }
+
+          // Bell rally: a dotted trail through the bells still to ring, the next one glowing
+          const ra = run && (state === 'play' || state === 'dead') ? run.rally : null;
+          if (ra) {
+            const fade = ra.failT > 0 ? clamp(1 - ra.failT / RALLY_FADE, 0, 1) : 1;
+            const left = ra.bells.slice(ra.next);
+            ctx.globalAlpha = 0.4 * fade;
+            ctx.strokeStyle = '#fde68a';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([3, 7]);
+            ctx.beginPath();
+            left.forEach((b, i) => (i ? ctx.lineTo(toScreen(b.x), b.y) : ctx.moveTo(toScreen(b.x), b.y)));
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.globalAlpha = 1;
+            left.forEach((b, i) => {
+              const bx = toScreen(b.x);
+              if (bx < -30 || bx > VW + 30) return;
+              const pulse = 0.5 + 0.5 * Math.sin(idle * 0.15);
+              if (i === 0 && fade === 1) {
+                ctx.strokeStyle = `rgba(253,230,138,${0.4 + pulse * 0.45})`;
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(bx, b.y, R + BELL_R - 4 + pulse * 3, 0, 6.29);
+                ctx.stroke();
+              }
+              drawBell(bx, b.y + Math.sin(idle * 0.1 + b.x) * 2, Math.sin(idle * 0.12 + i) * 0.25, fade * (i === 0 ? 1 : 0.8), ra.failT > 0);
+            });
+            const nb = ra.failT > 0 ? null : ra.bells[ra.next];
+            if (nb && toScreen(nb.x) > VW + 20) drawEdgeArrow(nb.y);
+          }
+
+          // Reindeer knocked loose, tumbling away
+          for (const f of flyoffs) {
+            ctx.save();
+            ctx.translate(toScreen(f.x), f.y);
+            ctx.rotate(f.spin);
+            drawReindeer(0, 0, 0, clamp(1 - f.t / 60, 0, 1) * (f.ghostly ? 0.35 : 1), 0);
+            ctx.restore();
+          }
+
+          // Player sleigh
+          if (state === 'ready') {
+            const bobY = (k) => Math.sin(idle * 0.08 - (k + 1) * 0.45) * 8;
+            drawChain(camX, 300 + bobY(-1), onScreen(run.chain), 1, bobY);
+            drawSleigh(camX, 300 + Math.sin(idle * 0.08) * 8, -0.05, 1, false);
+            drawText('TAP TO FLY', VW / 2, 200, 30, '#ffffff');
+            drawText('or press Space', VW / 2, 228, 15, '#cbd5e1');
+            const label = run.mode === 'daily' ? 'Daily Challenge' : run.mode === 'race' ? 'Ghost Race' : 'Free Flight';
+            drawText(label, VW / 2, 160, 16, '#fbbf24');
+          } else if (state === 'play') {
+            const blink = run.inv > 0 && Math.floor(run.inv / 5) % 2 === 0;
+            drawChain(camX, run.y, onScreen(run.chain), blink ? 0.35 : 1, noBob);
+            drawSleigh(camX, run.y, clamp(run.vy * 0.05, -0.5, 0.7), blink ? 0.35 : 1, run.shield);
+          } else if (state === 'dead' && run.fall) {
+            const f = run.fall;
+            if (f.phase === 'stall') {
+              // Nose up, shuddering after each cough
+              const jolt = Math.sin(f.t * 0.05) * 5 * (1 - (((f.t + 230) % 330) / 330));
+              drawChain(camX, run.y + jolt, onScreen(run.chain), 1, (k) => jolt * (0.7 - k * 0.2));
+              drawSleigh(camX, run.y + jolt, -0.3 * Math.min(1, f.t / 400) + jolt * 0.02, 1, false);
+            } else {
+              const landed = f.phase !== 'drop';
+              drawSleigh(camX, run.y, landed ? 2.4 : run.deadSpin - 0.3, 1, false);
+            }
+          } else if (state === 'dead') {
+            run.deadSpin += 0.18;
+            run.vy = Math.min(12, run.vy + 0.5);
+            run.y = Math.min(GROUND - 8, run.y + run.vy);
+            drawSleigh(camX, run.y, run.y >= GROUND - 8 ? 2.4 : run.deadSpin, 1, false);
+          }
+
+          // Floating score text
+          for (const f of floaters) {
+            ctx.globalAlpha = clamp(1.6 - f.t / 34, 0, 1);
+            drawMessage(f.text, toScreen(f.x), f.y - f.t * 0.9, 16, f.color);
+          }
+          ctx.globalAlpha = 1;
+
+          // Slow-mo tint
+          if (state === 'play' && run.slowT > 0) {
+            ctx.fillStyle = 'rgba(125,211,252,0.12)';
+            ctx.fillRect(0, 0, VW, H);
+          }
+
+          // Snowfall (screen space)
+          ctx.fillStyle = '#fff';
+          for (const f of flakes) {
+            ctx.globalAlpha = 0.35 + f.d * 0.5;
+            ctx.beginPath();
+            ctx.arc(f.x * (VW + 40) - 20, f.y * H, f.r * f.d, 0, 6.29);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+
+          if (run.rules.cheer && state !== 'menu') drawMeter();
+
+          // Tier / ghost banner
+          if (banner) {
+            const a = banner.t < 12 ? banner.t / 12 : clamp((130 - banner.t) / 20, 0, 1);
+            ctx.globalAlpha = a;
+            const by = banner.y || 150;
+            drawMessage(banner.text, VW / 2, by, 34, '#fbbf24');
+            drawMessage(banner.sub, VW / 2, by + 28, 16, '#ffffff');
+            ctx.globalAlpha = 1;
+          }
+          ctx.restore();
+        }
+
+        /** Per-frame cosmetic updates (not part of the deterministic sim). */
+        function animate(steps) {
+          idle++;
+          const drift = state === 'play' ? speedOf(run.passed, run.reindeer, run.rules) : 0.8;
+          for (const f of flakes) {
+            f.y += (f.v * f.d) / 180;
+            f.x -= (drift * f.d) / 900;
+            if (f.y > 1) {
+              f.y = 0;
+              f.x = Math.random();
+            }
+            if (f.x < 0) f.x += 1;
+          }
+          const n = Math.max(1, steps);
+          for (const p of particles) {
+            p.x += p.vx * n;
+            p.y += p.vy * n;
+            if (!p.box) p.vy += 0.05 * n;
+            p.life -= n;
+          }
+          particles = particles.filter((p) => p.life > 0);
+          for (const f of flyoffs) {
+            f.x += f.vx * n;
+            f.y += f.vy * n;
+            f.vy += 0.25 * n;
+            f.spin -= 0.2 * n;
+            f.t += n;
+          }
+          flyoffs = flyoffs.filter((f) => f.t < 60);
+          if (run) for (const r of run.rescues) if (!r.done) r.t += 1;
+          for (const f of floaters) f.t += 1;
+          floaters = floaters.filter((f) => f.t < 55);
+          if (banner && !(banner.hold && banner.t >= 12) && ++banner.t > 130) banner = null;
+        }
+
+        function updateHud() {
+          $('score').textContent = run.score.toLocaleString();
+          const m = $('mult');
+          m.firstChild.nodeValue = `x${run.mult}${run.cocoaT > 0 ? ' \u00d72' : ''}`;
+          m.classList.toggle('hot', run.mult >= 3);
+          $('multBar').style.width = run.mult > 1 ? `${(run.multT / MULT_HOLD) * 100}%` : '0';
+          $('tierPill').textContent = `Tier ${run.tier + 1}`;
+          const dp = $('deerPill');
+          dp.textContent = `\u{1F98C} \u00d7${run.reindeer}`;
+          dp.setAttribute('aria-label', `Reindeer: ${run.reindeer}`);
+          dp.classList.toggle('out', run.reindeer === 0);
+          const bp = $('bellPill');
+          const ra = run.rally;
+          const key = ra ? `${ra.next}/${ra.bells.length}/${ra.failT > 0}` : '';
+          if (bp.dataset.key !== key) {
+            bp.dataset.key = key;
+            bp.hidden = !ra;
+            bp.textContent = '';
+            if (ra) {
+              ra.bells.forEach((b, i) => {
+                const el = document.createElement('i');
+                if (b.got) el.className = 'got';
+                else if (ra.failT > 0 && i === ra.next) el.className = 'miss';
+                el.textContent = '\u{1F514}';
+                bp.append(el);
+              });
+              bp.setAttribute('aria-label', `Bell rally: ${ra.next} of ${ra.bells.length}${ra.failT > 0 ? ', missed' : ''}`);
+            }
+          }
+          if (run.ghost && run.ghost.timeline) {
+            const gap = run.score - run.ghost.now;
+            const gp = $('ghostPill');
+            gp.textContent = gap ? `${Math.abs(gap).toLocaleString()} ${gap > 0 ? 'ahead' : 'behind'}` : 'Level';
+            gp.classList.toggle('ahead', gap > 0);
+            gp.classList.toggle('behind', gap < 0);
+          }
+          $('pwShield').hidden = !run.shield;
+          $('pwSlow').hidden = run.slowT <= 0;
+          $('pwCocoa').hidden = run.cocoaT <= 0;
+          if (run.cocoaT > 0) $('pwCocoa').textContent = `2x ${Math.ceil(run.cocoaT / 60)}s`;
+        }
+
+        function frame(t) {
+          const dt = Math.min(50, t - lastT || 0);
+          lastT = t;
+          let steps = 0;
+          if (state === 'play') {
+            acc += dt * (run.slowT > 0 ? SLOW_SCALE : 1);
+            while (acc >= STEP_MS && state === 'play') {
+              if (watch) tapQueued = watch.taps.has(run.step);
+              simStep();
+              acc -= STEP_MS;
+              steps++;
+            }
+            updateHud();
+          }
+          if (state === 'dead' && run.fall) stepFall(dt);
+          maybeOpenScorePrompt(t);
+          animate(steps);
+          draw();
+          requestAnimationFrame(frame);
+        }
+
+        /* ---------------- Input ---------------- */
+        // Track all input (capture phase) so the high-score prompt can wait for a pause
+        const noteInput = () => {
+          lastInputAt = performance.now();
+        };
+        document.addEventListener('pointerdown', noteInput, true);
+        document.addEventListener('keydown', noteInput, true);
+
+        canvas.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          press();
+        });
+
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && watch && !document.querySelector('.voa-lb-backdrop.open, .voa-share-backdrop.open')) {
+            exitWatch();
+            return;
+          }
+          // Never act on keys while typing or while a shell overlay is open
+          const tag = document.activeElement?.tagName;
+          if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+          if (document.querySelector('.voa-lb-backdrop.open, .voa-share-backdrop.open')) return;
+          // A focused button handles Space/Enter itself
+          if (tag === 'BUTTON' || tag === 'A') return;
+          if (e.repeat) return;
+
+          if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+            if (state === 'ready' || state === 'play') {
+              e.preventDefault();
+              press();
+            } else if (state === 'dead' && !$('over').hidden && !scorePrompt) {
+              e.preventDefault();
+              retry();
+            }
+          }
+        });
+
+        /** Restart instantly in the same mode (Daily and Race reuse their course). */
+        function retry() {
+          startMode(lastMode);
+        }
+
+        $('btnDaily').addEventListener('click', () => startMode('daily'));
+        $('btnFree').addEventListener('click', () => startMode('free'));
+        $('btnRace').addEventListener('click', () => startRace(raceData));
+        $('btnGhosts').addEventListener('click', showGhosts);
+        $('btnOverGhosts').addEventListener('click', showGhosts);
+        $('btnGhostsBack').addEventListener('click', () => {
+          if (state === 'dead') {
+            $('ghosts').hidden = true;
+            $('over').hidden = false;
+            $('btnOverGhosts').focus();
+          } else {
+            showMenu();
+            $('btnGhosts').focus();
+          }
+        });
+        $('btnRetry').addEventListener('click', retry);
+        // Re-open name entry if the prompt was dismissed by accident
+        $('btnEnter').addEventListener('click', () => {
+          if (window.voaLeaderboard) window.voaLeaderboard.submit(run.score, submitOpts(run));
+        });
+        $('btnMenu').addEventListener('click', showMenu);
+        $('btnWatchExit').addEventListener('click', exitWatch);
+        $('btnWatchDone').addEventListener('click', exitWatch);
+        $('btnWatchAgain').addEventListener('click', () => startWatch(watch.ghost));
+        $('btnWatchRace').addEventListener('click', () => startRace(watch.ghost));
+        $('btnBoard').addEventListener('click', () => {
+          if (window.voaLeaderboard) window.voaLeaderboard.show();
+        });
+
+        $('btnShare').addEventListener('click', () => {
+          // The link carries this run's seed and taps, so the friend races its ghost.
+          const url = `${window.location.origin}${window.location.pathname}#race=${encodeRun(run)}`;
+          if (window.voaShare) {
+            window.voaShare({
+              text: `I scored ${run.score.toLocaleString()} in ${APP_NAME}! Can you beat it? Race my ghost:`,
+              url,
+            });
+          }
+        });
+
+        // Music and Sound effects toggles (one pair in the HUD, one in the menu)
+        for (const b of document.querySelectorAll('[data-snd]')) {
+          b.addEventListener('click', () => {
+            save[b.dataset.snd] = !save[b.dataset.snd];
+            persist();
+            wakeAudio();
+            applySound();
+            if (b.closest('#hud')) b.blur(); // so Space keeps flying the sleigh
+          });
+        }
+
+        // Pause audio and avoid a time jump when the tab is hidden
+        document.addEventListener('visibilitychange', () => {
+          if (!ac) return;
+          if (document.hidden) ac.suspend();
+          else ac.resume();
+        });
+
+        window.addEventListener('resize', resize);
+
+        /* ---------------- Init ---------------- */
+        $('greeting').textContent = theme.greeting;
+        $('treatName').textContent = theme.treat.many;
+        applySound();
+        resize();
+        newRun('daily', dailySeed(), null); // backdrop behind the menu
+        refreshTopScores();
+        showMenu();
+        // Watch buttons on the shared top 10 board
+        const offerWatch = () =>
+          window.voaLeaderboard?.setWatcher?.((entry) => {
+            const ghost = boardGhost(entry);
+            return ghost && (() => startWatch(ghost));
+          });
+        offerWatch();
+        window.addEventListener('voa-leaderboard-ready', offerWatch); // the shell usually loads later
+        requestAnimationFrame(frame);
+      })();
+    </script>
+  </body>
+</html>

@@ -544,7 +544,7 @@
                 Down a reindeer? Ring all <b>5 golden bells</b> in a row to call a stray back.
               </li>
               <li>
-                Keep your <b>Cheer</b> up! It drains as you fly; <b id="treatName">candy canes</b>, gifts and
+                Keep your <b id="meterName">Cheer</b> up! It drains as you fly; <b id="treatName">candy canes</b>, gifts and
                 deliveries refill it. Run out and you fall, reindeer or not.
               </li>
               <li><b>Skim</b> a hazard closely to raise your multiplier, up to <b>x5</b>.</li>
@@ -1013,7 +1013,8 @@
          *   folkHat    'bobble' or 'party', for the people outside the houses
          *   gifts      four wrapping colours, then the ribbon
          *   treat      what refills Cheer: its name, plural and how to paint it at (x, y)
-         *   stripe     stripes of the Cheer meter
+         *   meter      the theme's own Cheer meter: the name players see and how to paint it (see
+         *              drawMeter). Without a name it is called Cheer; without a paint it is a plain bar
          *   sleigh     body (top, bottom) and metalwork
          *   rider      coat, hat ('santa', 'party' or 'bobble'), hat colours and beard
          *   tune       the music in flight
@@ -1031,7 +1032,7 @@
             folkHat: 'party',
             gifts: ['#7c3aed', '#64748b', '#be185d', '#0e7490', '#fcd34d'],
             treat: { one: 'sparkler', many: 'sparklers', paint: paintSparkler },
-            stripe: '#d97706',
+            meter: { name: 'Sparkle', paint: paintSparklerMeter },
             sleigh: { top: '#fcd34d', bottom: '#b45309', metal: '#e2e8f0' },
             rider: { coat: '#7c3aed', hat: 'party', hatColor: '#e2e8f0', trim: '#db2777', beard: false },
             tune: TUNE_AULD,
@@ -1048,7 +1049,7 @@
             folkHat: 'bobble',
             gifts: ['#ef4444', '#22c55e', '#3b82f6', '#a855f7', '#fde68a'],
             treat: { one: 'candy cane', many: 'candy canes', paint: paintCane },
-            stripe: '#e11d48',
+            meter: { name: 'Cheer', paint: paintCaneMeter },
             sleigh: { top: '#f43f5e', bottom: '#9f1239', metal: '#fbbf24' },
             rider: { coat: '#dc2626', hat: 'santa', hatColor: '#dc2626', trim: '#ffffff', beard: true },
             tune: TUNE_SLEIGH,
@@ -1063,7 +1064,7 @@
             folkHat: 'bobble',
             gifts: ['#0d9488', '#ea580c', '#3b82f6', '#a855f7', '#f8fafc'],
             treat: { one: 'mitten', many: 'mittens', paint: paintMitten },
-            stripe: '#0284c7',
+            meter: { name: 'Warmth', paint: paintScarfMeter },
             sleigh: { top: '#2dd4bf', bottom: '#115e59', metal: '#fbbf24' },
             rider: { coat: '#ea580c', hat: 'bobble', hatColor: '#2563eb', trim: '#f8fafc', beard: false },
             tune: TUNE_WINTER,
@@ -1079,6 +1080,7 @@
         // Chosen once, as the page loads, so it never changes mid-run. ?theme=<id> previews one.
         const previewId = new URLSearchParams(window.location.search).get('theme');
         const theme = THEMES.find((t) => t.id === previewId) || themeFor(new Date());
+        const meter = { name: 'Cheer', paint: paintBarMeter, ...theme.meter };
 
         /** Look-ahead scheduler: queues notes ~0.3 s ahead of the audio clock. */
         function scheduleMusic() {
@@ -1890,7 +1892,7 @@
             if (!k.got && Math.hypot(wx - k.x, y - k.y) < R + CANE_R) {
               k.got = true;
               addCheer(CHEER_CANE);
-              floatText(`+${CHEER_CANE} Cheer`, k.x, k.y - 26, '#fecaca');
+              floatText(`+${CHEER_CANE} ${meter.name}`, k.x, k.y - 26, '#fecaca');
               burst(k.x, k.y, '#fecaca', 14, 3);
               sfx.cane();
               buzz(15);
@@ -1900,7 +1902,7 @@
           // Out of Cheer: checked after every pickup, so a last-moment catch still counts
           if (run.rules.cheer && run.cheer <= 0) {
             run.starved = true;
-            run.cause = 'Your Cheer meter ran out';
+            run.cause = `Your ${meter.name} meter ran out`;
             crash();
             return;
           }
@@ -1980,7 +1982,7 @@
           add('Best run', best && best.r);
           add("Today's best", day && day.k === periodKeys().day && day.r);
           add('Last run', last && last.r);
-          add('Best before Cheer', old && old.r);
+          add(`Best before ${meter.name}`, old && old.r);
           return [...out.values()];
         }
 
@@ -2067,7 +2069,7 @@
             // The sleigh stalls, tumbles down and lands before the results show (see stepFall)
             run.fall = { phase: 'stall', t: 0, coughs: 0, smokeT: 0, bounced: false };
             // Below a high sleigh, so the text does not cover it
-            banner = { text: 'OUT OF CHEER!', sub: `${watch ? 'The' : 'Your'} Cheer meter hit empty`, t: 0, hold: true, y: run.y < 260 ? 380 : 150 };
+            banner = { text: `OUT OF ${meter.name.toUpperCase()}!`, sub: `${watch ? 'The' : 'Your'} ${meter.name} meter hit empty`, t: 0, hold: true, y: run.y < 260 ? 380 : 150 };
             buzz([30, 60, 30, 60, 30]);
           } else {
             crashLanding(wx, run.y);
@@ -2207,7 +2209,7 @@
         }
 
         function showGameOver(fresh) {
-          $('overTitle').textContent = fresh.all && run.score > 0 ? 'New personal best!' : run.starved ? 'Out of Cheer!' : 'Crashed!';
+          $('overTitle').textContent = fresh.all && run.score > 0 ? 'New personal best!' : run.starved ? `Out of ${meter.name}!` : 'Crashed!';
           $('overCause').textContent = run.cause;
           $('overScore').textContent = run.score.toLocaleString();
           $('overStats').textContent =
@@ -2221,7 +2223,7 @@
             line.textContent = won
               ? `You beat ${rival.name || 'the ghost'} (${run.ghost.score.toLocaleString()})!`
               : `${rival.name || 'Ghost'} wins with ${run.ghost.score.toLocaleString()}. Go again!`;
-            if (!run.rules.cheer) line.textContent += ' Flown without the Cheer meter, so it does not count toward your bests.';
+            if (!run.rules.cheer) line.textContent += ` Flown without the ${meter.name} meter, so it does not count toward your bests.`;
             line.style.color = won ? 'var(--sd-pine)' : 'var(--sd-red)';
           } else {
             line.hidden = true;
@@ -3346,19 +3348,18 @@
         }
 
         /**
-         * Cheer meter: a long candy cane lying in the snow, where nothing else is drawn. The
-         * striped part is what is left, and it shrinks toward the hook.
+         * Cheer meter: lies in the snow, where nothing else is drawn. This works out its place and
+         * state, the theme paints it (see THEMES), and the label goes on top. A painter gets:
+         *   x, end, y  the bar runs from x to end, centred on y; up to 23 left of x is free too
+         *   share      how much is left to show, 0 to 1
+         *   low        the warning is on; alarm flashes on and off with it
+         *   outline()  strokes the current path as the outline and empty track
          */
         function drawMeter() {
           const big = clamp(0.8 / cssScale, 1, 1.7); // larger on short screens, where the world is scaled down
           const w = Math.min(VW - 28, 560 * big);
           const x = (VW - w) / 2 + 20;
-          const y = 586;
-          const hook = 13;
-          const end = (VW + w) / 2 - 10;
-          const len = Math.PI * hook + end - x; // hook, then the straight stem
           run.cheerShown += (run.cheer - run.cheerShown) * 0.2;
-          const fill = (len * run.cheerShown) / CHEER_MAX;
           const low = run.cheer < CHEER_LOW;
           const pulse = low ? 0.5 + 0.5 * Math.sin(idle * 0.2) : 0;
           const out = run.starved;
@@ -3369,35 +3370,172 @@
             ctx.shadowBlur = (12 + pulse * 18) * scale;
             if (run.fall && run.fall.phase === 'stall') ctx.translate(Math.sin(idle * 1.1) * 3, 0);
           }
-          ctx.beginPath();
-          ctx.arc(x, y - hook, hook, -Math.PI / 2, Math.PI / 2, true);
-          ctx.lineTo(end, y);
-          ctx.lineCap = 'round';
-          ctx.lineWidth = 20;
-          ctx.strokeStyle = run.cheerFlash > 0 ? '#fbbf24' : low ? `rgba(225,29,72,${0.55 + pulse * 0.45})` : '#1e293b';
-          ctx.stroke();
-          ctx.shadowBlur = 0;
-          ctx.lineWidth = 15;
-          ctx.strokeStyle = low ? '#4c0519' : '#475569';
-          ctx.stroke();
-          if (fill > 0.5) {
-            ctx.lineCap = 'butt';
-            ctx.setLineDash([fill, len * 2]);
-            ctx.strokeStyle = '#ffffff';
-            ctx.stroke();
-            // Red stripes up to the same point: whole ones, then whatever part of one is left
-            const dash = [];
-            for (let at = 0; at < fill; at += 20) dash.push(Math.min(10, fill - at), 10);
-            dash.push(0, len * 2);
-            ctx.setLineDash(dash);
-            ctx.strokeStyle = low && pulse > 0.5 ? '#fb7185' : theme.stripe;
-            ctx.stroke();
-          }
+          meter.paint({
+            x,
+            end: (VW + w) / 2 - 10,
+            y: 586,
+            share: run.cheerShown / CHEER_MAX,
+            low,
+            alarm: low && pulse > 0.5,
+            outline() {
+              ctx.lineCap = 'round';
+              ctx.lineWidth = 20;
+              ctx.strokeStyle = run.cheerFlash > 0 ? '#fbbf24' : low ? `rgba(225,29,72,${0.55 + pulse * 0.45})` : '#1e293b';
+              ctx.stroke();
+              ctx.shadowBlur = 0;
+              ctx.lineWidth = 15;
+              ctx.strokeStyle = low ? '#4c0519' : '#475569';
+              ctx.stroke();
+            },
+          });
           ctx.restore();
-          const label = out ? 'CHEER: EMPTY' : low ? `CHEER LOW! Grab a ${theme.treat.one}` : 'CHEER';
-          // Once empty, the label moves clear of where the sleigh lands
-          drawText(label, out ? Math.max(x + 22, camX + 38) : x + 22, 570, (out ? 17 : 13) * big, low ? '#fecaca' : '#ffffff', 'left');
+          const name = meter.name.toUpperCase();
+          const label = out ? `${name}: EMPTY` : low ? `${name} LOW! Grab a ${theme.treat.one}` : name;
+          const size = (out ? 17 : 13) * big;
+          let left = x + 22;
+          if (out) {
+            // Once empty, the label moves clear of where the sleigh lands, but stays on screen
+            ctx.font = `900 ${size}px ui-rounded, system-ui, sans-serif`;
+            left = Math.min(Math.max(left, camX + 38), VW - ctx.measureText(label).width - 6);
+          }
+          drawText(label, left, 570, size, low ? '#fecaca' : '#ffffff', 'left');
           if (run.cheerFlash > 0) run.cheerFlash--;
+        }
+
+        /** A straight stroke along the meter, from a to b. */
+        function meterLine(m, a, b) {
+          ctx.beginPath();
+          ctx.moveTo(a, m.y);
+          ctx.lineTo(b, m.y);
+        }
+
+        /** Plain bar, for a theme without a meter of its own. */
+        function paintBarMeter(m) {
+          const fill = (m.end - m.x) * m.share;
+          meterLine(m, m.x, m.end);
+          m.outline();
+          if (fill <= 0.5) return;
+          meterLine(m, m.x, m.x + fill);
+          ctx.strokeStyle = m.alarm ? '#fb7185' : '#4ade80';
+          ctx.stroke();
+        }
+
+        /** Christmas: a long candy cane. The striped part is what is left; it shrinks toward the hook. */
+        function paintCaneMeter(m) {
+          const hook = 13;
+          const len = Math.PI * hook + m.end - m.x; // hook, then the straight stem
+          const fill = len * m.share;
+          ctx.beginPath();
+          ctx.arc(m.x, m.y - hook, hook, -Math.PI / 2, Math.PI / 2, true);
+          ctx.lineTo(m.end, m.y);
+          m.outline();
+          if (fill <= 0.5) return;
+          ctx.lineCap = 'butt';
+          ctx.setLineDash([fill, len * 2]);
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+          // Red stripes up to the same point: whole ones, then whatever part of one is left
+          const dash = [];
+          for (let at = 0; at < fill; at += 20) dash.push(Math.min(10, fill - at), 10);
+          dash.push(0, len * 2);
+          ctx.setLineDash(dash);
+          ctx.strokeStyle = m.alarm ? '#fb7185' : '#e11d48';
+          ctx.stroke();
+        }
+
+        /** New Year's: a long sparkler. It burns down toward the handle, leaving bare wire. */
+        function paintSparklerMeter(m) {
+          const fill = (m.end - m.x) * m.share;
+          const tip = m.x + fill;
+          meterLine(m, m.x, m.end);
+          m.outline();
+          // Burnt wire, then the handle: a silver loop
+          meterLine(m, m.x, m.end);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#94a3b8';
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(m.x - 15, m.y, 5, 0, 6.29);
+          ctx.lineWidth = 6;
+          ctx.strokeStyle = '#1e293b';
+          ctx.stroke();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.stroke();
+          if (fill <= 0.5) return;
+          // What is left to burn: gold with silver flecks
+          meterLine(m, m.x, tip);
+          ctx.lineWidth = 12;
+          ctx.strokeStyle = m.alarm ? '#fb7185' : '#f59e0b';
+          ctx.stroke();
+          ctx.beginPath();
+          for (let i = 0; m.x + i * 5 < tip; i++) ctx.rect(m.x + i * 5, m.y + ((i * 7) % 10) - 5.5, 2, 2);
+          ctx.fillStyle = '#f1f5f9';
+          ctx.fill();
+          // The burning end
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#fde68a';
+          ctx.beginPath();
+          for (let i = 0; i < 10; i++) {
+            const a = i * 0.6283 + idle * 0.05;
+            const r = 11 + 3 * Math.sin(idle * 0.3 + i * 2.4);
+            ctx.moveTo(tip + Math.cos(a) * 5, m.y + Math.sin(a) * 5);
+            ctx.lineTo(tip + Math.cos(a) * r, m.y + Math.sin(a) * r);
+          }
+          ctx.stroke();
+          ctx.fillStyle = '#fffbeb';
+          ctx.beginPath();
+          ctx.arc(tip, m.y, 5.5, 0, 6.29);
+          ctx.fill();
+        }
+
+        /** Winter: a striped knitted scarf. It unravels toward the fringe, leaving loose yarn. */
+        function paintScarfMeter(m) {
+          const fill = (m.end - m.x) * m.share;
+          const tip = m.x + fill;
+          meterLine(m, m.x, m.end);
+          m.outline();
+          // Loose yarn where the scarf has come undone
+          ctx.beginPath();
+          ctx.moveTo(tip, m.y);
+          for (let at = tip; at < m.end; at += 4) ctx.lineTo(at, m.y + Math.sin((at - tip) * 0.35) * 3.5);
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = '#94a3b8';
+          ctx.stroke();
+          // Fringe at the kept end
+          ctx.beginPath();
+          for (let i = -2; i <= 2; i++) {
+            ctx.moveTo(m.x, m.y + i * 3);
+            ctx.lineTo(m.x - 18, m.y + i * 4);
+          }
+          ctx.lineWidth = 4.5;
+          ctx.strokeStyle = '#1e293b';
+          ctx.stroke();
+          ctx.lineWidth = 2.2;
+          ctx.strokeStyle = '#5eead4';
+          ctx.stroke();
+          if (fill <= 0.5) return;
+          ctx.lineCap = 'butt';
+          meterLine(m, m.x, tip);
+          ctx.lineWidth = 15;
+          ctx.strokeStyle = m.alarm ? '#fb7185' : '#2dd4bf';
+          ctx.stroke();
+          ctx.setLineDash([16, 16]);
+          ctx.strokeStyle = m.alarm ? '#be123c' : '#2563eb';
+          ctx.stroke();
+          ctx.setLineDash([]);
+          // Knit stitches: two rows of small Vs
+          ctx.beginPath();
+          for (let at = m.x + 2; at + 4 <= tip; at += 8) {
+            for (const row of [-3.5, 3.5]) {
+              ctx.moveTo(at, m.y + row - 2.5);
+              ctx.lineTo(at + 4, m.y + row);
+              ctx.lineTo(at, m.y + row + 2.5);
+            }
+          }
+          ctx.lineWidth = 1.3;
+          ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+          ctx.stroke();
         }
 
         function drawDrone(d, sx) {
@@ -4127,6 +4265,7 @@
         /* ---------------- Init ---------------- */
         $('greeting').textContent = theme.greeting;
         $('treatName').textContent = theme.treat.many;
+        $('meterName').textContent = meter.name;
         applySound();
         resize();
         newRun('daily', dailySeed(), null); // backdrop behind the menu
