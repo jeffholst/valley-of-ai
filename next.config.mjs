@@ -13,6 +13,14 @@ const nextConfig = {
     NEXT_PUBLIC_APP_VERSION: pkg.version,
     NEXT_PUBLIC_DEPLOY_VERSION: deployVersion,
   },
+  // Delivery Dash was called Sleigh Dash until January 2027
+  async redirects() {
+    return ['/apps', '/showcase'].map((base) => ({
+      source: `${base}/2026/12/23/sleigh-dash/:path*`,
+      destination: `${base}/2026/12/23/delivery-dash/:path*`,
+      permanent: true,
+    }));
+  },
   serverExternalPackages: ['bad-words', 'badwords-list'],
 };
 
