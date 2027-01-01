@@ -1,0 +1,1883 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Threadbloom - __MAIN_SITE_NAME__</title>
+
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=__GA_MEASUREMENT_ID__"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag('js', new Date());
+      gtag('config', '__GA_MEASUREMENT_ID__');
+    </script>
+
+    <meta name="voa-main-site-url" content="__MAIN_SITE_URL__" />
+    <meta name="voa-main-site-name" content="__MAIN_SITE_NAME__" />
+    <meta name="voa-github-url" content="__GITHUB_URL__" />
+    <meta name="voa-social-x-url" content="__SOCIAL_X_URL__" />
+    <meta name="voa-social-facebook-url" content="__SOCIAL_FACEBOOK_URL__" />
+    <meta name="voa-social-instagram-url" content="__SOCIAL_INSTAGRAM_URL__" />
+    <meta name="application-name" content="Threadbloom" />
+    <meta name="voa-app-id" content="2027/01/01/threadbloom" />
+    <script src="/apps/shared/app-shell.js" defer></script>
+
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23a8703f'/%3E%3Ccircle cx='50' cy='50' r='38' fill='%23d3c6ae'/%3E%3Cpath d='M32 32L68 68M68 32L32 68' stroke='%23b8325a' stroke-width='14' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <style>
+      :root {
+        --bg: #0f172a;
+        --text: #f9fafb;
+        --surface: #1e293b;
+      }
+      [data-theme='light'] {
+        --bg: #ffffff;
+        --text: #1f2937;
+        --surface: #f3f4f6;
+      }
+
+      /* Threadbloom palette: embroidery rose and sage on plum */
+      :root {
+        --tb-page: radial-gradient(circle at 50% 20%, #33263f 0%, #171321 75%);
+        --tb-panel: #2a2136;
+        --tb-line: #55456b;
+        --tb-muted: #c3b6d3;
+        --tb-rose: #f08aa6;
+        --tb-rose-ink: #3a1020;
+        --tb-sage: #9ccf9a;
+      }
+      [data-theme='light'] {
+        --tb-page: radial-gradient(circle at 50% 20%, #fffaf3 0%, #f3e6dc 80%);
+        --tb-panel: #fffdf9;
+        --tb-line: #cdb6a8;
+        --tb-muted: #6d5a62;
+        --tb-rose: #b8325a;
+        --tb-rose-ink: #ffffff;
+        --tb-sage: #2f6b45;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, sans-serif;
+        -webkit-tap-highlight-color: transparent;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      button:focus-visible {
+        outline: 3px solid var(--tb-sage);
+        outline-offset: 2px;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+
+      /* The shell header is 64px and the footer 56px, so the game sits exactly between them */
+      #app {
+        position: fixed;
+        top: 64px;
+        bottom: 56px;
+        left: 0;
+        right: 0;
+        background: var(--tb-page);
+        user-select: none;
+        -webkit-user-select: none;
+      }
+
+      /* ---------- Game ---------- */
+      #game {
+        height: 100%;
+        max-width: 520px;
+        margin: 0 auto;
+        padding: 6px 10px 8px;
+        display: grid;
+        grid-template: 'hud' auto 'hoop' minmax(0, 1fr) 'bench' auto / minmax(0, 1fr);
+        gap: 6px;
+      }
+      #hud {
+        grid-area: hud;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .icon {
+        width: 44px;
+        height: 44px;
+        flex: none;
+        border: 1px solid var(--tb-line);
+        border-radius: 12px;
+        background: var(--tb-panel);
+        display: grid;
+        place-items: center;
+      }
+      .icon:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      .icon svg {
+        width: 22px;
+        height: 22px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      #hudText {
+        flex: 1;
+        min-width: 0;
+        line-height: 1.25;
+      }
+      #hudTitle {
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #hudLaps {
+        font-size: 0.8rem;
+        color: var(--tb-muted);
+        white-space: nowrap;
+      }
+      #hudScore {
+        text-align: right;
+        font-weight: 800;
+        font-size: 1.15rem;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.1;
+      }
+      #hudScore small {
+        display: block;
+        font-size: 0.7rem;
+        font-weight: 600;
+        color: var(--tb-muted);
+      }
+      #hoopBox {
+        grid-area: hoop;
+        position: relative;
+        min-height: 0;
+      }
+      #hoop {
+        position: absolute;
+        inset: 0;
+        margin: auto;
+        display: block;
+      }
+      #chain {
+        position: absolute;
+        top: 4px;
+        right: 2px;
+        padding: 4px 10px;
+        border-radius: 99px;
+        background: var(--tb-rose);
+        color: var(--tb-rose-ink);
+        font-weight: 800;
+        font-size: 0.85rem;
+      }
+      #bench {
+        grid-area: bench;
+        display: grid;
+        gap: 6px;
+      }
+      #hint {
+        text-align: center;
+        font-size: 0.85rem;
+        line-height: 1.3;
+        min-height: 1.3em;
+        color: var(--tb-muted);
+      }
+      #hint.warn {
+        color: var(--tb-rose);
+        font-weight: 700;
+      }
+      .row {
+        display: grid;
+        gap: 6px;
+      }
+      #tray {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        padding: 5px;
+        border-radius: 14px;
+        background: var(--tb-panel);
+        border: 1px solid var(--tb-line);
+      }
+      .spool {
+        position: relative;
+        border: 1px solid var(--tb-line);
+        border-radius: 12px;
+        background: var(--surface);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        padding: 2px;
+        min-width: 0;
+        transition:
+          transform 0.12s,
+          opacity 0.2s;
+      }
+      .spool:active:not(:disabled) {
+        transform: scale(0.94);
+      }
+      .spool:disabled {
+        cursor: default;
+      }
+      .spool.idle {
+        opacity: 0.5;
+      }
+      .spool b {
+        font-size: 1.05rem;
+        font-variant-numeric: tabular-nums;
+      }
+      .spool svg {
+        flex: none;
+      }
+      #tray .spool {
+        height: 46px;
+      }
+      #tray .spool.empty {
+        background: transparent;
+        border-style: dashed;
+        opacity: 0.6;
+      }
+      #tray.full {
+        border-color: var(--tb-rose);
+        box-shadow: 0 0 0 2px var(--tb-rose);
+      }
+      #rack .column {
+        display: grid;
+        gap: 4px;
+        min-width: 0;
+      }
+      #rack .spool {
+        height: 56px;
+        width: 100%;
+        box-shadow: 0 3px 0 var(--tb-line);
+      }
+      .next {
+        height: 22px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.72rem;
+        color: var(--tb-muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .next span {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+      }
+      .shake {
+        animation: shake 0.3s;
+      }
+      @keyframes shake {
+        25% {
+          transform: translateX(-5px);
+        }
+        75% {
+          transform: translateX(5px);
+        }
+      }
+
+      /* Phones held sideways: hoop on the left, controls on the right */
+      @media (max-height: 520px) and (min-width: 560px) {
+        #game {
+          max-width: 860px;
+          grid-template: 'hoop hud' auto 'hoop bench' minmax(0, 1fr) / minmax(0, 1fr) minmax(
+              290px,
+              1fr
+            );
+        }
+        #bench {
+          align-content: center;
+          gap: 4px;
+        }
+        #rack .spool {
+          height: 46px;
+        }
+      }
+      @media (max-height: 600px) and (max-width: 559px) {
+        #rack .spool {
+          height: 48px;
+        }
+        #tray .spool {
+          height: 44px;
+        }
+        #hint {
+          font-size: 0.78rem;
+        }
+      }
+
+      /* ---------- Sheets ---------- */
+      .sheet {
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        overflow-y: auto;
+        background: var(--tb-page);
+        padding: 16px 14px 20px;
+        user-select: text;
+        -webkit-user-select: text;
+      }
+      .sheet .in {
+        max-width: 460px;
+        min-height: 100%;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 12px;
+      }
+      .sheet h1 {
+        font-size: clamp(2rem, 9vw, 2.7rem);
+        text-align: center;
+        letter-spacing: -0.02em;
+        color: var(--tb-rose);
+      }
+      .sheet h2 {
+        font-size: 1.5rem;
+        text-align: center;
+      }
+      .lead {
+        text-align: center;
+        line-height: 1.45;
+        color: var(--tb-muted);
+      }
+      .btn {
+        min-height: 48px;
+        padding: 8px 14px;
+        border-radius: 14px;
+        border: 1px solid var(--tb-line);
+        background: var(--tb-panel);
+        font-weight: 700;
+      }
+      .btn.main {
+        background: var(--tb-rose);
+        border-color: var(--tb-rose);
+        color: var(--tb-rose-ink);
+      }
+      .btns {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+        gap: 8px;
+      }
+      .tiers {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .tier {
+        min-height: 92px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        padding: 8px 4px;
+      }
+      .tier small {
+        font-weight: 600;
+        font-size: 0.75rem;
+        color: var(--tb-muted);
+        text-align: center;
+      }
+      .tier.main small {
+        color: inherit;
+      }
+      .tier.done {
+        border-color: var(--tb-sage);
+      }
+      .tier.done small {
+        color: var(--tb-sage);
+      }
+      .card {
+        border: 1px solid var(--tb-line);
+        border-radius: 18px;
+        background: var(--tb-panel);
+        padding: 14px;
+      }
+      .card h3 {
+        margin: 0 0 8px;
+        font-size: 1rem;
+      }
+      #endArt {
+        display: block;
+        margin: 0 auto;
+        width: min(46vw, 210px);
+        aspect-ratio: 1;
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        text-align: center;
+        gap: 6px;
+      }
+      .stats b {
+        display: block;
+        font-size: 1.3rem;
+        font-variant-numeric: tabular-nums;
+      }
+      .stats span {
+        font-size: 0.75rem;
+        color: var(--tb-muted);
+      }
+      #wallGrid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+        gap: 12px;
+      }
+      #wallGrid figure {
+        margin: 0;
+        text-align: center;
+        font-size: 0.75rem;
+        line-height: 1.3;
+      }
+      #wallGrid canvas {
+        width: 100%;
+        aspect-ratio: 1;
+        display: block;
+      }
+      #wallGrid figcaption span {
+        display: block;
+        color: var(--tb-muted);
+      }
+      .steps {
+        margin: 0;
+        padding-left: 20px;
+        display: grid;
+        gap: 8px;
+        line-height: 1.45;
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="app">
+      <div id="game">
+        <div id="hud">
+          <button class="icon" id="btnHome" aria-label="Menu">
+            <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
+          </button>
+          <div id="hudText">
+            <div id="hudTitle"></div>
+            <div id="hudLaps"></div>
+          </div>
+          <div id="hudScore"><span id="scoreNum">0</span><small>score</small></div>
+          <button
+            class="icon"
+            id="btnUndo"
+            aria-label="Undo last lap (one per hoop)"
+            title="Undo (one per hoop)"
+          >
+            <svg viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10H9" /></svg>
+          </button>
+          <button class="icon" id="btnRestart" aria-label="Restart hoop" title="Restart hoop">
+            <svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2-5M19 3v5h-5" /></svg>
+          </button>
+        </div>
+        <div id="hoopBox">
+          <canvas id="hoop" role="img" aria-label="Embroidery hoop"></canvas>
+          <div id="chain" hidden></div>
+        </div>
+        <div id="bench">
+          <p id="hint"></p>
+          <div id="tray" class="row" role="group" aria-label="Tray of leftover spools"></div>
+          <div id="rack" class="row" role="group" aria-label="Spool rack"></div>
+        </div>
+      </div>
+
+      <section class="sheet" id="home">
+        <div class="in">
+          <h1>Threadbloom</h1>
+          <p class="lead">Stitch a hidden picture from the center out.</p>
+          <div class="card">
+            <h3 id="todayTitle">Today's hoops</h3>
+            <div class="tiers" id="tiers"></div>
+            <p class="lead" id="streak" style="margin-top: 10px; font-size: 0.85rem"></p>
+          </div>
+          <button class="btn main" id="btnResume" hidden>Resume</button>
+          <button class="btn" id="btnEndless">Endless</button>
+          <div class="btns">
+            <button class="btn" id="btnWall">Collection</button>
+            <button class="btn" id="btnHelp">How to play</button>
+            <button class="btn" id="btnSound" aria-pressed="true">Sound: on</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="sheet" id="end" hidden>
+        <div class="in">
+          <h2 id="endTitle"></h2>
+          <canvas id="endArt" role="img"></canvas>
+          <p class="lead" id="endText"></p>
+          <div class="stats" id="endStats"></div>
+          <div class="btns">
+            <button class="btn main" id="btnNext"></button>
+            <button class="btn" id="btnEndUndo">Undo last lap</button>
+            <button class="btn" id="btnRetry">Try again</button>
+            <button class="btn" id="btnSubmit">Submit score</button>
+            <button class="btn" id="btnShare">Share</button>
+            <button class="btn" id="btnEndHome">Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="sheet" id="wall" hidden>
+        <div class="in">
+          <h2>Collection</h2>
+          <p class="lead" id="wallText"></p>
+          <div id="wallGrid"></div>
+          <button class="btn main" data-home>Back</button>
+        </div>
+      </section>
+
+      <section class="sheet" id="help" hidden>
+        <div class="in">
+          <h2>How to play</h2>
+          <div class="card">
+            <ol class="steps">
+              <li>Tinted cells are ready to stitch. Each color has its own symbol.</li>
+              <li>
+                Tap a spool. It goes once around the hoop and sews tinted cells of its color, one
+                per row or column it passes, until its thread runs out.
+              </li>
+              <li>Cells next to your new stitches open up for the next lap.</li>
+              <li>Leftover thread waits in the 5-slot tray. Tap it there to send it again.</li>
+              <li>If the tray is full and nothing useful can move, the hoop is lost.</li>
+            </ol>
+          </div>
+          <p class="lead">
+            Use up spools one after another to build a chain worth up to x5. Fewer laps means a
+            bigger finishing bonus. You get one undo per hoop.
+          </p>
+          <p class="lead">
+            Keys: 1 to 4 for the rack, 5 to 9 for the tray, U to undo, Esc for the menu.
+          </p>
+          <button class="btn main" data-home>Back</button>
+        </div>
+      </section>
+      <p class="sr" id="live" aria-live="polite"></p>
+    </main>
+    <script>
+      (() => {
+        // ===== ENGINE (pure: no DOM, integer maths, so a seed gives every player the same hoop) =====
+
+        const N = 15; // the cloth is N x N; cells outside the picture are COLOR_NONE
+        const COLOR_NONE = -1;
+        const TRAY_SLOTS = 5;
+
+        /** Thread colors. Keys are the letters used in MOTIFS. */
+        const THREADS = {
+          R: { name: 'red', hex: '#d6394b' },
+          P: { name: 'pink', hex: '#f59ab5' },
+          O: { name: 'orange', hex: '#f0842c' },
+          Y: { name: 'yellow', hex: '#f7cb45' },
+          G: { name: 'green', hex: '#5fae57' },
+          D: { name: 'forest', hex: '#2c6b4f' },
+          B: { name: 'blue', hex: '#3b78c9' },
+          N: { name: 'navy', hex: '#2c3a6b' },
+          V: { name: 'violet', hex: '#8a5cc2' },
+          W: { name: 'cream', hex: '#fff3dc' },
+          K: { name: 'charcoal', hex: '#3f3a44' },
+          T: { name: 'brown', hex: '#8d5a3a' },
+          C: { name: 'teal', hex: '#2aa39a' },
+          S: { name: 'sky', hex: '#92cdf0' },
+        };
+
+        /**
+         * Pictures on a 13 x 13 grid. Rows of 7 letters are the left half, mirrored around
+         * the middle column. Rows of 13 are drawn as they are. A dot is bare cloth.
+         * `bg` lists background colors that suit the picture.
+         */
+        const MOTIFS = [
+          {
+            name: 'Layered Heart',
+            bg: 'CNS',
+            rows: '....... ..RRR.. .RRPRRR RRPPPRR RPPYPPR RPYYYPP RPPYYYP .RPPYYY ..RPPYY ...RPPY ....RPP .....RP ......R',
+          },
+          {
+            name: 'Toadstool',
+            bg: 'SCV',
+            rows: '....... ....RRR ..RRRRR .RRWWRR .RRWWRR RRRRRRW RWWRRRW RRRRRRR .TTTTTT ....WWW ....WWW ....WWT ..GGGGG',
+          },
+          {
+            name: 'Tulip',
+            bg: 'SWY',
+            rows: '....... ...R..R ..RRR.R ..RPRRR ..RPPRR ..RPPPR ..RRPPP ...RRRR ......G ..G...G ..GG..G ...GGGG ....GGG',
+          },
+          {
+            name: 'Ginger Cat',
+            bg: 'CBV',
+            rows: '....... .OO.... .OPO... .OOOTOT OOOOTOT OOGGOOO OOGKOOO OOOOOOP OWWOWPP .OWWWWW ..OOWWK ...OOOO .......',
+          },
+          {
+            name: 'Strawberry',
+            bg: 'WSC',
+            rows: '......G ...GGGG ..GGGGG .RRGGRG RRRRRRR RRYRRRY RRRRRRR .RRRYRR .RRRRRR ..RRRRY ...RRRR ....RRR ......R',
+          },
+          {
+            name: 'Cocoa Mug',
+            bg: 'PVN',
+            rows: '............. ............. ..WWWWWWWW... .CTTTTTTTTC.. .CCTTTTTTCCCC .CCCCCCCCC..C .CCYCCCYCC..C .CYYYCYYYC..C .CCYCCCYCCCC. .CCCCCCCCC... ..CCCCCCC.... .OOOOOOOOOO.. ..OOOOOOO....',
+          },
+          {
+            name: 'Desert Cactus',
+            bg: 'SYV',
+            rows: '......P .....PP ....GGP .G..GDG GG..GDG GD..GDG GDGGGDG .GGGGDG ....GDG ....GDG ..OOOOO ...OOYO ...OOOO',
+          },
+          {
+            name: 'Butterfly',
+            bg: 'SWG',
+            rows: '....... .V....K VVVV..K VPPVV.K VPPPVVK VVPPPVK .VVVVVK ..OOOOK .OOYYOK .OYYO.K .OOO..K ..O.... .......',
+          },
+          {
+            name: 'Goldfish',
+            bg: 'CSB',
+            rows: '............. ............. .....OOO..... ...OOOOOOO..O ..OYOWOOWOOOO .OOYOWOOWOOOO OKOYOWOOWOOO. OOOYOWOOWOOOO .OOYOWOOWOOOO ...OOOOOOO..O .....OOO..... ............. .............',
+          },
+          {
+            name: 'Cottage',
+            bg: 'SYN',
+            rows: '......R .....RR ....RRR ...RRRR ..RRRRR .RRRRRR RRRRRRR .WWWWWW .WBBWWW .WBBWTT .WWWWTT .WWWWTT ..GGGGG',
+          },
+          {
+            name: 'Cupcake',
+            bg: 'CSV',
+            rows: '......R .....RR ....PPP ...PPPP ..PPWPP ..PPPPP .PPPPPP .PWPPPW .TTTTTT ..TYTYT ..TYTYT ..TYTYT ...TTTT',
+          },
+          {
+            name: 'Wise Owl',
+            bg: 'NCS',
+            rows: '....... ..TT..T ..TTTTT ..WWWTT .TWKWTT .TWWWTO .TTTTTO .TTYYYY TTYYTYY TTYTYYT .TTYYYY ..TTTTT ...OO..',
+          },
+          {
+            name: 'Little Turtle',
+            bg: 'SCY',
+            rows: '......G .....GG .....GG .G.DDDD GGDDTTD ..DTTDD ..DDDDT ..DDDTT ..DTTDD GGDDTTD .G.DDDD ......G ......G',
+          },
+          {
+            name: 'Pineapple',
+            bg: 'PSC',
+            rows: '...G..G ..GG.GG ...GGGG ....GGG ...YYYY ..YYTYY ..YTYYT ..YYYTY ..YTYYT ..YYTYY ..YYYYY ...YYTY ....YYY',
+          },
+          {
+            name: 'Ladybird',
+            bg: 'GSY',
+            rows: '....... ....KKK ...KKWK ..RRRRK .RRRRRK .RKKRRK RRKKRRK RRRRRRK RRRRRRK .RRKKRK .RRKKRK ..RRRRK ....RRK',
+          },
+          {
+            name: 'Penguin',
+            bg: 'SCP',
+            rows: '....... ....NNN ...NNNN ...NWNN ...NWWW ...NWWO ..NNWWW .NNWWWW .NNWWWW .NNWWWW ..NWWWW ...NWWW ...OO..',
+          },
+          {
+            name: 'Sunflower',
+            bg: 'SBC',
+            rows: '......Y ...Y.YY ..YYYYY .YYYTTT .YYTTTT ..YTTOT YYYTTTT ..YTTOT .YYTTTT .YYYTTT ..YYYYY ..GG.GG ..GG..G',
+          },
+        ];
+
+        /** Border color pairs for hoops with an outer ring. */
+        const BORDERS = ['RW', 'NY', 'DP', 'VY', 'BW', 'TO', 'CW', 'KP', 'NR', 'BG', 'VG'];
+
+        /**
+         * Hoop settings by difficulty. `columns`: rack columns. `min`/`max`: thread per spool.
+         * `bury`: how strongly late colors are dealt first. `tries`: solved racks to choose from.
+         */
+        const TIERS = [
+          {
+            name: 'Easy',
+            ground: false,
+            border: false,
+            columns: 4,
+            min: 8,
+            max: 12,
+            tries: 1,
+            bury: 0,
+          },
+          {
+            name: 'Medium',
+            ground: true,
+            border: false,
+            columns: 3,
+            min: 8,
+            max: 12,
+            tries: 2,
+            bury: 200,
+          },
+          {
+            name: 'Hard',
+            ground: true,
+            border: true,
+            columns: 3,
+            min: 7,
+            max: 10,
+            tries: 2,
+            bury: 200,
+          },
+        ];
+
+        /** Endless settings: one easy hoop, two medium, then hard ones that bury colors deeper. */
+        function endlessTier(level) {
+          if (level < 2) return { ...TIERS[0], index: 0 };
+          if (level < 4) return { ...TIERS[1], index: 1 };
+          return {
+            ...TIERS[2],
+            index: 2,
+            bury: Math.min(600, 50 + (level - 4) * 75),
+            tries: Math.min(6, level - 3),
+          };
+        }
+
+        /** FNV-1a string hash. */
+        function hashString(text) {
+          let h = 2166136261;
+          for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+          return h >>> 0;
+        }
+
+        /** Seeded generator. rng(n) returns an integer from 0 to n - 1. */
+        function makeRng(seed) {
+          let a = seed >>> 0;
+          return (n) => {
+            a = (a + 0x6d2b79f5) | 0;
+            let t = Math.imul(a ^ (a >>> 15), 1 | a);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) % n;
+          };
+        }
+
+        function shuffle(list, rng) {
+          for (let i = list.length - 1; i > 0; i--) {
+            const j = rng(i + 1);
+            [list[i], list[j]] = [list[j], list[i]];
+          }
+          return list;
+        }
+
+        /** Paints a motif (plus optional ground and border) to a grid of thread letters. */
+        function paintLetters(motif, tier, rng) {
+          const grid = new Array(N * N).fill('');
+          motif.rows.split(' ').forEach((row, y) => {
+            const full = row.length === 7 ? row + [...row.slice(0, 6)].reverse().join('') : row;
+            [...full].forEach((ch, x) => {
+              if (ch !== '.') grid[(y + 1) * N + x + 1] = ch;
+            });
+          });
+          const used = new Set(grid);
+          const pick = (options) => options[rng(options.length)];
+          const ground = pick([...motif.bg]);
+          used.add(ground);
+          // Border colors the picture does not use, so the picture still stands out
+          const pairs = BORDERS.filter((p) => ![...p].some((ch) => used.has(ch)));
+          const border = pick(pairs);
+          for (let y = 0; y < N; y++) {
+            for (let x = 0; x < N; x++) {
+              const i = y * N + x;
+              const r2 = (x - 7) * (x - 7) + (y - 7) * (y - 7);
+              if (!grid[i] && tier.ground && r2 <= 42) grid[i] = ground;
+              if (!grid[i] && tier.border && r2 <= 59) grid[i] = border[((x + y) >> 1) & 1];
+            }
+          }
+          return grid;
+        }
+
+        const NEIGHBOURS = Array.from({ length: N * N }, (_, i) => {
+          const x = i % N;
+          const y = (i / N) | 0;
+          const list = [];
+          if (x > 0) list.push(i - 1);
+          if (x < N - 1) list.push(i + 1);
+          if (y > 0) list.push(i - N);
+          if (y < N - 1) list.push(i + N);
+          return list;
+        });
+
+        /** The cells each of the 4N stops of a lap looks along, nearest first. */
+        const LINES = [];
+        for (let c = 0; c < N; c++) LINES.push(Array.from({ length: N }, (_, k) => k * N + c));
+        for (let r = 0; r < N; r++)
+          LINES.push(Array.from({ length: N }, (_, k) => r * N + N - 1 - k));
+        for (let c = N - 1; c >= 0; c--)
+          LINES.push(Array.from({ length: N }, (_, k) => (N - 1 - k) * N + c));
+        for (let r = N - 1; r >= 0; r--) LINES.push(Array.from({ length: N }, (_, k) => r * N + k));
+
+        /** Marks every unstitched picture cell that touches a finished stitch. */
+        function openCells(cells, done) {
+          const open = new Uint8Array(N * N);
+          for (let i = 0; i < open.length; i++) {
+            if (done[i] || cells[i] === COLOR_NONE) continue;
+            for (const n of NEIGHBOURS[i]) if (done[n]) open[i] = 1;
+          }
+          return open;
+        }
+
+        /**
+         * Runs one lap. Marks the stitches in `done` and returns them as [stop, cell] pairs.
+         * At each stop the spool sews the nearest open cell of its color in that row or column.
+         * "Open" is fixed when the lap begins: a stitch counts as finished once the lap ends, so
+         * the cells the player can see are exactly the ones this lap can reach.
+         */
+        function runLap(cells, done, color, thread) {
+          const open = openCells(cells, done);
+          const sewn = [];
+          for (let stop = 0; stop < LINES.length && thread > 0; stop++) {
+            for (const i of LINES[stop]) {
+              if (open[i] && cells[i] === color) {
+                open[i] = 0;
+                done[i] = 1;
+                sewn.push([stop, i]);
+                thread--;
+                break;
+              }
+            }
+          }
+          return sewn;
+        }
+
+        /** A fresh game state for a hoop. */
+        function newState(hoop) {
+          return {
+            done: Uint8Array.from(hoop.start),
+            left: hoop.left,
+            heads: hoop.rack.map(() => 0), // how many spools each rack column has used
+            tray: [], // leftover spools: { color, thread }
+            laps: 0,
+          };
+        }
+
+        function copyState(s) {
+          return {
+            done: s.done.slice(),
+            left: s.left,
+            heads: s.heads.slice(),
+            tray: s.tray.map((t) => ({ ...t })),
+            laps: s.laps,
+          };
+        }
+
+        /**
+         * Plays a move: { from: 'rack' | 'tray', index }. Returns null if it is not allowed,
+         * otherwise { state, sewn, spool, rest } where `rest` is the thread left over.
+         * A rack spool needs a free tray slot unless the lap uses it up. A tray spool must sew.
+         */
+        function playMove(hoop, state, move) {
+          const fromRack = move.from === 'rack';
+          const spool = fromRack
+            ? hoop.rack[move.index]?.[state.heads[move.index]]
+            : state.tray[move.index];
+          if (!spool) return null;
+          const next = copyState(state);
+          const sewn = runLap(hoop.cells, next.done, spool.color, spool.thread);
+          const rest = spool.thread - sewn.length;
+          if (fromRack) {
+            if (rest && state.tray.length >= TRAY_SLOTS) return null;
+            next.heads[move.index]++;
+            if (rest) next.tray.push({ color: spool.color, thread: rest });
+          } else {
+            if (!sewn.length) return null;
+            if (rest) next.tray[move.index].thread = rest;
+            else next.tray.splice(move.index, 1);
+          }
+          next.left -= sewn.length;
+          next.laps++;
+          return { state: next, sewn, spool, rest };
+        }
+
+        /** Every allowed move from a state. An empty list on an unfinished hoop is a loss. */
+        function legalMoves(hoop, state) {
+          const moves = [];
+          state.tray.forEach((_, index) => moves.push({ from: 'tray', index }));
+          hoop.rack.forEach((_, index) => moves.push({ from: 'rack', index }));
+          return moves
+            .map((move) => ({ move, result: playMove(hoop, state, move) }))
+            .filter((m) => m.result);
+        }
+
+        /** Beam search for a short solution. Returns the list of moves, or null if none was found. */
+        function solve(hoop, width) {
+          let beam = [{ state: newState(hoop), path: [] }];
+          for (let depth = 0; depth < 70; depth++) {
+            const seen = new Set();
+            const next = [];
+            for (const node of beam) {
+              for (const { move, result } of legalMoves(hoop, node.state)) {
+                const s = result.state;
+                const path = [...node.path, move];
+                if (!s.left) return path;
+                const key =
+                  s.heads.join() +
+                  '|' +
+                  s.tray
+                    .map((t) => t.color * 100 + t.thread)
+                    .sort()
+                    .join() +
+                  '|' +
+                  s.left;
+                if (seen.has(key)) continue;
+                seen.add(key);
+                next.push({ state: s, path, rank: s.left + s.tray.length * 6 });
+              }
+            }
+            if (!next.length) return null;
+            next.sort((a, b) => a.rank - b.rank);
+            beam = next.slice(0, width);
+          }
+          return null;
+        }
+
+        /** Share of `runs` won by a player who taps any spool that sews something. Used to rate racks. */
+        function casualWins(hoop, runs, rng) {
+          let wins = 0;
+          for (let k = 0; k < runs; k++) {
+            let state = newState(hoop);
+            for (;;) {
+              const moves = legalMoves(hoop, state);
+              if (!moves.length) break;
+              const useful = moves.filter((m) => m.result.sewn.length);
+              const from = useful.length ? useful : moves;
+              state = from[rng(from.length)].result.state;
+              if (!state.left) {
+                wins++;
+                break;
+              }
+            }
+          }
+          return wins;
+        }
+
+        /**
+         * Builds a hoop from a seed. Racks are dealt at random until the solver can win one,
+         * then the hardest of `tier.tries` solved racks is kept. `par` is the solver's lap count.
+         */
+        function makeHoop(seed, tier, motif) {
+          const rng = makeRng(seed);
+          const letters = paintLetters(motif, tier, rng);
+          const palette = [...new Set(letters.filter(Boolean))];
+          const cells = Int8Array.from(letters, (ch) => (ch ? palette.indexOf(ch) : COLOR_NONE));
+          const start = new Uint8Array(N * N);
+          for (const i of [7 * N + 7, ...NEIGHBOURS[7 * N + 7]]) if (cells[i] >= 0) start[i] = 1;
+          const need = palette.map((_, c) =>
+            cells.reduce((n, v, i) => n + (v === c && !start[i] ? 1 : 0), 0)
+          );
+          const left = need.reduce((a, b) => a + b, 0);
+
+          // How many rings out from the start each cell is, so a spool can be dealt earlier than it is useful
+          const ring = Int16Array.from(start, (v) => (v ? 0 : -1));
+          const queue = [...start.keys()].filter((i) => start[i]);
+          for (const i of queue) {
+            for (const n of NEIGHBOURS[i]) {
+              if (cells[n] === COLOR_NONE || ring[n] >= 0) continue;
+              ring[n] = ring[i] + 1;
+              queue.push(n);
+            }
+          }
+          const rings = palette.map((_, c) =>
+            queue.filter((i) => cells[i] === c && !start[i]).map((i) => ring[i])
+          );
+
+          let best = null;
+          let bury = tier.bury;
+          for (let tries = 1, solved = 0; solved < tier.tries; tries++) {
+            // Ease off if the solver keeps failing, so a winnable rack is always found
+            if (tries % 20 === 0) {
+              if (best) break;
+              bury >>= 1;
+            }
+            // Cut each color's exact thread total into spools, then deal them to the columns
+            const spools = [];
+            need.forEach((total, color) => {
+              const average = (tier.min + tier.max) / 2;
+              let count = Math.max(1, Math.round(total / average));
+              for (let rest = total; rest > 0; count--) {
+                const even = Math.round(rest / count);
+                const thread =
+                  count === 1 ? rest : Math.max(1, Math.min(rest - count + 1, even + rng(5) - 2));
+                const depth = rings[color][total - rest]; // when this thread can first be used
+                spools.push({ color, thread, order: rng(1000) - depth * bury });
+                rest -= thread;
+              }
+            });
+            spools.sort((a, b) => a.order - b.order);
+            const rack = Array.from({ length: tier.columns }, () => []);
+            spools.forEach((s, i) =>
+              rack[i % tier.columns].push({ color: s.color, thread: s.thread })
+            );
+            const hoop = { seed, name: motif.name, letters, palette, cells, start, left, rack };
+            const path = solve(hoop, 10);
+            if (!path) continue;
+            solved++;
+            const wins = tier.tries > 1 ? casualWins(hoop, 6, rng) : 0;
+            if (!best || wins < best.wins)
+              best = { ...hoop, par: path.length, solution: path, wins };
+          }
+          return best;
+        }
+
+        // ===== END ENGINE =====
+
+        // ===== UI =====
+        const $ = (id) => document.getElementById(id);
+        const APP_NAME = 'Threadbloom';
+        const STORE_KEY = 'threadbloom.v1';
+        const WALL_LIMIT = 60;
+        const CHAIN_MAX = 5;
+        const HOOP_CELLS = 19.4; // canvas width in cells, including the wooden ring and the spool's track
+        const TRACK = 8.95; // distance of the spool's track from the center, in cells
+        const CLOTH = '#d3c6ae';
+        const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+        /* ---------- Saved data ---------- */
+        const save = {
+          sound: true,
+          laps: 0,
+          daily: {},
+          streak: { count: 0, last: '' },
+          best: { daily: 0, endless: 0, hoops: 0 },
+          wall: [],
+        };
+        try {
+          Object.assign(save, JSON.parse(localStorage.getItem(STORE_KEY) || '{}'));
+        } catch {
+          /* unreadable save: start fresh */
+        }
+        function persist() {
+          try {
+            localStorage.setItem(STORE_KEY, JSON.stringify(save));
+          } catch {
+            /* private mode or full storage: play on without saving */
+          }
+        }
+
+        /* ---------- Dates and daily hoops ---------- */
+        /** The player's local calendar day as YYYY-MM-DD. */
+        function dayKey(offset = 0) {
+          const d = new Date();
+          d.setDate(d.getDate() + offset);
+          return [d.getFullYear(), d.getMonth() + 1, d.getDate()]
+            .map((n) => String(n).padStart(2, '0'))
+            .join('-');
+        }
+        const dayLabel = (key) =>
+          new Date(key + 'T12:00:00').toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+          });
+
+        /** Picks a day's picture from a reshuffled cycle, so no picture repeats within a cycle. */
+        function dailyMotif(key, tier) {
+          const turn = (Date.parse(key + 'T00:00:00Z') / 86400000) * 3 + tier;
+          const cycle = Math.floor(turn / MOTIFS.length);
+          return shuffle([...MOTIFS.keys()], makeRng(hashString('cycle-' + cycle)))[
+            turn % MOTIFS.length
+          ];
+        }
+
+        /* ---------- Sound ---------- */
+        let audio = null;
+        const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+        function pluck(step, when = 0, volume = 0.09) {
+          if (!save.sound) return;
+          audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+          if (audio.state === 'suspended') audio.resume();
+          const t = audio.currentTime + when;
+          const osc = audio.createOscillator();
+          const gain = audio.createGain();
+          osc.type = 'triangle';
+          osc.frequency.value = 262 * 2 ** (SCALE[Math.min(step, SCALE.length - 1)] / 12);
+          gain.gain.setValueAtTime(0, t);
+          gain.gain.linearRampToValueAtTime(volume, t + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+          osc.connect(gain).connect(audio.destination);
+          osc.start(t);
+          osc.stop(t + 0.4);
+        }
+
+        /* ---------- Drawing ---------- */
+        /** SVG/canvas path for each symbol in a 20 x 20 box, one per color in a hoop. */
+        const SYMBOLS = [
+          'M10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14z',
+          'M10 2L18 17H2z',
+          'M4 4H16V16H4z',
+          'M7 2h6v5h5v6h-5v5H7v-5H2V7h5z',
+          'M10 1L18 10L10 19L2 10z',
+          'M10 17.5C-4 8 5 0 10 6C15 0 24 8 10 17.5z',
+          'M2 3H18L10 18z',
+          'M10 1l2.6 6 6.4.6-4.9 4.2 1.5 6.3L10 14.8l-5.6 3.3 1.5-6.3L1 7.600l6.400-.6z',
+          'M2 2H18L12 10L18 18H2L8 10z',
+        ];
+        const SYMBOL_PATHS = SYMBOLS.map((d) => new Path2D(d));
+        /** Ink that reads on top of a thread color. */
+        function inkOn(hex) {
+          const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+          return r * 0.3 + g * 0.59 + b * 0.11 > 140 ? '#2b2130' : '#fffaf0';
+        }
+        const threadOf = (hoop, color) => THREADS[hoop.palette[color]];
+
+        function drawSymbol(ctx, color, x, y, size, ink) {
+          ctx.save();
+          ctx.translate(x - size / 2, y - size / 2);
+          ctx.scale(size / 20, size / 20);
+          ctx.fillStyle = ink;
+          ctx.fill(SYMBOL_PATHS[color]);
+          ctx.restore();
+        }
+
+        /** Draws the wooden hoop and linen. The origin is the hoop's center; `u` is one cell. */
+        function drawCloth(ctx, u) {
+          const wood = ctx.createLinearGradient(-8 * u, -8 * u, 8 * u, 8 * u);
+          wood.addColorStop(0, '#d9a066');
+          wood.addColorStop(0.5, '#a8703f');
+          wood.addColorStop(1, '#7d4f2b');
+          ctx.fillStyle = wood;
+          ctx.beginPath();
+          ctx.arc(0, 0, 8.45 * u, 0, 7);
+          ctx.fill();
+          ctx.fillStyle = CLOTH;
+          ctx.beginPath();
+          ctx.arc(0, 0, 8.02 * u, 0, 7);
+          ctx.fill();
+          // Weave: a faint thread line along every cell edge
+          ctx.save();
+          ctx.clip();
+          ctx.strokeStyle = 'rgba(90, 70, 50, 0.13)';
+          ctx.lineWidth = Math.max(0.5, u * 0.05);
+          ctx.beginPath();
+          for (let k = -8.5; k <= 8.5; k++) {
+            ctx.moveTo(k * u, -9 * u);
+            ctx.lineTo(k * u, 9 * u);
+            ctx.moveTo(-9 * u, k * u);
+            ctx.lineTo(9 * u, k * u);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        /** Draws one cross stitch centered on a cell. */
+        function drawStitch(ctx, u, i, hex, scale = 1) {
+          const x = ((i % N) - 7) * u;
+          const y = (((i / N) | 0) - 7) * u;
+          const r = 0.33 * u * scale;
+          ctx.fillStyle = hex;
+          ctx.globalAlpha = 0.55;
+          ctx.fillRect(x - u / 2, y - u / 2, u, u);
+          ctx.globalAlpha = 1;
+          ctx.lineCap = 'round';
+          for (const [sx, width, style] of [
+            [-1, 0.36, 'rgba(0, 0, 0, 0.28)'],
+            [-1, 0.27, hex],
+            [1, 0.36, 'rgba(0, 0, 0, 0.28)'],
+            [1, 0.27, hex],
+            [1, 0.07, 'rgba(255, 255, 255, 0.45)'],
+          ]) {
+            ctx.strokeStyle = style;
+            ctx.lineWidth = width * u;
+            ctx.beginPath();
+            ctx.moveTo(x - r * sx, y - r);
+            ctx.lineTo(x + r * sx, y + r);
+            ctx.stroke();
+          }
+        }
+
+        /** Draws a finished (or partly finished) hoop into a small canvas. */
+        function drawPicture(canvas, letters, done) {
+          const size = 360;
+          canvas.width = canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          ctx.translate(size / 2, size / 2);
+          const u = size / 17.2;
+          drawCloth(ctx, u);
+          letters.forEach((ch, i) => {
+            if (ch && (!done || done[i])) drawStitch(ctx, u, i, THREADS[ch].hex);
+          });
+        }
+
+        /** Inline SVG of a spool with its color and symbol. */
+        function spoolSvg(hoop, color, size) {
+          const { hex } = threadOf(hoop, color);
+          return `<svg width="${size}" height="${size}" viewBox="0 0 40 40" aria-hidden="true">
+    <rect x="6" y="2" width="28" height="6" rx="3" fill="#c98f58"/><rect x="6" y="32" width="28" height="6" rx="3" fill="#a8703f"/>
+    <rect x="8" y="7" width="24" height="26" rx="4" fill="${hex}" stroke="rgba(0,0,0,.35)"/>
+    <path transform="translate(11 11) scale(.9)" d="${SYMBOLS[color]}" fill="${inkOn(hex)}"/></svg>`;
+        }
+
+        /* ---------- Game state ---------- */
+        /** The current game: { mode, tier, label, hoop, state, score, chain, undo, undone, ... } */
+        let game = null;
+        let flight = null; // the lap being animated
+        let bloom = 0; // start time of the finishing shimmer
+        let view = { u: 10, size: 0 };
+        let lit = COLOR_NONE; // color highlighted by hover or focus
+
+        function startHoop(options) {
+          flight = null;
+          bloom = 0;
+          lit = COLOR_NONE;
+          const { mode, tier, seed, motif, base = 0, level = 0, label } = options;
+          const hoop = options.hoop || makeHoop(seed, tier, MOTIFS[motif]);
+          game = {
+            mode,
+            tier,
+            seed,
+            motif,
+            level,
+            label,
+            hoop,
+            base,
+            state: newState(hoop),
+            score: base,
+            chain: 0,
+            undo: null,
+            undone: false,
+            over: false,
+          };
+          showSheet(null);
+          buildRack();
+          setHint('');
+          refresh();
+        }
+
+        function startDaily(tierIndex, key = dayKey()) {
+          startHoop({
+            mode: 'daily',
+            day: key,
+            tier: { ...TIERS[tierIndex], index: tierIndex },
+            seed: hashString(`threadbloom-${key}-${tierIndex}`),
+            motif: dailyMotif(key, tierIndex),
+            label: `${dayLabel(key)} · ${TIERS[tierIndex].name}`,
+          });
+          game.day = key;
+        }
+
+        let lastEndless = -1;
+        function startEndless(level = 1, base = 0) {
+          const seed = (Math.random() * 4294967296) >>> 0;
+          let motif = seed % MOTIFS.length;
+          if (motif === lastEndless) motif = (motif + 1) % MOTIFS.length;
+          lastEndless = motif;
+          startHoop({
+            mode: 'endless',
+            tier: endlessTier(level),
+            seed,
+            motif,
+            level,
+            base,
+            label: `Endless · Hoop ${level}`,
+          });
+          if (level === 1) refreshTopScores();
+        }
+
+        /** Starts the same hoop again at once (the built hoop is reused). Endless starts a new run. */
+        function retry() {
+          if (game.mode === 'endless') startEndless();
+          else {
+            const day = game.day;
+            startHoop(game);
+            game.day = day;
+          }
+        }
+
+        /** Plays a move, or explains why it cannot be played. A lap in progress finishes first. */
+        function send(move) {
+          if (!game || game.over || sheetOpen()) return;
+          if (flight) land();
+          if (game.over) return;
+          const { hoop, state } = game;
+          const result = playMove(hoop, state, move);
+          if (!result) {
+            const button = move.from === 'rack' ? rackButtons[move.index] : trayButtons[move.index];
+            const has =
+              move.from === 'rack'
+                ? hoop.rack[move.index]?.[state.heads[move.index]]
+                : state.tray[move.index];
+            if (!has) return;
+            setHint(
+              move.from === 'rack'
+                ? 'The tray is full, and this spool would have thread left over.'
+                : 'No open cells for this color yet.',
+              true
+            );
+            button.classList.remove('shake');
+            void button.offsetWidth; // restart the animation
+            button.classList.add('shake');
+            return;
+          }
+          if (!game.undone) game.undo = { state, score: game.score, chain: game.chain };
+          game.chain = result.rest ? 0 : game.chain + 1;
+          const times = Math.min(CHAIN_MAX, Math.max(1, game.chain));
+          game.score += result.sewn.length * 10 * times;
+          game.state = result.state;
+          flight = { ...result, before: state.done, start: performance.now(), shown: 0, times };
+          save.laps++;
+          const { name } = threadOf(hoop, result.spool.color);
+          $('live').textContent =
+            `Sewed ${result.sewn.length} ${name}. ${result.rest ? result.rest + ' left in the tray.' : 'Spool used up.'}`;
+          setHint(
+            result.rest
+              ? ''
+              : game.chain > 1
+                ? `Chain x${times}: ${game.chain} spools used up in a row`
+                : 'Spool used up'
+          );
+          if (calm.matches) land();
+          refresh();
+        }
+
+        /** Ends the current lap's animation and checks for a win or loss. */
+        function land() {
+          flight = null;
+          const { hoop, state } = game;
+          if (!state.left) {
+            finish(true);
+          } else if (!legalMoves(hoop, state).length) {
+            finish(false);
+          } else {
+            refresh();
+          }
+        }
+
+        function undo() {
+          if (!game || !game.undo || game.undone || game.won) return;
+          flight = null;
+          Object.assign(game, game.undo, { undo: null, undone: true, over: false });
+          showSheet(null);
+          setHint('Lap undone. That was the undo for this hoop.');
+          refresh();
+        }
+
+        /* ---------- Finishing ---------- */
+        function finish(won) {
+          game.over = true;
+          game.won = won;
+          game.newBest = false;
+          const { hoop, state } = game;
+          if (won) {
+            game.bonus = 500 + Math.max(0, hoop.par + 10 - state.laps) * 50;
+            game.score += game.bonus;
+            const entry = {
+              m: game.motif,
+              s: game.seed,
+              t: game.tier.index,
+              n: game.label,
+              l: state.laps,
+              p: hoop.par,
+            };
+            save.wall = [entry, ...save.wall.filter((w) => w.s !== entry.s)].slice(0, WALL_LIMIT);
+            [0, 2, 4, 5, 7].forEach((n, k) => pluck(n, k * 0.09));
+            navigator.vibrate?.(30);
+            if (game.mode === 'daily') recordDaily();
+          } else {
+            [4, 2, 0].forEach((n, k) => pluck(n, k * 0.14));
+          }
+          if (game.mode === 'endless') {
+            const hoops = won ? game.level : game.level - 1;
+            game.newBest = game.score > save.best.endless;
+            save.best = {
+              ...save.best,
+              endless: Math.max(save.best.endless, game.score),
+              hoops: Math.max(save.best.hoops, hoops),
+            };
+          }
+          persist();
+          refresh();
+          if (won && !calm.matches)
+            bloom = performance.now(); // the frame loop opens the sheet after the shimmer
+          else showEnd();
+        }
+
+        /** Saves a finished daily hoop and moves the streak on. */
+        function recordDaily() {
+          const key = game.day;
+          const day = (save.daily[key] = save.daily[key] || {});
+          const old = day[game.tier.index];
+          game.newBest = !old || game.score > old.score;
+          if (game.newBest)
+            day[game.tier.index] = { score: game.score, laps: game.state.laps, par: game.hoop.par };
+          const total = Object.values(day).reduce((sum, d) => sum + d.score, 0);
+          save.best = { ...save.best, daily: Math.max(save.best.daily, total) };
+          if (save.streak.last < key) {
+            save.streak = {
+              count: save.streak.last === dayKey(-1) ? save.streak.count + 1 : 1,
+              last: key,
+            };
+          }
+          for (const old of Object.keys(save.daily).sort().slice(0, -30)) delete save.daily[old];
+        }
+
+        const streakNow = () => (save.streak.last >= dayKey(-1) ? save.streak.count : 0);
+
+        function showEnd() {
+          const { hoop, state, won, mode } = game;
+          const endless = mode === 'endless';
+          const canUndo = !won && !!game.undo;
+          $('endTitle').textContent = won ? MOTIFS[game.motif].name : 'The tray is full';
+          const sewn = Math.round((1 - state.left / hoop.left) * 100);
+          $('endText').textContent = won
+            ? `${game.newBest ? 'New best! ' : ''}Finishing bonus ${game.bonus.toLocaleString()}.${endless ? ' Your score carries on to the next hoop.' : ' It now hangs in your collection.'}`
+            : `${sewn}% stitched, and no spool can move.${endless && !canUndo ? ` You finished ${game.level - 1} ${game.level === 2 ? 'hoop' : 'hoops'}.${game.newBest ? ' New best!' : ''}` : ''}`;
+          drawPicture($('endArt'), hoop.letters, won ? null : state.done);
+          $('endArt').setAttribute(
+            'aria-label',
+            won ? MOTIFS[game.motif].name + ', finished' : 'Unfinished hoop'
+          );
+          $('endStats').innerHTML = [
+            [game.score.toLocaleString(), 'score'],
+            [`${state.laps} / ${hoop.par}`, 'laps / par'],
+            endless
+              ? [save.best.endless.toLocaleString(), 'best run']
+              : [streakNow(), 'day streak'],
+          ]
+            .map(([value, name]) => `<div><b>${value}</b><span>${name}</span></div>`)
+            .join('');
+          const nextTier =
+            !endless && won ? [0, 1, 2].find((t) => !save.daily[game.day]?.[t]) : undefined;
+          $('btnNext').hidden = !won || (!endless && nextTier === undefined);
+          $('btnNext').textContent = endless
+            ? 'Next hoop'
+            : nextTier === undefined
+              ? ''
+              : `Play ${TIERS[nextTier].name}`;
+          $('btnNext').onclick = () =>
+            endless ? startEndless(game.level + 1, game.score) : startDaily(nextTier);
+          $('btnEndUndo').hidden = !canUndo;
+          $('btnRetry').hidden = endless && won;
+          $('btnRetry').textContent = endless ? 'New run' : 'Try again';
+          $('btnEndUndo').classList.toggle('main', canUndo);
+          $('btnRetry').classList.toggle('main', $('btnNext').hidden && !canUndo);
+          // Only an Endless run that is really over (no undo left) goes to the global board
+          $('btnSubmit').hidden = !endless || won || !game.score;
+          showSheet('end');
+          if (endless && !won && !canUndo) offerScore();
+        }
+
+        /* ---------- Global top 10 ---------- */
+        let topScores = null; // null until the board has been read
+        function refreshTopScores() {
+          const appId = document.querySelector('meta[name="voa-app-id"]').content;
+          fetch(`/api/scores?appId=${encodeURIComponent(appId)}`)
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+              if (Array.isArray(data?.scores)) topScores = data.scores;
+            })
+            .catch(() => {
+              /* offline: the Submit button still works later */
+            });
+        }
+        function submitScore() {
+          const scored = game;
+          window.voaLeaderboard?.submit(scored.score, {
+            onSubmitted: () => {
+              if (game === scored) $('btnSubmit').hidden = true;
+              refreshTopScores();
+            },
+          });
+        }
+        /** Opens the name prompt by itself only when the score makes the top 10. */
+        function offerScore() {
+          const scored = game;
+          if (!scored.score || !topScores) return;
+          if (topScores.length >= 10 && scored.score <= topScores[9].score) return;
+          setTimeout(() => {
+            if (game === scored && !$('end').hidden) submitScore();
+          }, 700);
+        }
+
+        function share() {
+          const { state, hoop, won, mode } = game;
+          const score = game.score.toLocaleString();
+          // Never names the picture, so a shared daily result does not spoil it
+          const text =
+            mode === 'endless'
+              ? `I scored ${score} in ${APP_NAME} Endless (hoop ${game.level})! Can you beat it?`
+              : won
+                ? `${APP_NAME} ${game.label}\n${state.laps} laps (par ${hoop.par}) · ${score} points · streak ${streakNow()}\nCan you beat it?`
+                : `${APP_NAME} ${game.label}\nMy tray filled up at ${Math.round((1 - state.left / hoop.left) * 100)}%. Can you finish it?`;
+          if (window.voaShare) window.voaShare({ text });
+        }
+
+        /* ---------- Sheets ---------- */
+        const SHEETS = ['home', 'end', 'wall', 'help'];
+        const sheetOpen = () => SHEETS.some((id) => !$(id).hidden);
+        function showSheet(name) {
+          for (const id of SHEETS) $(id).hidden = id !== name;
+          $('game').inert = !!name; // keeps focus and screen readers on the open sheet
+          if (name === 'home') renderHome();
+          if (name === 'wall') renderWall();
+          if (name) {
+            $(name).scrollTop = 0;
+            [...$(name).querySelectorAll('.btn.main')]
+              .find((b) => !b.hidden)
+              ?.focus({ preventScroll: true });
+          }
+        }
+
+        function renderHome() {
+          const key = dayKey();
+          const day = save.daily[key] || {};
+          const upNext = [0, 1, 2].find((t) => !day[t]); // undefined once all three are done
+          const resumable = !game.over && game.state.laps > 0;
+          $('todayTitle').textContent = `Today's hoops, ${dayLabel(key)}`;
+          $('tiers').replaceChildren(
+            ...TIERS.map((tier, t) => {
+              const button = document.createElement('button');
+              button.className =
+                'btn tier' + (day[t] ? ' done' : t === upNext && !resumable ? ' main' : '');
+              button.innerHTML = `${tier.name}<small>${day[t] ? `Done in ${day[t].laps}<br>${day[t].score.toLocaleString()} pts` : ['bare cloth', 'full cloth', 'with border'][t]}</small>`;
+              button.onclick = () => startDaily(t);
+              return button;
+            })
+          );
+          const total = Object.values(day).reduce((sum, d) => sum + d.score, 0);
+          $('streak').textContent = [
+            `Streak: ${streakNow()} ${streakNow() === 1 ? 'day' : 'days'}`,
+            total
+              ? `today ${total.toLocaleString()} (best ${save.best.daily.toLocaleString()})`
+              : '',
+          ]
+            .filter(Boolean)
+            .join(' · ');
+          $('btnEndless').textContent = save.best.endless
+            ? `Endless · best ${save.best.endless.toLocaleString()}`
+            : 'Endless';
+          $('btnResume').hidden = !resumable;
+          $('btnResume').textContent = `Resume ${game.label}`;
+          $('btnEndless').classList.toggle('main', upNext === undefined && !resumable);
+          $('btnSound').textContent = `Sound: ${save.sound ? 'on' : 'off'}`;
+          $('btnSound').setAttribute('aria-pressed', save.sound);
+        }
+
+        function renderWall() {
+          $('wallText').textContent = save.wall.length
+            ? `${save.wall.length} finished ${save.wall.length === 1 ? 'hoop' : 'hoops'}`
+            : 'Finished hoops hang here. Stitch your first one!';
+          $('wallGrid').replaceChildren(
+            ...save.wall.map((w) => {
+              const figure = document.createElement('figure');
+              const canvas = document.createElement('canvas');
+              // The seed repaints the same picture, so only a few numbers are stored per hoop
+              drawPicture(canvas, paintLetters(MOTIFS[w.m], TIERS[w.t], makeRng(w.s)));
+              const caption = document.createElement('figcaption');
+              caption.textContent = MOTIFS[w.m].name;
+              const note = document.createElement('span');
+              note.textContent = `${w.n}, ${w.l} laps`;
+              caption.append(note);
+              figure.append(canvas, caption);
+              return figure;
+            })
+          );
+        }
+
+        /* ---------- Bench (tray and rack) ---------- */
+        let rackButtons = [];
+        const trayButtons = [];
+
+        function makeSpoolButton(move, colorOf) {
+          const button = document.createElement('button');
+          button.className = 'spool';
+          button.addEventListener('click', () => send(move));
+          // Hover or focus lights up the cells this color could sew
+          const light = () => (lit = colorOf() ?? COLOR_NONE);
+          const dim = () => (lit = COLOR_NONE);
+          button.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && light());
+          button.addEventListener('pointerleave', dim);
+          button.addEventListener('focus', () => button.matches(':focus-visible') && light());
+          button.addEventListener('blur', dim);
+          return button;
+        }
+
+        for (let index = 0; index < TRAY_SLOTS; index++) {
+          trayButtons.push(
+            makeSpoolButton({ from: 'tray', index }, () => game.state.tray[index]?.color)
+          );
+        }
+        $('tray').append(...trayButtons);
+
+        function buildRack() {
+          rackButtons = game.hoop.rack.map((column, index) =>
+            makeSpoolButton({ from: 'rack', index }, () => column[game.state.heads[index]]?.color)
+          );
+          $('rack').style.gridTemplateColumns = `repeat(${rackButtons.length}, minmax(0, 1fr))`;
+          $('rack').replaceChildren(
+            ...rackButtons.map((button) => {
+              const column = document.createElement('div');
+              column.className = 'column';
+              const next = document.createElement('div');
+              next.className = 'next';
+              column.append(button, next);
+              return column;
+            })
+          );
+        }
+
+        function setHint(text, warn = false) {
+          const first = save.laps < 4 ? 'Tap a spool to sew the tinted cells of its color.' : '';
+          $('hint').textContent = text || first;
+          $('hint').classList.toggle('warn', warn);
+        }
+
+        /** Fills a spool button, skipping the work when nothing changed. */
+        function fillSpool(button, spool, openCount, place) {
+          const key = spool
+            ? `${game.seed}:${spool.color}:${spool.thread}:${openCount > 0}`
+            : 'none';
+          if (button.dataset.key === key) return;
+          button.dataset.key = key;
+          button.disabled = !spool;
+          button.classList.toggle('empty', !spool);
+          button.classList.toggle('idle', !!spool && !openCount);
+          button.innerHTML = spool
+            ? `${spoolSvg(game.hoop, spool.color, 30)}<b>${spool.thread}</b>`
+            : '';
+          button.setAttribute(
+            'aria-label',
+            spool
+              ? `${place}: ${threadOf(game.hoop, spool.color).name}, ${spool.thread} thread, ${openCount ? 'can sew now' : 'no open cells'}`
+              : `${place}: empty`
+          );
+        }
+
+        function refresh() {
+          const { hoop, state } = game;
+          const open = openCells(hoop.cells, state.done);
+          const counts = hoop.palette.map((_, c) =>
+            open.reduce((n, v, i) => n + (v && hoop.cells[i] === c ? 1 : 0), 0)
+          );
+          trayButtons.forEach((button, k) => {
+            const spool = state.tray[k];
+            fillSpool(button, spool, spool ? counts[spool.color] : 0, `Tray ${k + 1}`);
+          });
+          $('tray').classList.toggle('full', state.tray.length >= TRAY_SLOTS);
+          rackButtons.forEach((button, k) => {
+            const column = hoop.rack[k];
+            const head = state.heads[k];
+            fillSpool(
+              button,
+              column[head],
+              column[head] ? counts[column[head].color] : 0,
+              `Rack ${k + 1}`
+            );
+            const rest = column.length - head - 3;
+            button.nextElementSibling.innerHTML =
+              column
+                .slice(head + 1, head + 3)
+                .map((s) => `<span>${spoolSvg(hoop, s.color, 18)}${s.thread}</span>`)
+                .join('') + (rest > 0 ? `<span>+${rest}</span>` : '');
+          });
+          $('hudTitle').textContent = game.label;
+          $('hudLaps').textContent = `Lap ${state.laps} · par ${hoop.par}`;
+          $('scoreNum').textContent = game.score.toLocaleString();
+          $('btnUndo').disabled = !game.undo || game.undone;
+          $('btnRestart').hidden = game.mode === 'endless';
+          const times = Math.min(CHAIN_MAX, game.chain);
+          $('chain').hidden = times < 2;
+          $('chain').textContent = `Chain x${times}`;
+          $('hoop').setAttribute(
+            'aria-label',
+            `Embroidery hoop, ${state.left} stitches left. Open: ${
+              hoop.palette
+                .map((ch, c) => (counts[c] ? `${counts[c]} ${THREADS[ch].name}` : ''))
+                .filter(Boolean)
+                .join(', ') || 'none'
+            }.`
+          );
+        }
+
+        /* ---------- Hoop canvas ---------- */
+        const hoopCanvas = $('hoop');
+        const hoopCtx = hoopCanvas.getContext('2d');
+        let clothLayer = null; // hoop and linen, redrawn only on resize
+
+        function resize() {
+          const box = $('hoopBox').getBoundingClientRect();
+          const size = Math.max(60, Math.floor(Math.min(box.width, box.height)));
+          const ratio = Math.min(2, window.devicePixelRatio || 1);
+          hoopCanvas.style.width = hoopCanvas.style.height = size + 'px';
+          hoopCanvas.width = hoopCanvas.height = Math.round(size * ratio);
+          view = { u: hoopCanvas.width / HOOP_CELLS, size: hoopCanvas.width };
+          clothLayer = document.createElement('canvas');
+          clothLayer.width = clothLayer.height = view.size;
+          const ctx = clothLayer.getContext('2d');
+          ctx.translate(view.size / 2, view.size / 2);
+          drawCloth(ctx, view.u);
+        }
+        new ResizeObserver(resize).observe($('hoopBox'));
+
+        /** Where the spool is on its track at a (fractional) stop: each side of the cloth is a quarter turn. */
+        function trackPoint(stop) {
+          const angle = ((stop + 0.5) / LINES.length) * Math.PI * 2 - Math.PI * 0.75;
+          return [Math.cos(angle) * TRACK * view.u, Math.sin(angle) * TRACK * view.u];
+        }
+
+        function frame(now) {
+          requestAnimationFrame(frame);
+          if (!game || !clothLayer || document.hidden) return;
+          const ctx = hoopCtx;
+          const { u, size } = view;
+          const { hoop, state } = game;
+
+          // How far the spool has travelled. It stops early once its last stitch is sewn and the spool is empty
+          let stop = 0;
+          if (flight) {
+            const end = !flight.sewn.length
+              ? 30
+              : flight.rest
+                ? LINES.length
+                : flight.sewn.at(-1)[0] + 2;
+            stop = (now - flight.start) / 17;
+            while (flight.shown < flight.sewn.length && flight.sewn[flight.shown][0] <= stop)
+              pluck(flight.shown++ % SCALE.length);
+            if (stop >= end) {
+              land();
+              stop = 0;
+            }
+          }
+
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.clearRect(0, 0, size, size);
+          ctx.drawImage(clothLayer, 0, 0);
+          ctx.translate(size / 2, size / 2);
+
+          const done = flight ? flight.before.slice() : state.done;
+          const pops = new Map(); // cells sewn a moment ago -> scale
+          if (flight) {
+            for (const [at, cell] of flight.sewn.slice(0, flight.shown)) {
+              done[cell] = 1;
+              pops.set(cell, 1 + 0.5 * Math.max(0, 1 - (stop - at) / 8));
+            }
+          }
+          const open = openCells(hoop.cells, flight ? flight.before : state.done);
+          const wave = bloom ? (now - bloom) / 55 : -99;
+          for (let i = 0; i < hoop.cells.length; i++) {
+            const color = hoop.cells[i];
+            if (color === COLOR_NONE) continue;
+            const { hex } = threadOf(hoop, color);
+            const x = ((i % N) - 7) * u;
+            const y = (((i / N) | 0) - 7) * u;
+            if (done[i]) {
+              const near = Math.abs(Math.hypot(x, y) / u - wave + 1);
+              drawStitch(ctx, u, i, hex, pops.get(i) ?? (near < 1.6 ? 1.5 - near * 0.3 : 1));
+            } else if (open[i]) {
+              const glow = lit === color && !flight;
+              ctx.globalAlpha = glow ? 0.95 : 0.6;
+              ctx.fillStyle = hex;
+              ctx.beginPath();
+              ctx.roundRect(x - u * 0.44, y - u * 0.44, u * 0.88, u * 0.88, u * 0.2);
+              ctx.fill();
+              ctx.globalAlpha = 1;
+              if (glow) {
+                ctx.strokeStyle = '#2b2130';
+                ctx.lineWidth = u * 0.1;
+                ctx.stroke();
+              }
+              drawSymbol(ctx, color, x, y, u * 0.5, inkOn(hex));
+            }
+          }
+
+          if (flight) {
+            const [px, py] = trackPoint(stop);
+            const { color } = flight.spool;
+            const { hex } = threadOf(hoop, color);
+            const last = flight.sewn[flight.shown - 1];
+            if (last && stop - last[0] < 5) {
+              ctx.strokeStyle = hex;
+              ctx.lineWidth = u * 0.16;
+              ctx.beginPath();
+              ctx.moveTo(px, py);
+              ctx.lineTo(((last[1] % N) - 7) * u, (((last[1] / N) | 0) - 7) * u);
+              ctx.stroke();
+            }
+            ctx.fillStyle = '#a8703f';
+            ctx.beginPath();
+            ctx.arc(px, py, u * 0.74, 0, 7);
+            ctx.fill();
+            ctx.fillStyle = hex;
+            ctx.beginPath();
+            ctx.arc(px, py, u * 0.6, 0, 7);
+            ctx.fill();
+            drawSymbol(ctx, color, px, py, u * 0.62, inkOn(hex));
+          }
+
+          if (bloom && now - bloom > 800) {
+            bloom = 0;
+            if (game.over) showEnd();
+          }
+        }
+
+        /* ---------- Input ---------- */
+        function goHome() {
+          if (flight) land();
+          bloom = 0;
+          showSheet('home');
+        }
+        $('btnHome').onclick = goHome;
+        $('btnResume').onclick = () => showSheet(null);
+        $('btnEndHome').onclick = goHome;
+        document.querySelectorAll('[data-home]').forEach((b) => (b.onclick = goHome));
+        $('btnUndo').onclick = undo;
+        $('btnEndUndo').onclick = undo;
+        $('btnRestart').onclick = retry;
+        $('btnRetry').onclick = retry;
+        $('btnShare').onclick = share;
+        $('btnSubmit').onclick = submitScore;
+        $('btnEndless').onclick = () => startEndless();
+        $('btnWall').onclick = () => showSheet('wall');
+        $('btnHelp').onclick = () => showSheet('help');
+        $('btnSound').onclick = () => {
+          save.sound = !save.sound;
+          persist();
+          renderHome();
+          pluck(4);
+        };
+
+        document.addEventListener('keydown', (e) => {
+          const tag = document.activeElement?.tagName;
+          if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+          if (document.querySelector('.voa-lb-backdrop.open, .voa-share-backdrop.open')) return;
+          if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+          if (e.key === 'Escape') goHome();
+          else if (sheetOpen()) return;
+          else if (e.key >= '1' && e.key <= '4') send({ from: 'rack', index: e.key - 1 });
+          else if (e.key >= '5' && e.key <= '9') send({ from: 'tray', index: e.key - 5 });
+          else if (e.key === 'u' || e.key === 'U') undo();
+        });
+
+        startDaily(0); // a real hoop sits behind the menu
+        showSheet('home');
+        document.activeElement.blur(); // no focus ring before the first key press
+        requestAnimationFrame(frame);
+      })();
+    </script>
+  </body>
+</html>
