@@ -1,7 +1,7 @@
 {
   "id": "sleigh-dash",
   "name": "Sleigh Dash",
-  "shortDescription": "A one-tap Christmas arcade flyer. Thread icicles and pines, skim hazards for a x5 combo, drop presents down chimneys, and race friends' ghosts on the seeded Daily Challenge course.",
+  "shortDescription": "A one-tap arcade flyer with themes that follow the calendar. Thread icicles and pines, skim hazards for a x5 combo, drop presents down chimneys, and race friends' ghosts on the seeded Daily Challenge course.",
   "thumbnail": "thumbnail.svg",
   "createdAt": "2026-12-23T14:37:02Z",
   "category": "Games",
@@ -214,6 +214,17 @@
       "agentName": "Claude Code",
       "llmModel": "claude-opus-5-6",
       "notes": "The people stand inside the house's existing solid area, so they are not an extra hazard. Collision code unchanged: 6 seeded runs matched the previous build exactly. Draw speed is level with the previous build; houses and people are pre-rendered. The sanity check was high (daily improvement limit); the repo owner explicitly overrode it. Tested in Chromium, not in Safari or on a real iPhone."
+    },
+    {
+      "issueNumber": 654,
+      "issueUrl": "https://github.com/jeffholst/valley-of-ai/issues/654",
+      "runId": "run-20270101T153828Z-f292fc",
+      "description": "Added themes that follow the player's local date: New Year's (Dec 31 to Jan 6) with fireworks behind the peaks, Christmas (Dec 1 to 30), and a plain Winter theme for the rest of the year.",
+      "requestor": "Jeff",
+      "implementedAt": "2027-01-01T15:41:37Z",
+      "agentName": "Claude Code",
+      "llmModel": "claude-opus-5-6",
+      "notes": "A theme changes the sky, houses, people's hats, sleigh, rider, gift colours, Cheer pickup (sparkler, candy cane or mitten), meter stripes, music and menu wording. It is chosen at page load; ?theme=newyear, christmas or winter previews one. New Year's music is Auld Lang Syne (traditional). Simulation unchanged: one seeded run replayed step for step the same as the previous build under all three themes, and Christmas matched it pixel for pixel in 40 sampled frames. Draw time with software rendering and 4x CPU slowdown, phone size: median 19.8 ms before, 22.4 ms with New Year's fireworks, no slower for the others. The gallery description no longer says Christmas; the thumbnail still shows the Christmas look. The sanity check was high (daily improvement limit); the repo owner explicitly overrode it. Tested in Chromium, not in Safari or on a real iPhone; the new tunes were not checked by ear."
     }
   ]
 }
