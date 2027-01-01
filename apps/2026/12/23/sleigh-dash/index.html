@@ -517,7 +517,7 @@
         <div class="overlay" id="menu">
           <div class="panel">
             <h1>Sleigh <span>Dash</span></h1>
-            <p class="muted">One tap to fly. Skim the hazards. Deliver the presents.</p>
+            <p class="muted"><span id="greeting"></span>One tap to fly. Skim the hazards. Deliver the presents.</p>
             <button class="btn btn-gold" id="btnRace" type="button" hidden></button>
             <button class="btn btn-primary" id="btnDaily" type="button">
               Daily Challenge <small id="dailyDate"></small>
@@ -544,7 +544,7 @@
                 Down a reindeer? Ring all <b>5 golden bells</b> in a row to call a stray back.
               </li>
               <li>
-                Keep your <b>Cheer</b> up! It drains as you fly; <b>candy canes</b>, gifts and
+                Keep your <b>Cheer</b> up! It drains as you fly; <b id="treatName">candy canes</b>, gifts and
                 deliveries refill it. Run out and the sleigh falls, reindeer or not.
               </li>
               <li><b>Skim</b> a hazard closely to raise your multiplier, up to <b>x5</b>.</li>
@@ -604,7 +604,7 @@
 
     <script>
       /**
-       * Sleigh Dash — a one-tap Christmas arcade flyer.
+       * Sleigh Dash — a one-tap arcade flyer with themes that follow the calendar.
        *
        * Architecture notes
        * ------------------
@@ -616,6 +616,8 @@
        * - Because the sim is deterministic, a run can be replayed from just its seed and
        *   the step numbers of each tap. That replay is packed into a "challenge link"
        *   (URL hash) and shown to the recipient as a ghost sleigh. No server is involved.
+       * - The calendar theme (see THEMES) changes art, music and wording only. The sim never
+       *   reads it, so courses, scores and replays are the same under every theme.
        * - All art is drawn with canvas paths (no emoji glyphs via fillText, which render
        *   blank on Safari). All audio is synthesised with Web Audio.
        */
@@ -951,24 +953,132 @@
           src.start();
         }
 
-        // Original 32-step sleigh-bell loop (frequencies in Hz, 0 = rest).
-        const N = { C3: 130.8, F2: 87.3, G2: 98, A2: 110, C5: 523.3, D5: 587.3, E5: 659.3, F5: 698.5, G5: 784, A5: 880, C6: 1046.5, D6: 1174.7, E6: 1318.5 };
-        const MELODY = [
-          N.E5, N.G5, N.C6, N.G5, N.A5, N.G5, N.E5, 0,
-          N.D5, N.F5, N.A5, N.F5, N.G5, N.E5, N.C5, 0,
-          N.E5, N.G5, N.C6, N.E6, N.D6, N.C6, N.A5, 0,
-          N.G5, N.A5, N.G5, N.F5, N.E5, N.D5, N.C5, 0,
+        // Tunes, one note per step (frequencies in Hz, 0 = rest), with a bass note every 4 steps
+        const N = { C3: 130.8, F2: 87.3, G2: 98, A2: 110, G4: 392, A4: 440, C5: 523.3, D5: 587.3, E5: 659.3, F5: 698.5, G5: 784, A5: 880, C6: 1046.5, D6: 1174.7, E6: 1318.5 };
+        // Original sleigh-bell loop
+        const TUNE_SLEIGH = {
+          melody: [
+            N.E5, N.G5, N.C6, N.G5, N.A5, N.G5, N.E5, 0,
+            N.D5, N.F5, N.A5, N.F5, N.G5, N.E5, N.C5, 0,
+            N.E5, N.G5, N.C6, N.E6, N.D6, N.C6, N.A5, 0,
+            N.G5, N.A5, N.G5, N.F5, N.E5, N.D5, N.C5, 0,
+          ],
+          bass: [N.C3, N.A2, N.F2, N.G2, N.C3, N.A2, N.F2, N.G2],
+        };
+        // Auld Lang Syne (traditional)
+        const TUNE_AULD = {
+          melody: [
+            N.C5, 0, 0, N.C5, N.C5, 0, N.E5, 0,
+            N.D5, 0, 0, N.C5, N.D5, 0, N.E5, 0,
+            N.C5, 0, 0, N.C5, N.E5, 0, N.G5, 0,
+            N.A5, 0, 0, 0, 0, 0, N.A5, 0,
+            N.G5, 0, 0, N.E5, N.E5, 0, N.C5, 0,
+            N.D5, 0, 0, N.C5, N.D5, 0, N.E5, 0,
+            N.C5, 0, 0, N.A4, N.A4, 0, N.G4, 0,
+            N.C5, 0, 0, 0, 0, 0, N.G4, 0,
+          ],
+          bass: [N.C3, N.C3, N.G2, N.G2, N.C3, N.C3, N.F2, N.F2, N.C3, N.C3, N.G2, N.G2, N.A2, N.F2, N.C3, N.C3],
+        };
+        // Original, calmer loop for the rest of the year
+        const TUNE_WINTER = {
+          melody: [
+            N.A4, N.C5, N.E5, 0, N.G5, 0, N.E5, 0,
+            N.F5, N.E5, N.C5, 0, N.D5, 0, N.C5, 0,
+            N.A4, N.C5, N.E5, 0, N.A5, 0, N.G5, 0,
+            N.E5, N.D5, N.C5, 0, N.D5, 0, N.G4, 0,
+          ],
+          bass: [N.A2, N.C3, N.F2, N.G2, N.A2, N.F2, N.C3, N.G2],
+        };
+
+        /* ---------------- Calendar themes ---------------- */
+        /**
+         * To add a theme, add an entry here. from and to are inclusive month * 100 + day, and a
+         * range may cross the new year. The first match wins; the last entry has no dates and
+         * covers every other day.
+         *   greeting   opens the menu's tagline
+         *   fireworks  colours of the bursts behind the peaks, if any
+         *   star       the guiding star shines over the valley
+         *   lights     four colours for the lights on the eaves, if any
+         *   wreath     wreaths on the doors
+         *   folkHat    'bobble' or 'party', for the people outside the houses
+         *   gifts      four wrapping colours, then the ribbon
+         *   treat      what refills Cheer: its name, plural and how to paint it at (x, y)
+         *   stripe     stripes of the Cheer meter
+         *   sleigh     body (top, bottom) and metalwork
+         *   rider      coat, hat ('santa', 'party' or 'bobble'), hat colours and beard
+         *   tune       the music in flight
+         */
+        const THEMES = [
+          {
+            id: 'newyear',
+            from: 1231,
+            to: 106,
+            greeting: 'Happy New Year! ',
+            fireworks: ['#fcd34d', '#e2e8f0', '#f9a8d4', '#7dd3fc'],
+            star: false,
+            lights: ['#fcd34d', '#f8fafc', '#fbbf24', '#cbd5e1'],
+            wreath: false,
+            folkHat: 'party',
+            gifts: ['#7c3aed', '#64748b', '#be185d', '#0e7490', '#fcd34d'],
+            treat: { one: 'sparkler', many: 'sparklers', paint: paintSparkler },
+            stripe: '#d97706',
+            sleigh: { top: '#fcd34d', bottom: '#b45309', metal: '#e2e8f0' },
+            rider: { coat: '#7c3aed', hat: 'party', hatColor: '#e2e8f0', trim: '#db2777', beard: false },
+            tune: TUNE_AULD,
+          },
+          {
+            id: 'christmas',
+            from: 1201,
+            to: 1230,
+            greeting: '',
+            fireworks: null,
+            star: true,
+            lights: ['#f87171', '#fde047', '#4ade80', '#60a5fa'],
+            wreath: true,
+            folkHat: 'bobble',
+            gifts: ['#ef4444', '#22c55e', '#3b82f6', '#a855f7', '#fde68a'],
+            treat: { one: 'candy cane', many: 'candy canes', paint: paintCane },
+            stripe: '#e11d48',
+            sleigh: { top: '#f43f5e', bottom: '#9f1239', metal: '#fbbf24' },
+            rider: { coat: '#dc2626', hat: 'santa', hatColor: '#dc2626', trim: '#ffffff', beard: true },
+            tune: TUNE_SLEIGH,
+          },
+          {
+            id: 'winter',
+            greeting: '',
+            fireworks: null,
+            star: false,
+            lights: null,
+            wreath: false,
+            folkHat: 'bobble',
+            gifts: ['#0d9488', '#ea580c', '#3b82f6', '#a855f7', '#f8fafc'],
+            treat: { one: 'mitten', many: 'mittens', paint: paintMitten },
+            stripe: '#0284c7',
+            sleigh: { top: '#2dd4bf', bottom: '#115e59', metal: '#fbbf24' },
+            rider: { coat: '#ea580c', hat: 'bobble', hatColor: '#2563eb', trim: '#f8fafc', beard: false },
+            tune: TUNE_WINTER,
+          },
         ];
-        const BASS = [N.C3, N.A2, N.F2, N.G2, N.C3, N.A2, N.F2, N.G2];
+
+        /** The theme for a local date. */
+        function themeFor(date) {
+          const md = (date.getMonth() + 1) * 100 + date.getDate();
+          return THEMES.find((t) => !t.from || (t.from <= t.to ? md >= t.from && md <= t.to : md >= t.from || md <= t.to));
+        }
+
+        // Chosen once, as the page loads, so it never changes mid-run. ?theme=<id> previews one.
+        const previewId = new URLSearchParams(window.location.search).get('theme');
+        const theme = THEMES.find((t) => t.id === previewId) || themeFor(new Date());
 
         /** Look-ahead scheduler: queues notes ~0.3 s ahead of the audio clock. */
         function scheduleMusic() {
           if (!ac || ac.state !== 'running') return;
           if (nextNoteAt < ac.currentTime) nextNoteAt = ac.currentTime + 0.05;
           while (nextNoteAt < ac.currentTime + 0.3) {
-            const i = noteIdx % MELODY.length;
-            tone(MELODY[i], nextNoteAt, 0.22, 'triangle', 0.09, 0, musicBus);
-            if (i % 4 === 0) tone(BASS[i / 4], nextNoteAt, 0.5, 'sine', 0.12, 0, musicBus);
+            const { melody, bass } = theme.tune;
+            const i = noteIdx % melody.length;
+            tone(melody[i], nextNoteAt, 0.22, 'triangle', 0.09, 0, musicBus);
+            if (i % 4 === 0) tone(bass[i / 4], nextNoteAt, 0.5, 'sine', 0.12, 0, musicBus);
             if (i % 2 === 0) tone(6200, nextNoteAt, 0.04, 'square', 0.012, 0, musicBus); // sleigh-bell tick
             noteIdx++;
             nextNoteAt += 0.19;
@@ -2492,6 +2602,7 @@
           fillPoly(g, '#b4c3e4', [80, 215, 50, 264, 72, 254, 90, 270, 112, 258]);
           fillPoly(g, '#dbe5f7', [-80, 250, -74, 284, -68, 300, -52, 293]);
           fillPoly(g, '#dbe5f7', [80, 215, 84, 250, 90, 270, 112, 258]);
+          if (!theme.star) return;
           // Guiding star above the valley
           const glow = g.createRadialGradient(-10, 318, 2, -10, 318, 26);
           glow.addColorStop(0, 'rgba(253,230,138,0.5)');
@@ -2743,24 +2854,26 @@
             g.fill();
           }
 
-          // Front door with a wreath and a step
+          // Front door, perhaps with a wreath, and a step
           g.fillStyle = '#f1f5f9';
           g.fillRect(w / 2 - 9, -32, 18, 34);
           g.fillStyle = ['#14532d', '#14532d', '#991b1b'][hue];
           g.fillRect(w / 2 - 7, -30, 14, 32);
-          g.strokeStyle = hue === 2 ? '#22c55e' : '#4ade80';
-          g.lineWidth = 2.4;
-          g.beginPath();
-          g.arc(w / 2, -20, 3.8, 0, 6.29);
-          g.stroke();
-          g.fillStyle = '#ef4444';
-          g.fillRect(w / 2 - 1.5, -17.5, 3, 2.5);
+          if (theme.wreath) {
+            g.strokeStyle = hue === 2 ? '#22c55e' : '#4ade80';
+            g.lineWidth = 2.4;
+            g.beginPath();
+            g.arc(w / 2, -20, 3.8, 0, 6.29);
+            g.stroke();
+            g.fillStyle = '#ef4444';
+            g.fillRect(w / 2 - 1.5, -17.5, 3, 2.5);
+          }
           g.fillStyle = '#fbbf24';
           g.fillRect(w / 2 + 3.5, -12, 2, 2);
 
           // Fairy lights hung along the eaves, every other one lit
-          const colors = ['#f87171', '#fde047', '#4ade80', '#60a5fa'];
-          for (let i = 0; i < 12; i++) {
+          const colors = theme.lights;
+          for (let i = 0; colors && i < 12; i++) {
             const x = 4 + (i * (w - 8)) / 11;
             const y = -54 + Math.abs(Math.sin((i * Math.PI) / 3.67)) * 2.5;
             const lit = i % 2 === phase;
@@ -2845,6 +2958,11 @@
           g.fillStyle = p.scarf;
           roundRect(-5, -19.4, 10, 3.2, 1.5, g);
           g.fill();
+          if (theme.folkHat === 'party') {
+            fillPoly(g, p.hat, [-4.8, -26, 0, -35, 4.8, -26]);
+            fillPoly(g, p.scarf, [-3.2, -29, -2.1, -31, 2.1, -31, 3.2, -29]);
+            return;
+          }
           // Bobble hat
           g.fillStyle = p.hat;
           g.beginPath();
@@ -2856,6 +2974,43 @@
           g.beginPath();
           g.arc(0, -31, 2, 0, 6.29);
           g.fill();
+        }
+
+        const BURST_R = 90; // radius of a fully open firework
+
+        /** A fully open firework: soft trails ending in sparks, centred on (0, 0). */
+        function paintBurst(g, color) {
+          const glow = g.createRadialGradient(0, 0, 2, 0, 0, BURST_R);
+          glow.addColorStop(0, color);
+          glow.addColorStop(1, 'rgba(0,0,0,0)');
+          g.fillStyle = glow;
+          g.globalAlpha = 0.22;
+          g.fillRect(-BURST_R, -BURST_R, BURST_R * 2, BURST_R * 2);
+          g.strokeStyle = color;
+          g.fillStyle = color;
+          g.lineCap = 'round';
+          for (const [n, reach] of [
+            [22, 1],
+            [15, 0.68],
+            [9, 0.38],
+          ]) {
+            for (let i = 0; i < n; i++) {
+              const a = ((i + reach) / n) * 6.2832;
+              const len = (BURST_R - 4) * reach * (i % 2 ? 0.9 : 1);
+              const dx = Math.cos(a) * len;
+              const dy = Math.sin(a) * len;
+              g.globalAlpha = 0.6;
+              g.lineWidth = 2;
+              g.beginPath();
+              g.moveTo(dx * 0.45, dy * 0.45);
+              g.lineTo(dx, dy);
+              g.stroke();
+              g.globalAlpha = 1;
+              g.beginPath();
+              g.arc(dx, dy, 2.8, 0, 6.29);
+              g.fill();
+            }
+          }
         }
 
         /** Drone bot, without its spinning rotors. */
@@ -2896,6 +3051,7 @@
           art = {
             sky: sprite(0, 0, VW, H, scale, paintSky, true),
             moon: sprite(-90, -90, 180, 180, scale, paintMoon),
+            bursts: (theme.fireworks || []).map((color) => sprite(-BURST_R, -BURST_R, BURST_R * 2, BURST_R * 2, res, (g) => paintBurst(g, color))),
             aurora: sprite(0, 30, AURORA_W + 2, 215, res, paintAurora),
             peak: sprite(-240, 210, 500, GROUND - 210, res, paintPeak),
             far: sprite(0, 350, FAR_W + 2, 185, res, paintFarHills),
@@ -2909,6 +3065,37 @@
             drone: sprite(-17, -12, 34, 24, scale, paintDrone),
             ball: sprite(-14, -14, 58, 28, scale, paintBall),
           };
+        }
+
+        /**
+         * Fireworks behind the peaks, on real time: a few launchers, each sending up a rocket
+         * that opens slowly and fades. Kept see-through so they never flash or hide a hazard.
+         */
+        function drawFireworks() {
+          const launchers = VW > 600 ? 5 : 3;
+          for (let i = 0; i < launchers; i++) {
+            const shot = lastT / (3400 + i * 500) + i * 0.37;
+            const n = Math.floor(shot);
+            const t = shot - n;
+            const r = mulberry32(n * 5 + i);
+            const x = VW * (0.12 + r() * 0.76);
+            const y = 90 + r() * 130;
+            const size = 0.65 + r() * 0.45;
+            const s = art.bursts[Math.floor(r() * art.bursts.length)];
+            if (t < 0.25) {
+              // Rocket climbing from behind the hills
+              const up = 1 - (1 - t * 4) ** 2;
+              ctx.globalAlpha = 0.5 * (1 - up * 0.6);
+              ctx.fillStyle = '#fde68a';
+              ctx.fillRect(x - 1, 430 + (y - 430) * up, 2, 14);
+            } else {
+              const q = (t - 0.25) / 0.75;
+              const k = size * (1 - (1 - q) ** 3);
+              ctx.globalAlpha = 0.85 * Math.min(1, q * 6) * (1 - q * q);
+              ctx.drawImage(s.img, x + s.x0 * k, y + s.y0 * k + q * q * 22, s.w * k, s.h * k);
+            }
+          }
+          ctx.globalAlpha = 1;
         }
 
         function drawBackground(scroll) {
@@ -2926,6 +3113,7 @@
           ctx.globalAlpha = 0.34 + 0.1 * Math.sin(lastT * 0.0004);
           stampLayer(art.aurora, AURORA_W, lastT * 0.006);
           ctx.globalAlpha = 1;
+          if (theme.fireworks) drawFireworks();
           stamp(art.moon, VW * 0.78, 92);
 
           // The peak slides a little to the left over a run but never leaves the screen
@@ -2972,11 +3160,10 @@
 
         function drawGift(g, sx) {
           const y = g.y + Math.sin(idle * 0.08 + g.x) * 3;
-          const colors = ['#ef4444', '#22c55e', '#3b82f6', '#a855f7'];
-          ctx.fillStyle = colors[g.hue];
+          ctx.fillStyle = theme.gifts[g.hue];
           roundRect(sx - 11, y - 9, 22, 19, 3);
           ctx.fill();
-          ctx.fillStyle = '#fde68a';
+          ctx.fillStyle = theme.gifts[4];
           ctx.fillRect(sx - 2, y - 9, 4, 19);
           ctx.fillRect(sx - 11, y - 2, 22, 4);
           ctx.beginPath();
@@ -3054,17 +3241,21 @@
           ctx.lineTo(x + 3 * k, y + 14 * k);
         }
 
-        /** Candy cane pickup. */
-        function drawCane(c, sx) {
+        /** Cheer pickup: a candy cane, or whatever the theme has instead. */
+        function drawTreat(c, sx) {
           const y = c.y + Math.sin(idle * 0.07 + c.x) * 4;
           const glow = ctx.createRadialGradient(sx, y, 4, sx, y, 32);
           glow.addColorStop(0, 'rgba(254,202,202,0.75)');
           glow.addColorStop(1, 'rgba(254,202,202,0)');
           ctx.fillStyle = glow;
           ctx.fillRect(sx - 32, y - 32, 64, 64);
+          theme.treat.paint(sx, y);
+        }
+
+        function paintCane(x, y) {
           ctx.save();
           ctx.lineCap = 'round';
-          canePath(sx, y, 1.25);
+          canePath(x, y, 1.25);
           ctx.lineWidth = 10;
           ctx.strokeStyle = '#7f1d1d';
           ctx.stroke();
@@ -3076,6 +3267,53 @@
           ctx.strokeStyle = '#e11d48';
           ctx.stroke();
           ctx.restore();
+        }
+
+        /** A lit sparkler: a wire handle with a twinkling head. */
+        function paintSparkler(x, y) {
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(x - 9, y + 18);
+          ctx.lineTo(x + 2, y - 4);
+          ctx.stroke();
+          ctx.strokeStyle = '#fcd34d';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          for (let i = 0; i < 10; i++) {
+            const a = i * 0.6283 + 0.2;
+            const len = 11 + 4 * Math.sin(idle * 0.15 + i * 2.4);
+            ctx.moveTo(x + 3 + Math.cos(a) * 5, y - 7 + Math.sin(a) * 5);
+            ctx.lineTo(x + 3 + Math.cos(a) * len, y - 7 + Math.sin(a) * len);
+          }
+          ctx.stroke();
+          ctx.fillStyle = '#fffbeb';
+          ctx.beginPath();
+          ctx.arc(x + 3, y - 7, 4.5, 0, 6.29);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        /** A warm woollen mitten. */
+        function paintMitten(x, y) {
+          ctx.strokeStyle = '#7f1d1d';
+          ctx.lineWidth = 2;
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath(); // thumb
+          ctx.ellipse(x + 10, y + 1, 4.5, 8, 0.6, 0, 6.29);
+          ctx.fill();
+          ctx.stroke();
+          roundRect(x - 10, y - 16, 18, 26, 8.5); // hand
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fecaca'; // knitted band
+          ctx.fillRect(x - 9, y - 5, 16, 3);
+          ctx.fillStyle = '#ffffff'; // cuff
+          roundRect(x - 11, y + 8, 20, 8, 3);
+          ctx.fill();
+          ctx.stroke();
         }
 
         /**
@@ -3123,11 +3361,11 @@
             for (let at = 0; at < fill; at += 20) dash.push(Math.min(10, fill - at), 10);
             dash.push(0, len * 2);
             ctx.setLineDash(dash);
-            ctx.strokeStyle = low && pulse > 0.5 ? '#fb7185' : '#e11d48';
+            ctx.strokeStyle = low && pulse > 0.5 ? '#fb7185' : theme.stripe;
             ctx.stroke();
           }
           ctx.restore();
-          const label = out ? 'CHEER: EMPTY' : low ? 'CHEER LOW! Grab a candy cane' : 'CHEER';
+          const label = out ? 'CHEER: EMPTY' : low ? `CHEER LOW! Grab a ${theme.treat.one}` : 'CHEER';
           // Once empty, the label moves clear of where the sleigh lands
           drawText(label, out ? Math.max(x + 22, camX + 38) : x + 22, 570, (out ? 17 : 13) * big, low ? '#fecaca' : '#ffffff', 'left');
           if (run.cheerFlash > 0) run.cheerFlash--;
@@ -3169,14 +3407,15 @@
           ctx.lineCap = 'butt';
         }
 
-        /** Santa's sleigh, centred on (x, y) and tilted with its velocity. */
+        /** The sleigh and its rider, centred on (x, y) and tilted with its velocity. */
         function drawSleigh(x, y, tilt, alpha, shield) {
           ctx.save();
           ctx.translate(x, y);
           ctx.rotate(tilt);
           ctx.globalAlpha = alpha;
+          const { sleigh, rider } = theme;
           // Runner
-          ctx.strokeStyle = '#fbbf24';
+          ctx.strokeStyle = sleigh.metal;
           ctx.lineWidth = 3;
           ctx.lineCap = 'round';
           ctx.beginPath();
@@ -3193,8 +3432,8 @@
           ctx.beginPath();
           ctx.arc(-12, -6, 9, 0, 6.29);
           ctx.fill();
-          // Santa
-          ctx.fillStyle = '#dc2626';
+          // Rider
+          ctx.fillStyle = rider.coat;
           ctx.beginPath();
           ctx.arc(4, -6, 8, 0, 6.29);
           ctx.fill();
@@ -3202,25 +3441,41 @@
           ctx.beginPath();
           ctx.arc(7, -17, 5.5, 0, 6.29);
           ctx.fill();
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.arc(8, -13, 5, 0.1, Math.PI - 0.1);
-          ctx.fill();
-          ctx.fillStyle = '#dc2626';
-          ctx.beginPath();
-          ctx.moveTo(1, -19);
-          ctx.lineTo(13, -20);
-          ctx.lineTo(-3, -30);
-          ctx.fill();
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(1, -21, 12, 3);
-          ctx.beginPath();
-          ctx.arc(-3, -30, 3, 0, 6.29);
-          ctx.fill();
+          if (rider.beard) {
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(8, -13, 5, 0.1, Math.PI - 0.1);
+            ctx.fill();
+          }
+          if (rider.hat === 'santa') {
+            fillPoly(ctx, rider.hatColor, [1, -19, 13, -20, -3, -30]);
+            ctx.fillStyle = rider.trim;
+            ctx.fillRect(1, -21, 12, 3);
+            ctx.beginPath();
+            ctx.arc(-3, -30, 3, 0, 6.29);
+            ctx.fill();
+          } else if (rider.hat === 'party') {
+            fillPoly(ctx, rider.hatColor, [1, -19, 12, -20, 4, -35]);
+            fillPoly(ctx, rider.trim, [1.8, -23, 10.2, -24, 7.8, -28, 2.8, -27]);
+            ctx.fillStyle = rider.trim;
+            ctx.beginPath();
+            ctx.arc(4, -35, 2.6, 0, 6.29);
+            ctx.fill();
+          } else {
+            ctx.fillStyle = rider.hatColor;
+            ctx.beginPath();
+            ctx.arc(7, -19, 6, Math.PI, 0);
+            ctx.fill();
+            ctx.fillStyle = rider.trim;
+            ctx.fillRect(0.5, -21, 13, 3);
+            ctx.beginPath();
+            ctx.arc(7, -26, 2.8, 0, 6.29);
+            ctx.fill();
+          }
           // Sleigh body
           const body = ctx.createLinearGradient(0, -6, 0, 10);
-          body.addColorStop(0, '#f43f5e');
-          body.addColorStop(1, '#9f1239');
+          body.addColorStop(0, sleigh.top);
+          body.addColorStop(1, sleigh.bottom);
           ctx.fillStyle = body;
           ctx.beginPath();
           ctx.moveTo(-24, -12);
@@ -3232,7 +3487,7 @@
           ctx.quadraticCurveTo(-18, 0, -18, -12);
           ctx.closePath();
           ctx.fill();
-          ctx.strokeStyle = '#fbbf24';
+          ctx.strokeStyle = sleigh.metal;
           ctx.lineWidth = 1.6;
           ctx.beginPath();
           ctx.moveTo(-18, 4);
@@ -3454,7 +3709,7 @@
           }
           for (const k of c.canes) {
             const sx = toScreen(k.x);
-            if (!k.got && sx > -40 && sx < VW + 40) drawCane(k, sx);
+            if (!k.got && sx > -40 && sx < VW + 40) drawTreat(k, sx);
           }
           for (const d of c.drones) {
             const sx = toScreen(d.x);
@@ -3841,6 +4096,8 @@
         window.addEventListener('resize', resize);
 
         /* ---------------- Init ---------------- */
+        $('greeting').textContent = theme.greeting;
+        $('treatName').textContent = theme.treat.many;
         applySound();
         resize();
         newRun('daily', dailySeed(), null); // backdrop behind the menu
