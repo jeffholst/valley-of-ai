@@ -517,7 +517,7 @@
         <div class="overlay" id="menu">
           <div class="panel">
             <h1>Delivery <span>Dash</span></h1>
-            <p class="muted"><span id="greeting"></span>One tap to fly. Skim the hazards. Deliver the presents.</p>
+            <p class="muted"><span id="greeting"></span>One tap to fly. Skim the hazards. Deliver the <span data-word="cargo">presents</span>.</p>
             <button class="btn btn-gold" id="btnRace" type="button" hidden></button>
             <button class="btn btn-primary" id="btnDaily" type="button">
               Daily Challenge <small id="dailyDate"></small>
@@ -534,21 +534,21 @@
             </div>
             <div class="bests" id="menuBests"></div>
             <ul class="how">
-              <li><b>Tap / Space</b> to lift. Thread the gaps between icicles and pines.</li>
+              <li><b>Tap / Space</b> to lift. Thread the gaps between <span data-word="gates">icicles and pines</span>.</li>
               <li>
-                Your <b>3 reindeer</b> are your spare lives. A hit knocks the last
+                Your <b>3 <span data-word="mates">reindeer</span></b> are your spare lives. A hit knocks the last
                 one loose; it waits a few gates ahead, so <b>catch it</b> to win it back. Crash
                 with none left and the run is over.
               </li>
               <li>
-                Down a reindeer? Ring all <b>5 golden bells</b> in a row to call a stray back.
+                Down a <span data-word="mate">reindeer</span>? <span data-word="collect">Ring</span> all <b>5 golden <span data-word="tokens">bells</span></b> in a row to call a stray back.
               </li>
               <li>
                 Keep your <b id="meterName">Cheer</b> up! It drains as you fly; <b id="treatName">candy canes</b>, gifts and
-                deliveries refill it. Run out and you fall, reindeer or not.
+                deliveries refill it. Run out and you fall, <span data-word="mates">reindeer</span> or not.
               </li>
               <li><b>Skim</b> a hazard closely to raise your multiplier, up to <b>x5</b>.</li>
-              <li>Fly <b>low over chimneys</b> to drop presents. Grab gifts and power-ups.</li>
+              <li>Fly <b>low over chimneys</b> to drop <span data-word="cargo">presents</span>. Grab gifts and power-ups.</li>
               <li>Everyone gets the same Daily course. Race your own ghost or a top 10 player, or share a run with friends.</li>
             </ul>
             <button class="btn btn-ghost" id="btnBoard" type="button">Global top 10</button>
@@ -669,7 +669,6 @@
         const CANE_EVERY = 3; // one candy cane every this many gates
         const CANE_OFF = 100; // it floats this far above or below the easy line through the gaps
         const CANE_R = 18; // catch radius around a candy cane
-        const TIER_NAME = ['Silent Night', 'Snowball Alley', 'Drone Patrol', 'Wind Gusts', 'Blizzard Run'];
         const SPEED = [2.7, 3.0, 3.3, 3.6, 3.9];
         const GAP = [192, 180, 168, 158, 148];
         const SPACING = [310, 300, 290, 280, 270];
@@ -963,8 +962,9 @@
           src.start();
         }
 
-        // Tunes, one note per step (frequencies in Hz, 0 = rest), with a bass note every 4 steps
-        const N = { C3: 130.8, F2: 87.3, G2: 98, A2: 110, G4: 392, A4: 440, C5: 523.3, D5: 587.3, E5: 659.3, F5: 698.5, G5: 784, A5: 880, C6: 1046.5, D6: 1174.7, E6: 1318.5 };
+        // Tunes, one note per step (frequencies in Hz, 0 = rest), with a bass note every
+        // `beat` steps (4 unless given) and a sleigh-bell tick unless tick is false
+        const N = { C3: 130.8, F2: 87.3, G2: 98, A2: 110, E3: 164.8, G3: 196, A3: 220, B3: 246.9, C4: 261.6, D4: 293.7, E4: 329.6, F4: 349.2, G4: 392, A4: 440, C5: 523.3, D5: 587.3, E5: 659.3, F5: 698.5, G5: 784, A5: 880, B5: 987.8, C6: 1046.5, D6: 1174.7, E6: 1318.5 };
         // Original sleigh-bell loop
         const TUNE_SLEIGH = {
           melody: [
@@ -999,6 +999,29 @@
           ],
           bass: [N.A2, N.C3, N.F2, N.G2, N.A2, N.F2, N.C3, N.G2],
         };
+        // Original waltz: two steps to a beat, three beats to a bar
+        const WALTZ_C = [N.C3, N.E4, N.G4];
+        const WALTZ_AM = [N.A2, N.C4, N.E4];
+        const WALTZ_F = [N.F2, N.A3, N.C4];
+        const WALTZ_G = [N.G2, N.B3, N.D4];
+        const TUNE_WALTZ = {
+          beat: 2,
+          tick: false,
+          melody: [
+            N.E5, 0, N.G5, 0, N.C6, 0, N.B5, 0, N.A5, 0, N.G5, 0,
+            N.A5, 0, 0, 0, N.E5, 0, N.A5, 0, 0, 0, 0, 0,
+            N.F5, 0, N.A5, 0, N.C6, 0, N.D6, 0, N.C6, 0, N.A5, 0,
+            N.B5, 0, 0, 0, N.G5, 0, N.B5, 0, 0, 0, 0, 0,
+            N.E5, N.G5, N.C6, 0, N.G5, 0, N.A5, N.C6, N.E6, 0, N.C6, 0,
+            N.D6, 0, N.C6, 0, N.A5, 0, N.G5, 0, N.B5, 0, N.D6, 0,
+            N.E6, 0, 0, N.D6, N.C6, 0, N.A5, 0, N.B5, 0, N.D6, 0,
+            N.C6, 0, 0, 0, N.G5, 0, N.C6, 0, 0, 0, 0, 0,
+          ],
+          bass: [
+            WALTZ_C, WALTZ_C, WALTZ_AM, WALTZ_AM, WALTZ_F, WALTZ_F, WALTZ_G, WALTZ_G,
+            WALTZ_C, WALTZ_AM, WALTZ_F, WALTZ_G, WALTZ_C, WALTZ_G, WALTZ_C, WALTZ_C,
+          ].flat(),
+        };
 
         /* ---------------- Calendar themes ---------------- */
         /**
@@ -1010,7 +1033,7 @@
          *   star       the guiding star shines over the valley
          *   lights     four colours for the lights on the eaves, if any
          *   wreath     wreaths on the doors
-         *   folkHat    'bobble' or 'party', for the people outside the houses
+         *   folkHat    'bobble', 'party' or 'none', for the people outside the houses
          *   gifts      four wrapping colours, then the ribbon
          *   treat      what refills Cheer: its name, plural and how to paint it at (x, y)
          *   meter      the theme's own Cheer meter: the name players see and how to paint it (see
@@ -1018,7 +1041,102 @@
          *   sleigh     body (top, bottom) and metalwork
          *   rider      coat, hat ('santa', 'party' or 'bobble'), hat colours and beard
          *   tune       the music in flight
+         *
+         * Everything else comes from SNOWY, the sleigh in its snowy valley. A theme that is set
+         * somewhere else gives its own version of any of these, each one complete:
+         *   words      wording of the menu, messages and how-to text
+         *   crash      why the run ended. Keep "You" or "you" at the start or end (see showWatchEnd)
+         *   tiers      names of the five tiers
+         *   scene      colours and painters of the backdrop, and what drifts through the air
+         *   house      walls, doors, what covers the roof, and extras painted on top
+         *   folk       who waves outside (two grown-ups, then their two possible companions), and folkAt,
+         *              how far along the house the pair stands
+         *   flyer      paints the player at (0, 0), facing right
+         *   mate       paints one of the team: (x, y, phase, alpha, tilt), with rope and fluff colours
+         *   over       paints the obstacle above a gap (see paintIce), and under the one below (see
+         *              paintPine). Both must match the hit boxes
+         *   drone      moving hazard: its box, painter and any moving parts. ball is the flying one
+         *   gift       paints a gift: (x, y, main colour, ribbon colour); drop paints a falling delivery
+         *   powers     the shield, slow-motion and double-points pickups: message and painter
+         *   token      what a rally collects: painter and the emoji for the HUD
          */
+        const SNOWY = {
+          words: {
+            cargo: 'presents',
+            gates: 'icicles and pines',
+            mate: 'reindeer',
+            mates: 'reindeer',
+            team: 'Reindeer',
+            teamIcon: '\u{1F98C}',
+            lost: (left) => (left ? `Reindeer ran off! ${left} left` : 'Last reindeer ran off!'),
+            back: 'Reindeer back on the team',
+            stray: 'A stray reindeer joins the team',
+            collect: 'Ring',
+            tokens: 'bells',
+            token: 'Bell',
+          },
+          crash: {
+            ground: 'You flew into the snow',
+            over: 'You hit an icicle',
+            under: 'You hit a pine tree',
+            drone: 'You hit a drone bot',
+            ball: 'A snowball hit you',
+          },
+          tiers: ['Silent Night', 'Snowball Alley', 'Drone Patrol', 'Wind Gusts', 'Blizzard Run'],
+          scene: {
+            edge: '', // either side of the game on a very wide screen
+            sky: ['#060a1c', '#142154', '#32458a'],
+            stars: 1,
+            orb: { paint: paintMoon, y: 92 },
+            glow: paintAurora,
+            peak: ['#22366f', '#2e4688', '#b4c3e4', '#dbe5f7'], // rock, lit rock, snow, lit snow
+            far: '#263a78',
+            village: ['#17234f', '#8fa3d1'], // walls, roofs
+            near: ['#5068ab', '#3f5596'],
+            tree: paintFarPine,
+            ground: ['#f8fbff', '#a9c3ee'],
+            groundCover: null,
+            wind: ['rgba(186,230,253,0.10)', 'rgba(224,242,254,0.6)'],
+            slow: 'rgba(125,211,252,0.12)',
+            flake: '#fff',
+            flakePath: snowflakePath,
+          },
+          house: {
+            walls: ['#b45309', '#9f1239', '#1d4ed8'],
+            doors: ['#14532d', '#14532d', '#991b1b'],
+            cap: '#f8fafc',
+            sill: '#ffffff',
+            drift: '#f1f5f9',
+            extra: null,
+          },
+          // Coat, hat, scarf, skin, hair (if long) and size
+          folk: [
+            { coat: '#0f766e', hat: '#dc2626', scarf: '#fde68a', skin: '#fed7aa', size: 1 },
+            { coat: '#7e22ce', hat: '#f8fafc', scarf: '#f472b6', skin: '#8d5524', hair: '#1c1009', size: 0.95 },
+            { coat: '#ea580c', hat: '#2563eb', scarf: '#ffffff', skin: '#c68642', size: 0.72 },
+            { coat: '#be185d', hat: '#16a34a', scarf: '#fde047', skin: '#ffdbac', hair: '#b45309', size: 0.7 },
+          ],
+          folkAt: [21, 72],
+          flyer: paintSleigh,
+          trail: '#fde68a',
+          smoke: '#94a3b8',
+          mate: paintReindeer,
+          rope: '#fbbf24',
+          fluff: '#d6a77a',
+          over: paintIce,
+          under: paintPine,
+          drone: { box: [-17, -12, 34, 24], paint: paintDrone, moving: drawRotors },
+          ball: { box: [-14, -14, 58, 28], paint: paintBall },
+          gift: paintParcel,
+          drop: paintDrop,
+          powers: [
+            { text: 'Lantern shield!', paint: paintLantern },
+            { text: 'Snow globe slow-mo!', paint: paintSnowGlobe },
+            { text: 'Cocoa 2x!', paint: paintCocoa },
+          ],
+          token: { icon: '\u{1F514}', paint: paintBell },
+        };
+
         const THEMES = [
           {
             id: 'newyear',
@@ -1055,6 +1173,95 @@
             tune: TUNE_SLEIGH,
           },
           {
+            id: 'cupid',
+            from: 201,
+            to: 214,
+            greeting: "Cupid's Arrow Run! ",
+            fireworks: null,
+            star: false,
+            lights: null,
+            wreath: false,
+            folkHat: 'none',
+            gifts: ['#be185d', '#7e22ce', '#e11d48', '#c2410c', '#fff1f2'],
+            treat: { one: 'heart', many: 'hearts', paint: paintHeart },
+            meter: { name: 'Love', paint: paintArrowMeter },
+            tune: TUNE_WALTZ,
+            words: {
+              cargo: 'love letters',
+              gates: 'thorny roses',
+              mate: 'dove',
+              mates: 'doves',
+              team: 'Doves',
+              teamIcon: '\u{1F54A}\uFE0F',
+              lost: (left) => (left ? `A dove flew off! ${left} left` : 'Last dove flew off!'),
+              back: 'Your dove is back',
+              stray: 'A stray dove joins you',
+              collect: 'Catch',
+              tokens: 'rings',
+              token: 'Ring',
+            },
+            crash: {
+              ground: 'You flew into the flower bed',
+              over: 'You hit a thorny rose',
+              under: 'You hit a rose bush',
+              drone: 'You hit a storm cloud',
+              ball: 'A thorn hit you',
+            },
+            tiers: ['First Blush', 'Thorn Alley', 'Stormy Hearts', 'Swept Away', 'Head over Heels'],
+            scene: {
+              edge: '#2a0f3d',
+              sky: ['#3b1552', '#a83a78', '#f9a59a'],
+              stars: 0.45,
+              orb: { paint: paintSun, y: 312 },
+              glow: paintDuskClouds,
+              peak: ['#7b3168', '#964079', '#e7a3b9', '#fbd0d4'],
+              far: '#8d3a70',
+              village: ['#5b2150', '#d98aa6'],
+              near: ['#a84a78', '#86365f'],
+              tree: paintFarBlossom,
+              ground: ['#f9b4c8', '#b5517f'],
+              groundCover: paintFlowerBed,
+              wind: ['rgba(255,228,230,0.12)', 'rgba(255,241,242,0.65)'],
+              slow: 'rgba(251,207,232,0.14)',
+              flake: '#ffd5de',
+              flakePath: petalPath,
+            },
+            house: {
+              walls: ['#e9b99f', '#b9506c', '#8a6cb8'],
+              doors: ['#9f1239', '#4c0f2e', '#831843'],
+              cap: '#f58aa5',
+              sill: '#fda4af',
+              drift: '#3f7d4a',
+              extra: paintRoseTrim,
+            },
+            // Any one of the first two with any one of the last two: a couple, side by side
+            folk: [
+              { coat: '#be123c', scarf: '#fecdd3', skin: '#8d5524', hand: '#8d5524', hair: '#1c1009', long: true, size: 0.98 },
+              { coat: '#4338ca', scarf: '#f9a8d4', skin: '#ffdbac', hand: '#ffdbac', hair: '#92400e', size: 1.02 },
+              { coat: '#0f766e', scarf: '#fecdd3', skin: '#c68642', hand: '#c68642', hair: '#292524', size: 1.02 },
+              { coat: '#a21caf', scarf: '#ffffff', skin: '#fed7aa', hand: '#fed7aa', hair: '#b45309', long: true, size: 0.96 },
+            ],
+            folkAt: [12, 26],
+            flyer: paintCupid,
+            trail: '#fda4af',
+            smoke: '#fbcfe8',
+            mate: paintDove,
+            rope: '#fb7185',
+            fluff: '#ffffff',
+            over: paintBriar,
+            under: paintRoseBush,
+            drone: { box: [-19, -17, 38, 36], paint: paintStormCloud, moving: drawLightning },
+            ball: { box: [-20, -14, 64, 28], paint: paintThorn },
+            gift: paintHeartParcel,
+            drop: paintLetter,
+            powers: [
+              { text: 'Locket shield!', paint: paintLocket },
+              { text: 'Perfume slow-mo!', paint: paintPerfume },
+              { text: 'Chocolates 2x!', paint: paintChocolates },
+            ],
+            token: { icon: '\u{1F48D}', paint: paintRing },
+          },
+          {
             id: 'winter',
             greeting: '',
             fireworks: null,
@@ -1077,9 +1284,10 @@
           return THEMES.find((t) => !t.from || (t.from <= t.to ? md >= t.from && md <= t.to : md >= t.from || md <= t.to));
         }
 
-        // Chosen once, as the page loads, so it never changes mid-run. ?theme=<id> previews one.
+        // Chosen once, as the page loads, so it never changes mid-run. ?theme=<id> plays one on any day.
         const previewId = new URLSearchParams(window.location.search).get('theme');
-        const theme = THEMES.find((t) => t.id === previewId) || themeFor(new Date());
+        const theme = { ...SNOWY, ...(THEMES.find((t) => t.id === previewId) || themeFor(new Date())) };
+        const { words, scene } = theme;
         const meter = { name: 'Cheer', paint: paintBarMeter, ...theme.meter };
 
         /** Look-ahead scheduler: queues notes ~0.3 s ahead of the audio clock. */
@@ -1087,11 +1295,11 @@
           if (!ac || ac.state !== 'running') return;
           if (nextNoteAt < ac.currentTime) nextNoteAt = ac.currentTime + 0.05;
           while (nextNoteAt < ac.currentTime + 0.3) {
-            const { melody, bass } = theme.tune;
+            const { melody, bass, beat = 4, tick = true } = theme.tune;
             const i = noteIdx % melody.length;
             tone(melody[i], nextNoteAt, 0.22, 'triangle', 0.09, 0, musicBus);
-            if (i % 4 === 0) tone(bass[i / 4], nextNoteAt, 0.5, 'sine', 0.12, 0, musicBus);
-            if (i % 2 === 0) tone(6200, nextNoteAt, 0.04, 'square', 0.012, 0, musicBus); // sleigh-bell tick
+            if (i % beat === 0) tone(bass[i / beat], nextNoteAt, 0.5, 'sine', 0.12, 0, musicBus);
+            if (tick && i % 2 === 0) tone(6200, nextNoteAt, 0.04, 'square', 0.012, 0, musicBus); // sleigh-bell tick
             noteIdx++;
             nextNoteAt += 0.19;
           }
@@ -1583,16 +1791,16 @@
                 run.rallies++;
                 run.rallyAfter = run.passed + RALLY_COOLDOWN;
                 const v = addScore(RALLY_BONUS);
-                floatText(`Bell rally! +${v}`, b.x, b.y - 26, '#86efac');
+                floatText(`${words.token} rally! +${v}`, b.x, b.y - 26, '#86efac');
                 if (run.reindeer < REIN_START) {
                   rejoinReindeer(run);
                   run.gains.push(run.step);
                   run.rescued++;
-                  banner = { text: 'BELL RALLY!', sub: 'A stray reindeer joins the team', t: 0 };
+                  banner = { text: `${words.token.toUpperCase()} RALLY!`, sub: words.stray, t: 0 };
                   const rear = run.chain[run.chain.length - 1];
                   if (rear) burst(rear.x, rear.y, '#fde68a', 14, 3);
                 } else {
-                  banner = { text: 'BELL RALLY!', sub: 'Team is full, so bonus points instead', t: 0 };
+                  banner = { text: `${words.token.toUpperCase()} RALLY!`, sub: 'Team is full, so bonus points instead', t: 0 };
                 }
                 sfx.rescue();
                 buzz([15, 20, 15]);
@@ -1600,7 +1808,7 @@
             } else if (wx - R > b.x + BELL_R) {
               ra.failT = 1;
               run.rallyAfter = run.passed + RALLY_COOLDOWN;
-              floatText('Bell missed', b.x, b.y - 22, '#cbd5e1');
+              floatText(`${words.token} missed`, b.x, b.y - 22, '#cbd5e1');
             }
           }
           if (!run.rally && run.reindeer < REIN_START && run.passed >= run.rallyAfter) startRally(wx);
@@ -1639,8 +1847,8 @@
             startRescue(last, wx);
             if (!run.rally) run.rallyAfter = Math.max(run.rallyAfter, run.passed + RALLY_COOLDOWN);
             run.inv = REIN_INV;
-            floatText(run.reindeer ? `Reindeer ran off! ${run.reindeer} left` : 'Last reindeer ran off!', wx, run.y - 30, '#fca5a5');
-            if (last) burst(last.x, last.y, '#d6a77a', 14, 3.5);
+            floatText(words.lost(run.reindeer), wx, run.y - 30, '#fca5a5');
+            if (last) burst(last.x, last.y, theme.fluff, 14, 3.5);
             sfx.shieldPop();
             buzz([20, 30, 20]);
             shake = 8;
@@ -1711,11 +1919,11 @@
 
           // Sparkle trail (it thins out as the Cheer runs low)
           if (run.step % (run.cheer < CHEER_LOW ? 12 : 3) === 0) {
-            particles.push({ x: wx - 22, y: y + 10, vx: -0.6, vy: (Math.random() - 0.5) * 0.6, life: 26, color: run.cocoaT > 0 ? '#fdba74' : '#fde68a', r: 1.8 });
+            particles.push({ x: wx - 22, y: y + 10, vx: -0.6, vy: (Math.random() - 0.5) * 0.6, life: 26, color: run.cocoaT > 0 ? '#fdba74' : theme.trail, r: 1.8 });
           }
 
           // Ground: fatal unless shielded/invulnerable (flyStep already clamps position)
-          if (y >= GROUND - R) hitHazard('You flew into the snow');
+          if (y >= GROUND - R) hitHazard(theme.crash.ground);
           if (state !== 'play') return;
 
           // Gates: ice pillar above, pine tree below
@@ -1729,7 +1937,7 @@
               const hitIce = y - R < g.top - 4;
               const hitPine = feet > g.bot && Math.abs(wx - mid) < halfW + R * 0.5;
               if (hitIce || hitPine) {
-                hitHazard(hitIce ? 'You hit an icicle' : 'You hit a pine tree');
+                hitHazard(hitIce ? theme.crash.over : theme.crash.under);
                 if (state !== 'play') return;
               }
               let clear = y - R - g.top;
@@ -1743,7 +1951,7 @@
               const t = tierOf(run.passed, run.rules);
               if (t > run.tier) {
                 run.tier = t;
-                banner = { text: `TIER ${t + 1}`, sub: TIER_NAME[t], t: 0 };
+                banner = { text: `TIER ${t + 1}`, sub: theme.tiers[t], t: 0 };
                 sfx.power();
               }
             }
@@ -1788,7 +1996,7 @@
               const dd = Math.hypot(wx - d.x, y - d.y) - (R + 15);
               d.near = Math.min(d.near, dd);
               if (dd < 0) {
-                hitHazard('You hit a drone bot');
+                hitHazard(theme.crash.drone);
                 if (state !== 'play') return;
               }
               if (d.x < wx - 40) {
@@ -1797,7 +2005,7 @@
               }
             }
             if (chainHits(d.x, d.y, 15)) {
-              hitHazard('You hit a drone bot');
+              hitHazard(theme.crash.drone);
               if (state !== 'play') return;
             }
           }
@@ -1817,7 +2025,7 @@
               const dd = Math.hypot(wx - b.x, y - b.y) - (R + 12);
               b.near = Math.min(b.near, dd);
               if (dd < 0) {
-                hitHazard('A snowball hit you');
+                hitHazard(theme.crash.ball);
                 if (state !== 'play') return;
               }
               if (b.x < wx - 40) {
@@ -1826,7 +2034,7 @@
               }
             }
             if (chainHits(b.x, b.y, 12)) {
-              hitHazard('A snowball hit you');
+              hitHazard(theme.crash.ball);
               if (state !== 'play') return;
             }
           }
@@ -1842,7 +2050,7 @@
                 run.rescued++;
                 const v = addScore(RESCUE_BONUS);
                 floatText(`Rescued! +${v}`, r.x, r.y - 26, '#86efac');
-                banner = { text: 'RESCUED!', sub: 'Reindeer back on the team', t: 0 };
+                banner = { text: 'RESCUED!', sub: words.back, t: 0 };
                 burst(r.x, r.y, '#fde68a', 18, 3.5);
                 const rear = run.chain[run.chain.length - 1];
                 if (rear) burst(rear.x, rear.y, '#fde68a', 12, 2.5);
@@ -1880,7 +2088,7 @@
               if (kind === 'shield') run.shield = true;
               if (kind === 'slow') run.slowT = SLOW_STEPS;
               if (kind === 'cocoa') run.cocoaT = COCOA_STEPS;
-              floatText(['Lantern shield!', 'Snow globe slow-mo!', 'Cocoa 2x!'][p.k], p.x, p.y - 26, '#fde68a');
+              floatText(theme.powers[p.k].text, p.x, p.y - 26, '#fde68a');
               burst(p.x, p.y, '#fde68a', 14, 3);
               sfx.power();
               buzz(25);
@@ -2185,9 +2393,9 @@
           }
         }
 
-        /** A puff of grey smoke from the stalled sleigh. */
+        /** A puff of smoke from the stalled sleigh. */
         function puff(x, y) {
-          particles.push({ x, y, vx: -0.5 - Math.random(), vy: -0.8 - Math.random() * 0.8, life: 34, color: '#94a3b8', r: 3 + Math.random() * 4 });
+          particles.push({ x, y, vx: -0.5 - Math.random(), vy: -0.8 - Math.random() * 0.8, life: 34, color: theme.smoke, r: 3 + Math.random() * 4 });
         }
 
         function renderBests(el, fresh) {
@@ -2574,15 +2782,15 @@
         /** Sky and steady stars: the backdrop that never moves. */
         function paintSky(g) {
           const sky = g.createLinearGradient(0, 0, 0, GROUND);
-          sky.addColorStop(0, '#060a1c');
-          sky.addColorStop(0.55, '#142154');
-          sky.addColorStop(1, '#32458a');
+          sky.addColorStop(0, scene.sky[0]);
+          sky.addColorStop(0.55, scene.sky[1]);
+          sky.addColorStop(1, scene.sky[2]);
           g.fillStyle = sky;
           g.fillRect(0, 0, VW, H);
 
           g.fillStyle = '#fff';
           stars.forEach((s, i) => {
-            g.globalAlpha = i < TWINKLERS ? 0.2 : 0.35 + (i % 5) * 0.1;
+            g.globalAlpha = (i < TWINKLERS ? 0.2 : 0.35 + (i % 5) * 0.1) * scene.stars;
             g.fillRect(s.x * VW, s.y * H, s.s, s.s);
           });
           g.globalAlpha = 1;
@@ -2625,14 +2833,15 @@
 
         /** The Valley of AI mountain: twin snow-capped peaks with a V valley, centred on x 0. */
         function paintPeak(g) {
-          fillPoly(g, '#22366f', [-240, GROUND, -80, 250, -10, 360, 80, 215, 260, GROUND]);
+          const [rock, litRock, snow, litSnow] = scene.peak;
+          fillPoly(g, rock, [-240, GROUND, -80, 250, -10, 360, 80, 215, 260, GROUND]);
           // Moonlit right-hand faces
-          fillPoly(g, '#2e4688', [-80, 250, -10, 360, -34, 430, -62, 350]);
-          fillPoly(g, '#2e4688', [80, 215, 260, GROUND, 150, GROUND, 104, 330]);
-          fillPoly(g, '#b4c3e4', [-80, 250, -104, 296, -84, 286, -68, 300, -52, 293]);
-          fillPoly(g, '#b4c3e4', [80, 215, 50, 264, 72, 254, 90, 270, 112, 258]);
-          fillPoly(g, '#dbe5f7', [-80, 250, -74, 284, -68, 300, -52, 293]);
-          fillPoly(g, '#dbe5f7', [80, 215, 84, 250, 90, 270, 112, 258]);
+          fillPoly(g, litRock, [-80, 250, -10, 360, -34, 430, -62, 350]);
+          fillPoly(g, litRock, [80, 215, 260, GROUND, 150, GROUND, 104, 330]);
+          fillPoly(g, snow, [-80, 250, -104, 296, -84, 286, -68, 300, -52, 293]);
+          fillPoly(g, snow, [80, 215, 50, 264, 72, 254, 90, 270, 112, 258]);
+          fillPoly(g, litSnow, [-80, 250, -74, 284, -68, 300, -52, 293]);
+          fillPoly(g, litSnow, [80, 215, 84, 250, 90, 270, 112, 258]);
           if (!theme.star) return;
           // Guiding star above the valley
           const glow = g.createRadialGradient(-10, 318, 2, -10, 318, 26);
@@ -2652,10 +2861,10 @@
 
         /** Far hills with three sleepy villages, kept small and dim so nothing looks solid. */
         function paintFarHills(g) {
-          fillHills(g, FAR_W, 535, farHill, '#263a78');
+          fillHills(g, FAR_W, 535, farHill, scene.far);
           const r = mulberry32(25);
           for (const start of [70, 480, 860]) {
-            // Warm light on the snow around the village
+            // Warm light on the ground around the village
             g.save();
             g.translate(start + 80, farHill(start + 80) + 10);
             g.scale(1, 0.45);
@@ -2671,8 +2880,8 @@
               const church = i === 4;
               const w = church ? 13 : 12 + r() * 4;
               const h = church ? 17 : 9 + r() * 3;
-              fillPoly(g, '#17234f', [x, y, x, y - h, x + w, y - h, x + w, y]);
-              fillPoly(g, '#8fa3d1', [x - 2, y - h, x + w / 2, y - h - (church ? 18 : 6), x + w + 2, y - h]);
+              fillPoly(g, scene.village[0], [x, y, x, y - h, x + w, y - h, x + w, y]);
+              fillPoly(g, scene.village[1], [x - 2, y - h, x + w / 2, y - h - (church ? 18 : 6), x + w + 2, y - h]);
               g.fillStyle = '#fcd34d';
               g.globalAlpha = 0.8 + r() * 0.2;
               g.fillRect(x + 2, y - h + 2.5, 3.4, 4);
@@ -2682,25 +2891,30 @@
           }
         }
 
-        /** Near hills with a scatter of distant pines. */
+        /** Near hills with a scatter of distant trees. */
         function paintNearHills(g) {
           const hill = g.createLinearGradient(0, 455, 0, 560);
-          hill.addColorStop(0, '#5068ab');
-          hill.addColorStop(1, '#3f5596');
+          hill.addColorStop(0, scene.near[0]);
+          hill.addColorStop(1, scene.near[1]);
           fillHills(g, NEAR_W, 560, nearHill, hill);
           const r = mulberry32(7);
           for (let x = 12; x < NEAR_W - 30; x += 34 + r() * 60) {
             const h = 26 + r() * 20;
             const y = nearHill(x) + 8;
-            fillPoly(g, '#1e3160', [x, y - h, x + h * 0.2, y - h * 0.45, x + h * 0.12, y - h * 0.45, x + h * 0.28, y, x - h * 0.28, y, x - h * 0.12, y - h * 0.45, x - h * 0.2, y - h * 0.45]);
+            scene.tree(g, x, y, h);
           }
         }
 
-        function paintSnow(g) {
+        function paintFarPine(g, x, y, h) {
+          fillPoly(g, '#1e3160', [x, y - h, x + h * 0.2, y - h * 0.45, x + h * 0.12, y - h * 0.45, x + h * 0.28, y, x - h * 0.28, y, x - h * 0.12, y - h * 0.45, x - h * 0.2, y - h * 0.45]);
+        }
+
+        function paintGround(g) {
           const snow = g.createLinearGradient(0, GROUND - 8, 0, H);
-          snow.addColorStop(0, '#f8fbff');
-          snow.addColorStop(1, '#a9c3ee');
+          snow.addColorStop(0, scene.ground[0]);
+          snow.addColorStop(1, scene.ground[1]);
           fillHills(g, SNOW_W, H, (x) => GROUND - 2 + Math.sin((x / SNOW_W) * 25.1327) * 3, snow);
+          if (scene.groundCover) scene.groundCover(g);
         }
 
         /** Ice pillar: x 0 to GATE_W, with y 0 at the gap. Tips stop at the hit line, y -4. */
@@ -2801,6 +3015,7 @@
 
         /** House of one colour. ok: a present has landed; phase: which fairy lights are lit. */
         function paintHouse(g, hue, ok, phase) {
+          const look = theme.house;
           const w = 92;
           const chx = w * 0.68;
           // Brick chimney (behind roof) with a cap of snow
@@ -2811,12 +3026,12 @@
             g.fillRect(chx, -108 + i * 5, 14, 0.9);
             g.fillRect(chx + (i % 2 ? 4 : 9), -112 + i * 5, 0.9, 5);
           }
-          g.fillStyle = '#f8fafc';
+          g.fillStyle = look.cap;
           roundRect(chx - 2, -116, 18, 6.5, 3, g);
           g.fill();
 
           // Walls: planks, bricks or logs, shaded under the eaves
-          g.fillStyle = ['#b45309', '#9f1239', '#1d4ed8'][hue];
+          g.fillStyle = look.walls[hue];
           g.fillRect(6, -58, w - 12, 60);
           g.fillStyle = 'rgba(15,23,42,0.22)';
           if (hue === 0) {
@@ -2841,7 +3056,7 @@
 
           // Roof: slates under a thick, uneven blanket of snow
           fillPoly(g, '#334155', [-4, -56, w / 2, -98, w + 4, -56]);
-          g.fillStyle = '#f8fafc';
+          g.fillStyle = look.cap;
           g.beginPath();
           g.moveTo(-4, -56);
           g.lineTo(w / 2, -98);
@@ -2880,7 +3095,7 @@
             g.fillStyle = '#f1f5f9';
             g.fillRect(x + 8.2, -44, 1.6, 15);
             g.fillRect(x + 1, -37.5, 16, 1.6);
-            g.fillStyle = '#ffffff';
+            g.fillStyle = look.sill;
             roundRect(x - 2, -29, 22, 4, 2, g);
             g.fill();
           }
@@ -2888,7 +3103,7 @@
           // Front door, perhaps with a wreath, and a step
           g.fillStyle = '#f1f5f9';
           g.fillRect(w / 2 - 9, -32, 18, 34);
-          g.fillStyle = ['#14532d', '#14532d', '#991b1b'][hue];
+          g.fillStyle = look.doors[hue];
           g.fillRect(w / 2 - 7, -30, 14, 32);
           if (theme.wreath) {
             g.strokeStyle = hue === 2 ? '#22c55e' : '#4ade80';
@@ -2920,8 +3135,8 @@
           }
           g.globalAlpha = 1;
 
-          // Snow drifted against the walls
-          g.fillStyle = '#f1f5f9';
+          // Snow (or greenery) against the walls
+          g.fillStyle = look.drift;
           g.beginPath();
           g.moveTo(-3, 3);
           g.quadraticCurveTo(8, -8, 22, -2);
@@ -2930,15 +3145,9 @@
           g.quadraticCurveTo(w - 30, 1, w - 22, -2);
           g.quadraticCurveTo(w - 8, -8, w + 3, 3);
           g.fill();
+          if (look.extra) look.extra(g, w, ok);
         }
 
-        /** Who waves outside the houses: coat, hat, scarf, skin, hair (if long) and size. */
-        const FOLK = [
-          { coat: '#0f766e', hat: '#dc2626', scarf: '#fde68a', skin: '#fed7aa', size: 1 },
-          { coat: '#7e22ce', hat: '#f8fafc', scarf: '#f472b6', skin: '#8d5524', hair: '#1c1009', size: 0.95 },
-          { coat: '#ea580c', hat: '#2563eb', scarf: '#ffffff', skin: '#c68642', size: 0.72 },
-          { coat: '#be185d', hat: '#16a34a', scarf: '#fde047', skin: '#ffdbac', hair: '#b45309', size: 0.7 },
-        ];
         const WAVES = [-0.5, -0.1, 0.35]; // tilt of a waving arm in each pre-rendered pose
 
         /** A villager, feet at (0, 0) and about 31 tall at size 1. cheer: both arms are up. */
@@ -2951,7 +3160,7 @@
             g.fillStyle = p.coat;
             roundRect(-1.9, -10, 3.8, 11, 1.9, g);
             g.fill();
-            g.fillStyle = p.scarf; // mitten
+            g.fillStyle = p.hand || p.scarf; // mitten
             g.beginPath();
             g.arc(0, -11, 2.5, 0, 6.29);
             g.fill();
@@ -2963,7 +3172,7 @@
           roundRect(0.6, -5, 4.4, 6, 1.5, g);
           g.fill();
           arm(-1, cheer);
-          if (p.hair) {
+          if (p.hair && (p.hat || p.long)) {
             g.fillStyle = p.hair;
             roundRect(-5.4, -27, 10.8, 11, 4, g);
             g.fill();
@@ -2992,6 +3201,14 @@
           if (theme.folkHat === 'party') {
             fillPoly(g, p.hat, [-4.8, -26, 0, -35, 4.8, -26]);
             fillPoly(g, p.scarf, [-3.2, -29, -2.1, -31, 2.1, -31, 3.2, -29]);
+            return;
+          }
+          if (theme.folkHat === 'none') {
+            g.fillStyle = p.hair;
+            g.beginPath();
+            g.arc(0, -24.2, 5.2, Math.PI * 0.95, Math.PI * 0.05);
+            g.quadraticCurveTo(0, -27.5, -5.2, -23.4);
+            g.fill();
             return;
           }
           // Bobble hat
@@ -3077,24 +3294,24 @@
           const res = Math.min(scale, 2.5); // wide layers are capped to save memory
           const pines = [];
           for (let ht = PINE_STEP * 3; ht <= PINE_MAX; ht += PINE_STEP) {
-            pines[ht / PINE_STEP] = sprite(-46, 0, 92, ht + 2, scale, (g) => paintPine(g, ht));
+            pines[ht / PINE_STEP] = sprite(-46, 0, 92, ht + 2, scale, (g) => theme.under(g, ht));
           }
           art = {
             sky: sprite(0, 0, VW, H, scale, paintSky, true),
-            moon: sprite(-90, -90, 180, 180, scale, paintMoon),
+            orb: sprite(-90, -90, 180, 180, scale, scene.orb.paint),
             bursts: (theme.fireworks || []).map((color) => sprite(-BURST_R, -BURST_R, BURST_R * 2, BURST_R * 2, res, (g) => paintBurst(g, color))),
-            aurora: sprite(0, 30, AURORA_W + 2, 215, res, paintAurora),
+            glow: sprite(0, 30, AURORA_W + 2, 215, res, scene.glow),
             peak: sprite(-240, 210, 500, GROUND - 210, res, paintPeak),
             far: sprite(0, 350, FAR_W + 2, 185, res, paintFarHills),
             near: sprite(0, 415, NEAR_W + 2, 145, res, paintNearHills),
-            snow: sprite(0, GROUND - 8, SNOW_W + 2, H - GROUND + 8, res, paintSnow),
-            ice: [1, 2, 3].map((seed) => sprite(0, -ICE_H, GATE_W, ICE_H, scale, (g) => paintIce(g, seed))),
+            snow: sprite(0, GROUND - 8, SNOW_W + 2, H - GROUND + 8, res, paintGround),
+            ice: [1, 2, 3].map((seed) => sprite(0, -ICE_H, GATE_W, ICE_H, scale, (g) => theme.over(g, seed))),
             pines,
             // houses[colour][present landed][lights], folk[person][present landed][pose]
             houses: [0, 1, 2].map((hue) => [false, true].map((ok) => [0, 1].map((phase) => sprite(-5, -118, 102, 121, scale, (g) => paintHouse(g, hue, ok, phase))))),
-            folk: FOLK.map((who) => [false, true].map((cheer) => WAVES.map((tilt) => sprite(-16, -36, 32, 38, scale, (g) => paintPerson(g, who, tilt, cheer))))),
-            drone: sprite(-17, -12, 34, 24, scale, paintDrone),
-            ball: sprite(-14, -14, 58, 28, scale, paintBall),
+            folk: theme.folk.map((who) => [false, true].map((cheer) => WAVES.map((tilt) => sprite(-16, -36, 32, 38, scale, (g) => paintPerson(g, who, tilt, cheer))))),
+            drone: sprite(...theme.drone.box, scale, theme.drone.paint),
+            ball: sprite(...theme.ball.box, scale, theme.ball.paint),
           };
         }
 
@@ -3129,6 +3346,659 @@
           ctx.globalAlpha = 1;
         }
 
+        /* ---------------- Cupid's Arrow Run (Valentine's) art ---------------- */
+        const ROSE_RED = ['#7f1235', '#d11f4f', '#fb7185'];
+        const ROSE_PINK = ['#9d174d', '#ec4899', '#fbcfe8'];
+
+        /** Path of a heart centred on (x, y), reaching about `s` each way. */
+        function heartPath(g, x, y, s) {
+          g.beginPath();
+          g.moveTo(x, y + s);
+          g.bezierCurveTo(x - s * 1.55, y - s * 0.05, x - s * 0.85, y - s * 1.3, x, y - s * 0.45);
+          g.bezierCurveTo(x + s * 0.85, y - s * 1.3, x + s * 1.55, y - s * 0.05, x, y + s);
+          g.closePath();
+        }
+
+        /** An open rose of radius r: outer petals, inner petals, then a curled centre. */
+        function paintRose(g, x, y, r, [dark, mid, light]) {
+          for (const [color, reach, size, turn] of [
+            [dark, 0.45, 0.55, 0.3],
+            [mid, 0.36, 0.5, 0.9],
+          ]) {
+            g.fillStyle = color;
+            for (let i = 0; i < 5; i++) {
+              const a = turn + i * 1.2566;
+              g.beginPath();
+              g.arc(x + Math.cos(a) * r * reach, y + Math.sin(a) * r * reach, r * size, 0, 6.29);
+              g.fill();
+            }
+          }
+          g.fillStyle = light;
+          g.beginPath();
+          g.arc(x, y, r * 0.42, 0, 6.29);
+          g.fill();
+          g.strokeStyle = dark;
+          g.lineWidth = Math.max(0.8, r * 0.1);
+          g.beginPath();
+          g.arc(x + r * 0.04, y, r * 0.2, 0.4, 4.6);
+          g.moveTo(x + r * 0.5, y + r * 0.1);
+          g.arc(x, y, r * 0.5, 0.2, 2);
+          g.moveTo(x - r * 0.46, y - r * 0.3);
+          g.arc(x, y, r * 0.55, 3.7, 5.4);
+          g.stroke();
+        }
+
+        /** A pointed leaf from (x, y), `len` long, along angle a. */
+        function paintLeaf(g, x, y, len, a, color) {
+          const dx = Math.cos(a) * len;
+          const dy = Math.sin(a) * len;
+          g.fillStyle = color;
+          g.beginPath();
+          g.moveTo(x, y);
+          g.quadraticCurveTo(x + dx * 0.5 - dy * 0.4, y + dy * 0.5 + dx * 0.4, x + dx, y + dy);
+          g.quadraticCurveTo(x + dx * 0.5 + dy * 0.4, y + dy * 0.5 - dx * 0.4, x, y);
+          g.fill();
+        }
+
+        /** Hanging briar: x 0 to GATE_W, with y 0 at the gap. Roses stop at the hit line, y -4. */
+        function paintBriar(g, seed) {
+          const r = mulberry32(seed * 31);
+          const hedge = g.createLinearGradient(0, 0, GATE_W, 0);
+          hedge.addColorStop(0, '#2f7d4a');
+          hedge.addColorStop(0.45, '#1f6139');
+          hedge.addColorStop(1, '#0d3a25');
+          // Thorns fill the gate to its full width on both sides
+          for (let y = -ICE_H; y < -34; y += 22) {
+            fillPoly(g, '#e8b48c', [7, y, 0, y + 10, 7, y + 11]);
+            fillPoly(g, '#c98a68', [GATE_W - 7, y + 11, GATE_W, y + 21, GATE_W - 7, y + 22]);
+          }
+          g.fillStyle = hedge;
+          g.fillRect(5, -ICE_H, GATE_W - 10, ICE_H - 26);
+          for (let y = -ICE_H; y < -34; y += 9) {
+            for (let i = 0; i < 4; i++) paintLeaf(g, 12 + i * 12 + r() * 4, y + r() * 6, 11, r() * 6.28, r() < 0.5 ? '#3f9a5c' : '#17502f');
+          }
+          // Woven stems
+          g.lineCap = 'round';
+          for (const [phase, color] of [
+            [0, '#7c4a33'],
+            [2.1, '#5d3424'],
+            [4.2, '#8f5a3c'],
+          ]) {
+            g.strokeStyle = color;
+            g.lineWidth = 4.5;
+            g.beginPath();
+            for (let y = -ICE_H; y <= -26; y += 6) g.lineTo(32 + Math.sin(y * 0.035 + phase + seed) * 20, y);
+            g.stroke();
+          }
+          // Roses up the hedge, then the cluster that hangs into the gap
+          let side = seed % 2 ? -1 : 1;
+          for (let y = -ICE_H + 20; y < -58; y += 40 + r() * 14) {
+            paintRose(g, 32 + side * (9 + r() * 6), y, 12 + r() * 3, r() < 0.5 ? ROSE_RED : ROSE_PINK);
+            side = -side;
+          }
+          for (const a of [0.5, 1.2, 1.95, 2.65]) paintLeaf(g, 32, -28, 24, a, '#2f7d4a');
+          paintRose(g, 13, -18, 12, ROSE_PINK);
+          paintRose(g, GATE_W - 13, -18, 12, ROSE_PINK);
+          paintRose(g, 32, -21, 17, ROSE_RED);
+        }
+
+        /** Rose bush of height ht: y 0 is the topmost bud, and it widens to PINE_HW at the ground. */
+        function paintRoseBush(g, ht) {
+          const r = mulberry32(Math.round(ht));
+          const hw = (y) => (PINE_HW * y) / ht + 2;
+          // Thorns on both sides, pointing up and out to the edge of the hit box
+          for (let y = 30; y < ht - 6; y += 19) {
+            for (const d of [-1, 1]) fillPoly(g, d < 0 ? '#e8b48c' : '#c98a68', [d * hw(y) * 0.7, y + 9, d * (hw(y) + 1), y - 3, d * hw(y) * 0.7, y - 1]);
+          }
+          // Deep shade inside, with bare stems winding up through it to the top
+          fillPoly(g, '#43163a', [0, 8, hw(ht) * 0.84, ht + 2, -hw(ht) * 0.84, ht + 2]);
+          g.lineCap = 'round';
+          for (const [phase, color] of [
+            [0, '#5d3424'],
+            [3.1416, '#7c4a33'],
+            [1.6, '#96603f'],
+          ]) {
+            g.strokeStyle = color;
+            g.lineWidth = 4;
+            g.beginPath();
+            for (let y = 12; y <= ht; y += 4) g.lineTo(Math.sin(y * 0.055 + phase) * hw(y) * 0.72, y);
+            g.stroke();
+          }
+          // Blooms winding round the stems, larger toward the ground, each in a few leaves
+          let side = 1;
+          for (let y = 25; y < ht - 6; ) {
+            const w = hw(y);
+            const size = clamp(w * 0.72, 4, 17);
+            const x = side * Math.max(0, w - size - 2) * 0.75;
+            for (const turn of [0.5, 2.6, 4.4]) paintLeaf(g, x, y, size * 1.5, turn + r() * 0.5, turn > 4 ? '#4aa868' : '#2f7d4a');
+            if (w > 27) paintRose(g, x - side * (size + 11), y + 5, 9, side > 0 ? ROSE_PINK : ROSE_RED);
+            paintRose(g, x, y, size, side > 0 ? ROSE_RED : ROSE_PINK);
+            side = -side;
+            y += size * 1.7 + 3;
+          }
+          // The bud at the tip
+          g.fillStyle = ROSE_RED[1];
+          g.beginPath();
+          g.moveTo(0, 0);
+          g.quadraticCurveTo(8, 8, 4, 16);
+          g.lineTo(-4, 16);
+          g.quadraticCurveTo(-8, 8, 0, 0);
+          g.fill();
+          g.strokeStyle = ROSE_RED[2];
+          g.lineWidth = 1.4;
+          g.beginPath();
+          g.moveTo(0, 2);
+          g.quadraticCurveTo(-3, 8, 1, 13);
+          g.stroke();
+          fillPoly(g, '#37905a', [-6, 10, -3, 19, 3, 19, 6, 10, 2, 14, 0, 10, -2, 14]);
+        }
+
+        /** Low sun with a wide, soft glow. */
+        function paintSun(g) {
+          const glow = g.createRadialGradient(0, 0, 20, 0, 0, 90);
+          glow.addColorStop(0, 'rgba(255,237,213,0.75)');
+          glow.addColorStop(1, 'rgba(255,205,178,0)');
+          g.fillStyle = glow;
+          g.fillRect(-90, -90, 180, 180);
+          const sun = g.createLinearGradient(0, -38, 0, 38);
+          sun.addColorStop(0, '#fff7e0');
+          sun.addColorStop(1, '#ffc09a');
+          g.fillStyle = sun;
+          g.beginPath();
+          g.arc(0, 0, 38, 0, 6.29);
+          g.fill();
+        }
+
+        /** Thin banks of lit cloud, wrapped so the layer repeats. */
+        function paintDuskClouds(g) {
+          const r = mulberry32(14);
+          for (let i = 0; i < 13; i++) {
+            const x = r() * AURORA_W;
+            const y = 62 + r() * 150;
+            const w = 70 + r() * 90;
+            for (const at of [x - AURORA_W, x, x + AURORA_W]) {
+              g.save();
+              g.translate(at, y);
+              g.scale(1, 0.13);
+              const c = g.createRadialGradient(0, 0, 0, 0, 0, w);
+              c.addColorStop(0, 'rgba(255,214,206,0.95)');
+              c.addColorStop(1, 'rgba(255,170,190,0)');
+              g.fillStyle = c;
+              g.fillRect(-w, -w, w * 2, w * 2);
+              g.restore();
+            }
+          }
+        }
+
+        /** A distant round tree in blossom. */
+        function paintFarBlossom(g, x, y, h) {
+          g.fillStyle = '#5b2150';
+          g.fillRect(x - 1.5, y - h * 0.5, 3, h * 0.5);
+          for (const [color, dy, size] of [
+            ['#73295d', 0, 1],
+            ['#8c3a70', -0.06, 0.72],
+          ]) {
+            g.fillStyle = color;
+            g.beginPath();
+            for (const [cx, cy, cr] of [
+              [-0.2, -0.52, 0.2],
+              [0.2, -0.52, 0.2],
+              [0, -0.72, 0.25],
+            ]) {
+              g.moveTo(x + cx * h, y + (cy + dy) * h);
+              g.arc(x + cx * h, y + (cy + dy) * h, cr * h * size, 0, 6.29);
+            }
+            g.fill();
+          }
+        }
+
+        /** Flowers and fallen petals over the ground layer. */
+        function paintFlowerBed(g) {
+          const r = mulberry32(214);
+          for (let x = 4; x < SNOW_W - 6; x += 7 + r() * 9) {
+            const y = GROUND + 1 + r() * 9;
+            g.fillStyle = '#3f7d4a';
+            g.fillRect(x - 0.6, y, 1.2, 6);
+            g.fillStyle = ['#e11d48', '#ffffff', '#be185d', '#fde68a'][Math.floor(r() * 4)];
+            g.beginPath();
+            for (let i = 0; i < 4; i++) g.arc(x + Math.cos(i * 1.57) * 1.7, y + Math.sin(i * 1.57) * 1.7, 1.6, 0, 6.29);
+            g.fill();
+          }
+          for (let i = 0; i < 90; i++) {
+            g.fillStyle = i % 2 ? 'rgba(255,241,242,0.5)' : 'rgba(190,24,93,0.35)';
+            g.beginPath();
+            g.ellipse(4 + r() * (SNOW_W - 8), GROUND + 12 + r() * 34, 2.6, 1.3, r() * 3, 0, 6.29);
+            g.fill();
+          }
+        }
+
+        /** A cottage's climbing roses, and a heart on the door. */
+        function paintRoseTrim(g, w, ok) {
+          const r = mulberry32(5);
+          for (let i = 0; i < 26; i++) {
+            const t = i / 25;
+            const x = t * w;
+            const y = -58 - 34 * (1 - Math.abs(t - 0.5) * 2) + r() * 7;
+            g.fillStyle = ['#fecdd3', '#e11d48', '#3f7d4a'][i % 3];
+            g.beginPath();
+            g.arc(x, y, 1.6 + r() * 1.2, 0, 6.29);
+            g.fill();
+          }
+          for (const x of [2, 12, w - 20, w - 10, w - 1]) paintRose(g, x, -3, 4.5, x % 4 ? ROSE_PINK : ROSE_RED);
+          g.fillStyle = ok ? '#fff1f2' : '#fda4af';
+          heartPath(g, w / 2, -21, 4);
+          g.fill();
+        }
+
+        /** Storm cloud, about as big as its hit circle (radius 15). Its lightning is drawn live. */
+        function paintStormCloud(g) {
+          for (const [color, grow, dy] of [
+            ['#e9d5ff', 1.6, 0],
+            ['#3b2a5c', 0, 0],
+            ['#5b4688', -2.5, -2.5],
+          ]) {
+            g.fillStyle = color;
+            g.beginPath();
+            for (const [x, y, size] of [
+              [-9, 1, 7.5],
+              [9, 1, 7.5],
+              [-3, -5, 8.5],
+              [5, -4, 7.5],
+              [0, 3, 7],
+            ]) {
+              g.moveTo(x, y + dy);
+              g.arc(x, y + dy, size + grow, 0, 6.29);
+            }
+            g.fill();
+          }
+          // A cross little face
+          g.strokeStyle = '#fbcfe8';
+          g.lineWidth = 1.6;
+          g.lineCap = 'round';
+          g.beginPath();
+          g.moveTo(-8, -3);
+          g.lineTo(-4, -1);
+          g.moveTo(4, -1);
+          g.lineTo(8, -3);
+          g.moveTo(-2.5, 5);
+          g.quadraticCurveTo(0, 2.5, 2.5, 5);
+          g.stroke();
+          g.fillStyle = '#fbcfe8';
+          g.fillRect(-6, 0, 2, 2);
+          g.fillRect(4, 0, 2, 2);
+        }
+
+        /** A bolt under the cloud that dims and brightens, never a full flash. */
+        function drawLightning(sx, y) {
+          ctx.globalAlpha = 0.7 + 0.3 * Math.sin(idle * 0.12 + sx * 0.02);
+          fillPoly(ctx, '#fde047', [sx - 2, y + 7, sx + 5, y + 7, sx + 1.5, y + 11, sx + 5, y + 11, sx - 3, y + 19, sx - 0.5, y + 13, sx - 4.5, y + 13]);
+          ctx.globalAlpha = 1;
+        }
+
+        /** A big thorn flying point first, with streaks behind it. */
+        function paintThorn(g) {
+          g.fillStyle = 'rgba(255,241,242,0.55)';
+          g.fillRect(14, -6, 20, 2);
+          g.fillRect(16, 3, 26, 2);
+          // Hooked like a rose thorn, curving down to the point
+          g.beginPath();
+          g.moveTo(-18, 7);
+          g.quadraticCurveTo(-7, -7, 11, -12);
+          g.quadraticCurveTo(8, 0, 11, 11);
+          g.quadraticCurveTo(-4, 3, -18, 7);
+          g.closePath();
+          g.lineJoin = 'round';
+          g.strokeStyle = '#fff1f2';
+          g.lineWidth = 3;
+          g.stroke();
+          const thorn = g.createLinearGradient(-18, 0, 11, 0);
+          thorn.addColorStop(0, '#7f1235');
+          thorn.addColorStop(1, '#d98a5f');
+          g.fillStyle = thorn;
+          g.fill();
+          g.strokeStyle = 'rgba(255,241,242,0.6)';
+          g.lineWidth = 1.5;
+          g.beginPath();
+          g.moveTo(-10, 0);
+          g.quadraticCurveTo(-3, -5, 6, -7.5);
+          g.stroke();
+        }
+
+        /** Cupid, flying flat out with a heart-tipped arrow on the string. */
+        function paintCupid() {
+          const beat = Math.sin(idle * 0.35);
+          const wing = (x, y, size, color) => {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(-0.55 + beat * 0.45);
+            ctx.scale(size, size);
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(2, 2);
+            ctx.quadraticCurveTo(-1, -20, -19, -19);
+            ctx.quadraticCurveTo(-15, -14, -17, -12);
+            ctx.quadraticCurveTo(-12, -9, -13, -6);
+            ctx.quadraticCurveTo(-8, -4, -8, 0);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+          };
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          wing(1, -3, 0.9, '#f9c6d3');
+          // Legs trailing behind
+          ctx.strokeStyle = '#d9976a';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(-9, 4);
+          ctx.lineTo(-22, 3);
+          ctx.stroke();
+          ctx.strokeStyle = '#eab38a';
+          ctx.beginPath();
+          ctx.moveTo(-8, 6);
+          ctx.lineTo(-16, 10);
+          ctx.lineTo(-23, 9);
+          ctx.stroke();
+          // White tunic with a rose sash
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.moveTo(8, -7);
+          ctx.quadraticCurveTo(13, 2, 5, 7);
+          ctx.quadraticCurveTo(-5, 12, -14, 9);
+          ctx.quadraticCurveTo(-13, 3, -14, -1);
+          ctx.quadraticCurveTo(-3, -4, 8, -7);
+          ctx.fill();
+          ctx.strokeStyle = '#e11d48';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(-5, -4);
+          ctx.quadraticCurveTo(-1, 3, -4, 9);
+          ctx.stroke();
+          wing(-1, -4, 1, '#ffffff');
+          // Bow, string and arrow
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(17, -13);
+          ctx.quadraticCurveTo(29, 0, 17, 13);
+          ctx.stroke();
+          ctx.strokeStyle = '#fff1f2';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(17, -13);
+          ctx.lineTo(11, 0);
+          ctx.lineTo(17, 13);
+          ctx.stroke();
+          ctx.strokeStyle = '#7f1235';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(11, 0);
+          ctx.lineTo(27, 0);
+          ctx.stroke();
+          ctx.save();
+          ctx.translate(28, 0);
+          ctx.rotate(-Math.PI / 2); // the heart's point leads
+          ctx.fillStyle = '#e11d48';
+          heartPath(ctx, 0, 0, 4.5);
+          ctx.fill();
+          ctx.restore();
+          // Arms
+          ctx.strokeStyle = '#eab38a';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(5, -2);
+          ctx.lineTo(21, 1);
+          ctx.moveTo(4, 1);
+          ctx.lineTo(11, 1);
+          ctx.stroke();
+          // Head and golden curls
+          ctx.fillStyle = '#eab38a';
+          ctx.beginPath();
+          ctx.arc(9, -14, 6.8, 0, 6.29);
+          ctx.fill();
+          ctx.fillStyle = '#f6b93b';
+          ctx.beginPath();
+          for (const [x, y, size] of [
+            [3, -13, 3.2],
+            [3.5, -17, 3.4],
+            [7, -20, 3.6],
+            [11, -20, 3.2],
+            [14, -18, 2.4],
+          ]) {
+            ctx.moveTo(x, y);
+            ctx.arc(x, y, size, 0, 6.29);
+          }
+          ctx.fill();
+          ctx.fillStyle = '#3b1552';
+          ctx.fillRect(11.5, -15.5, 1.7, 2.2);
+          ctx.fillStyle = 'rgba(225,29,72,0.5)';
+          ctx.beginPath();
+          ctx.arc(10, -11, 1.7, 0, 6.29);
+          ctx.fill();
+        }
+
+        /** A dove flying right, centred on (x, y). `phase` offsets its wing beat. */
+        function paintDove(x, y, phase, alpha, tilt) {
+          const beat = Math.sin(idle * 0.3 + phase);
+          ctx.save();
+          ctx.translate(x, y - beat * 1.2);
+          ctx.rotate(tilt);
+          ctx.globalAlpha = alpha;
+          const wing = (color, lift, dx) => {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(5 + dx, -2);
+            ctx.quadraticCurveTo(1 + dx, -4 - lift * 9, -8 + dx, -2 - lift * 15);
+            ctx.quadraticCurveTo(-9 + dx, -2 - lift * 7, -6 + dx, 1);
+            ctx.closePath();
+            ctx.fill();
+          };
+          wing('#d7bccb', beat * 0.9 + 0.25, 3);
+          // Tail fan, body and head
+          fillPoly(ctx, '#f3dfe6', [-8, -1, -19, -5, -20, 0, -18, 4, -8, 3]);
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.ellipse(0, 1, 11.5, 5.8, -0.1, 0, 6.29);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(11, -4, 4.4, 0, 6.29);
+          ctx.fill();
+          fillPoly(ctx, '#f59e0b', [14.8, -5.4, 19.5, -3.4, 14.8, -2.2]);
+          ctx.fillStyle = '#3b1552';
+          ctx.fillRect(11.6, -5.6, 1.7, 1.7);
+          // Ribbon round its neck
+          ctx.strokeStyle = '#e11d48';
+          ctx.lineWidth = 2;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(6.5, -3.5);
+          ctx.lineTo(9.5, 1);
+          ctx.stroke();
+          wing('#fdf2f6', beat * 0.9 + 0.15, 0);
+          ctx.restore();
+        }
+
+        /** A gold ring with a pink stone, swinging by `swing` radians. */
+        function paintRing(x, y, swing, alpha, dull) {
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.translate(x, y);
+          ctx.rotate(swing);
+          ctx.lineWidth = 6;
+          ctx.strokeStyle = dull ? '#334155' : '#92400e';
+          ctx.beginPath();
+          ctx.arc(0, 3, 9, 0, 6.29);
+          ctx.stroke();
+          ctx.lineWidth = 3.8;
+          ctx.strokeStyle = dull ? '#94a3b8' : '#fcd34d';
+          ctx.stroke();
+          fillPoly(ctx, dull ? '#64748b' : '#be185d', [-7.5, -11, -4, -15, 4, -15, 7.5, -11, 0, -3]);
+          fillPoly(ctx, dull ? '#cbd5e1' : '#fbcfe8', [-4, -11, -2.5, -14, 2.5, -14, 4, -11, 0, -5]);
+          ctx.restore();
+        }
+
+        /** Love pickup: a glossy heart. */
+        function paintHeart(x, y) {
+          heartPath(ctx, x, y, 14 + Math.sin(idle * 0.15) * 0.8);
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = '#fff1f2';
+          ctx.stroke();
+          ctx.fillStyle = '#e11d48';
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.65)';
+          ctx.beginPath();
+          ctx.ellipse(x - 6.5, y - 5.5, 2.4, 4, 0.6, 0, 6.29);
+          ctx.fill();
+        }
+
+        /** A ribboned box with a heart on the lid. */
+        function paintHeartParcel(x, y, color, ribbon) {
+          ctx.fillStyle = color;
+          roundRect(x - 11, y - 9, 22, 19, 3);
+          ctx.fill();
+          ctx.fillStyle = ribbon;
+          ctx.fillRect(x - 11, y - 1, 22, 3.5);
+          ctx.fillRect(x - 1.75, y - 9, 3.5, 19);
+          heartPath(ctx, x, y - 10, 7);
+          ctx.fill();
+          ctx.fillStyle = color;
+          heartPath(ctx, x, y - 10, 4);
+          ctx.fill();
+        }
+
+        /** A falling love letter: an envelope sealed with a heart. */
+        function paintLetter(x, y, r) {
+          ctx.fillStyle = '#fff7ed';
+          ctx.fillRect(x - r * 1.5, y - r, r * 3, r * 2);
+          ctx.strokeStyle = '#be7c8d';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x - r * 1.5, y - r);
+          ctx.lineTo(x, y + r * 0.2);
+          ctx.lineTo(x + r * 1.5, y - r);
+          ctx.stroke();
+          ctx.fillStyle = '#e11d48';
+          heartPath(ctx, x, y + r * 0.1, r * 0.5);
+          ctx.fill();
+        }
+
+        function paintLocket(x, y) {
+          ctx.strokeStyle = '#fcd34d';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(x - 9, y - 11);
+          ctx.quadraticCurveTo(x, y + 1, x + 9, y - 11);
+          ctx.stroke();
+          ctx.fillStyle = '#f59e0b';
+          heartPath(ctx, x, y + 2, 9);
+          ctx.fill();
+          ctx.fillStyle = '#fef08a';
+          heartPath(ctx, x, y + 1.5, 5);
+          ctx.fill();
+        }
+
+        function paintPerfume(x, y) {
+          ctx.fillStyle = '#f9a8d4';
+          roundRect(x - 8, y - 3, 16, 13, 5);
+          ctx.fill();
+          ctx.fillStyle = '#db2777';
+          ctx.fillRect(x - 6, y + 3, 12, 4.5);
+          ctx.fillStyle = '#fcd34d';
+          ctx.fillRect(x - 2.5, y - 8, 5, 5);
+          // Spray
+          ctx.fillStyle = '#fff1f2';
+          ctx.beginPath();
+          for (const [dx, dy] of [
+            [7, -7],
+            [11, -10],
+            [11, -5],
+          ]) {
+            ctx.moveTo(x + dx, y + dy);
+            ctx.arc(x + dx, y + dy, 1.4, 0, 6.29);
+          }
+          ctx.fill();
+        }
+
+        function paintChocolates(x, y) {
+          ctx.fillStyle = '#e11d48';
+          heartPath(ctx, x, y + 1, 12);
+          ctx.fill();
+          ctx.fillStyle = '#7c2d12';
+          ctx.beginPath();
+          for (const [dx, dy] of [
+            [-5, -3],
+            [5, -3],
+            [0, 3],
+          ]) {
+            ctx.moveTo(x + dx, y + dy);
+            ctx.arc(x + dx, y + dy, 3, 0, 6.29);
+          }
+          ctx.fill();
+          ctx.fillStyle = '#fed7aa';
+          for (const [dx, dy] of [
+            [-5, -3],
+            [5, -3],
+            [0, 3],
+          ])
+            ctx.fillRect(x + dx - 1.6, y + dy - 0.6, 3.2, 1.2);
+        }
+
+        /** Petal tumbling through the air. `v` is its own fall speed, used to vary the spin. */
+        function petalPath(x, y, r, v) {
+          ctx.ellipse(x, y, r * 2, r * 1.05, idle * 0.025 * (v - 0.4) + v * 20, 0, 6.29);
+        }
+
+        /** Valentine's: Cupid's arrow. The shaft shortens as love runs out, its heart leading. */
+        function paintArrowMeter(m) {
+          const fill = (m.end - m.x) * m.share;
+          const tip = m.x + fill;
+          meterLine(m, m.x, m.end);
+          m.outline();
+          // Feathers at the back end
+          for (const [grow, color] of [
+            [2, '#1e293b'],
+            [0, '#fda4af'],
+          ]) {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 3.2 + grow * 2;
+            ctx.beginPath();
+            for (let i = 0; i < 3; i++) {
+              const fx = m.x - 2 - i * 5;
+              ctx.moveTo(fx - 6, m.y - 8);
+              ctx.lineTo(fx, m.y);
+              ctx.lineTo(fx - 6, m.y + 8);
+            }
+            ctx.stroke();
+          }
+          if (fill <= 0.5) return;
+          meterLine(m, m.x, tip);
+          ctx.lineWidth = 11;
+          ctx.strokeStyle = m.alarm ? '#fb7185' : '#e11d48';
+          ctx.stroke();
+          // Pink bands wound round the shaft
+          ctx.beginPath();
+          for (let at = m.x + 4; at + 7 < tip; at += 18) {
+            ctx.moveTo(at, m.y + 4);
+            ctx.lineTo(at + 7, m.y - 4);
+          }
+          ctx.lineWidth = 3.5;
+          ctx.strokeStyle = '#fda4af';
+          ctx.stroke();
+          // Heart-shaped head
+          ctx.save();
+          ctx.translate(tip, m.y);
+          ctx.rotate(-Math.PI / 2);
+          heartPath(ctx, 0, 0, 11);
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = '#fff1f2';
+          ctx.stroke();
+          ctx.fillStyle = m.alarm ? '#fb7185' : '#e11d48';
+          ctx.fill();
+          ctx.restore();
+        }
+
         function drawBackground(scroll) {
           ctx.drawImage(art.sky.img, 0, 0, VW, H);
 
@@ -3136,16 +4006,16 @@
           ctx.fillStyle = '#fff';
           for (let i = 0; i < TWINKLERS; i++) {
             const s = stars[i];
-            ctx.globalAlpha = 0.4 + 0.4 * Math.sin(idle * 0.03 + s.tw);
+            ctx.globalAlpha = (0.4 + 0.4 * Math.sin(idle * 0.03 + s.tw)) * scene.stars;
             ctx.fillRect(s.x * VW, s.y * H, s.s, s.s);
           }
 
-          // Aurora: drifts and breathes on real time, so it is slow on any screen
+          // Aurora (or clouds): drifts and breathes on real time, so it is slow on any screen
           ctx.globalAlpha = 0.34 + 0.1 * Math.sin(lastT * 0.0004);
-          stampLayer(art.aurora, AURORA_W, lastT * 0.006);
+          stampLayer(art.glow, AURORA_W, lastT * 0.006);
           ctx.globalAlpha = 1;
           if (theme.fireworks) drawFireworks();
-          stamp(art.moon, VW * 0.78, 92);
+          stamp(art.orb, VW * 0.78, scene.orb.y);
 
           // The peak slides a little to the left over a run but never leaves the screen
           stamp(art.peak, VW * (0.62 - 0.24 * Math.min(1, scroll / 15000)), 0);
@@ -3166,7 +4036,7 @@
         function drawHouse(h, sx) {
           const ok = h.ok ? 1 : 0;
           stamp(art.houses[h.hue][ok][Math.floor(lastT / 700) % 2], sx, GROUND);
-          // A grown-up and a child wave from the front step, and jump for joy at a present.
+          // Two people wave from the front step, and jump for joy at a present.
           // They stand inside the house's solid area, so they are never an extra hazard.
           const pick = Math.floor(h.x / 7) % 4;
           for (let i = 0; i < 2; i++) {
@@ -3174,7 +4044,7 @@
             const beat = lastT / (ok ? 90 : 150) + i * 1.7;
             const pose = Math.round(1 + Math.sin(beat));
             const hop = ok ? Math.abs(Math.sin(beat * 0.6)) * 5 : 0;
-            stamp(art.folk[who][ok][pose], sx + ((pick >> 1) ^ i ? 72 : 21), GROUND + 2 - hop);
+            stamp(art.folk[who][ok][pose], sx + theme.folkAt[(pick >> 1) ^ i], GROUND + 2 - hop);
           }
           if (!h.done) {
             // Bobbing arrow marking the drop target
@@ -3191,10 +4061,15 @@
 
         function drawGift(g, sx) {
           const y = g.y + Math.sin(idle * 0.08 + g.x) * 3;
-          ctx.fillStyle = theme.gifts[g.hue];
+          theme.gift(sx, y, theme.gifts[g.hue], theme.gifts[4]);
+        }
+
+        /** A wrapped box with a bow. */
+        function paintParcel(sx, y, color, ribbon) {
+          ctx.fillStyle = color;
           roundRect(sx - 11, y - 9, 22, 19, 3);
           ctx.fill();
-          ctx.fillStyle = theme.gifts[4];
+          ctx.fillStyle = ribbon;
           ctx.fillRect(sx - 2, y - 9, 4, 19);
           ctx.fillRect(sx - 11, y - 2, 22, 4);
           ctx.beginPath();
@@ -3217,51 +4092,54 @@
           ctx.strokeStyle = '#fde68a';
           ctx.lineWidth = 2.5;
           ctx.stroke();
-          if (p.k === 0) {
-            // Lantern
-            ctx.fillStyle = '#f59e0b';
-            roundRect(sx - 6, y - 6, 12, 14, 3);
-            ctx.fill();
-            ctx.fillStyle = '#fef08a';
-            ctx.fillRect(sx - 3, y - 3, 6, 8);
-            ctx.strokeStyle = '#fde68a';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(sx, y - 7, 5, Math.PI, 0);
-            ctx.stroke();
-          } else if (p.k === 1) {
-            // Snow globe
-            ctx.fillStyle = '#bae6fd';
-            ctx.beginPath();
-            ctx.arc(sx, y - 2, 9, 0, 6.29);
-            ctx.fill();
-            ctx.fillStyle = '#fff';
-            ctx.fillRect(sx - 4, y - 5, 2, 2);
-            ctx.fillRect(sx + 2, y - 1, 2, 2);
-            ctx.fillRect(sx - 1, y + 2, 2, 2);
-            ctx.fillStyle = '#b45309';
-            ctx.fillRect(sx - 8, y + 6, 16, 5);
-          } else {
-            // Cocoa mug
-            ctx.fillStyle = '#f8fafc';
-            roundRect(sx - 7, y - 4, 13, 13, 3);
-            ctx.fill();
-            ctx.strokeStyle = '#f8fafc';
-            ctx.lineWidth = 2.5;
-            ctx.beginPath();
-            ctx.arc(sx + 7, y + 2, 4, -1.4, 1.4);
-            ctx.stroke();
-            ctx.fillStyle = '#7c2d12';
-            ctx.fillRect(sx - 5, y - 3, 9, 3);
-            ctx.strokeStyle = '#e2e8f0';
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.moveTo(sx - 3, y - 7);
-            ctx.quadraticCurveTo(sx - 6, y - 10, sx - 3, y - 13);
-            ctx.moveTo(sx + 2, y - 7);
-            ctx.quadraticCurveTo(sx - 1, y - 10, sx + 2, y - 13);
-            ctx.stroke();
-          }
+          theme.powers[p.k].paint(sx, y);
+        }
+
+        function paintLantern(sx, y) {
+          ctx.fillStyle = '#f59e0b';
+          roundRect(sx - 6, y - 6, 12, 14, 3);
+          ctx.fill();
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(sx - 3, y - 3, 6, 8);
+          ctx.strokeStyle = '#fde68a';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(sx, y - 7, 5, Math.PI, 0);
+          ctx.stroke();
+        }
+
+        function paintSnowGlobe(sx, y) {
+          ctx.fillStyle = '#bae6fd';
+          ctx.beginPath();
+          ctx.arc(sx, y - 2, 9, 0, 6.29);
+          ctx.fill();
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(sx - 4, y - 5, 2, 2);
+          ctx.fillRect(sx + 2, y - 1, 2, 2);
+          ctx.fillRect(sx - 1, y + 2, 2, 2);
+          ctx.fillStyle = '#b45309';
+          ctx.fillRect(sx - 8, y + 6, 16, 5);
+        }
+
+        function paintCocoa(sx, y) {
+          ctx.fillStyle = '#f8fafc';
+          roundRect(sx - 7, y - 4, 13, 13, 3);
+          ctx.fill();
+          ctx.strokeStyle = '#f8fafc';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(sx + 7, y + 2, 4, -1.4, 1.4);
+          ctx.stroke();
+          ctx.fillStyle = '#7c2d12';
+          ctx.fillRect(sx - 5, y - 3, 9, 3);
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(sx - 3, y - 7);
+          ctx.quadraticCurveTo(sx - 6, y - 10, sx - 3, y - 13);
+          ctx.moveTo(sx + 2, y - 7);
+          ctx.quadraticCurveTo(sx - 1, y - 10, sx + 2, y - 13);
+          ctx.stroke();
         }
 
         /** Path of a candy cane: hook tip, over the top, then down the stem. */
@@ -3541,7 +4419,11 @@
         function drawDrone(d, sx) {
           const y = d.y === undefined ? d.y0 : d.y;
           stamp(art.drone, sx, y);
-          // Spinning rotors
+          theme.drone.moving(sx, y);
+        }
+
+        /** The drone's spinning rotors. */
+        function drawRotors(sx, y) {
           const rw = 9 * Math.abs(Math.sin(idle * 0.9));
           ctx.fillStyle = '#cbd5e1';
           ctx.fillRect(sx - 15 - rw, y - 13, rw * 2, 3);
@@ -3553,9 +4435,9 @@
         }
 
         function drawWind(w, sx0, sx1) {
-          ctx.fillStyle = 'rgba(186,230,253,0.10)';
+          ctx.fillStyle = scene.wind[0];
           ctx.fillRect(sx0, 0, sx1 - sx0, GROUND);
-          ctx.strokeStyle = 'rgba(224,242,254,0.6)';
+          ctx.strokeStyle = scene.wind[1];
           ctx.lineWidth = 3;
           ctx.lineCap = 'round';
           const dir = w.f < 0 ? -1 : 1;
@@ -3574,12 +4456,27 @@
           ctx.lineCap = 'butt';
         }
 
-        /** The sleigh and its rider, centred on (x, y) and tilted with its velocity. */
-        function drawSleigh(x, y, tilt, alpha, shield) {
+        /** The player, centred on (x, y) and tilted with its velocity. */
+        function drawFlyer(x, y, tilt, alpha, shield) {
           ctx.save();
           ctx.translate(x, y);
           ctx.rotate(tilt);
           ctx.globalAlpha = alpha;
+          theme.flyer();
+          if (shield) {
+            ctx.strokeStyle = 'rgba(253,230,138,0.9)';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(0, -4, 30 + Math.sin(idle * 0.2) * 1.5, 0, 6.29);
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(253,230,138,0.14)';
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        /** The sleigh and its rider. */
+        function paintSleigh() {
           const { sleigh, rider } = theme;
           // Runner
           ctx.strokeStyle = sleigh.metal;
@@ -3660,20 +4557,10 @@
           ctx.moveTo(-18, 4);
           ctx.lineTo(18, 4);
           ctx.stroke();
-          if (shield) {
-            ctx.strokeStyle = 'rgba(253,230,138,0.9)';
-            ctx.lineWidth = 2.5;
-            ctx.beginPath();
-            ctx.arc(0, -4, 30 + Math.sin(idle * 0.2) * 1.5, 0, 6.29);
-            ctx.stroke();
-            ctx.fillStyle = 'rgba(253,230,138,0.14)';
-            ctx.fill();
-          }
-          ctx.restore();
         }
 
         /** A galloping reindeer facing right, centred on (x, y). `phase` offsets its stride. */
-        function drawReindeer(x, y, phase, alpha, tilt) {
+        function paintReindeer(x, y, phase, alpha, tilt) {
           const stride = Math.sin(idle * 0.4 + phase);
           ctx.save();
           ctx.translate(x, y + stride * 1.5);
@@ -3749,14 +4636,14 @@
         }
 
         /**
-         * A sleigh's reindeer chain: a gold rope from the sleigh's back through each
+         * A sleigh's reindeer chain: a rope from the sleigh's back through each
          * reindeer, then the reindeer themselves (rearmost first so nearer ones overlap).
          */
         function drawChain(sleighX, sleighY, pts, alpha, bob) {
           if (!pts.length) return;
           ctx.save();
           ctx.globalAlpha = alpha * 0.85;
-          ctx.strokeStyle = '#fbbf24';
+          ctx.strokeStyle = theme.rope;
           ctx.lineWidth = 1.5;
           ctx.beginPath();
           ctx.moveTo(sleighX - REIN_HITCH_X, sleighY + REIN_HITCH_Y);
@@ -3766,12 +4653,12 @@
           for (let k = pts.length - 1; k >= 0; k--) {
             const p = pts[k];
             const tilt = p.dx ? clamp(Math.atan2(p.dy, p.dx), -0.6, 0.6) : 0;
-            drawReindeer(p.sx, p.y + bob(k), k * 1.7, alpha, tilt);
+            theme.mate(p.sx, p.y + bob(k), k * 1.7, alpha, tilt);
           }
         }
 
         /** A golden sleigh bell (drawn with paths, not a glyph), swinging by `swing` radians. */
-        function drawBell(x, y, swing, alpha, dull) {
+        function paintBell(x, y, swing, alpha, dull) {
           ctx.save();
           ctx.globalAlpha = alpha;
           ctx.translate(x, y);
@@ -3839,6 +4726,15 @@
           drawText(text, clamp(x, half, VW - half), y, size * fit, color);
         }
 
+        /** A falling delivery. Its colour is already set; `r` is half its width. */
+        function paintDrop(x, y, r) {
+          ctx.fillRect(x - r, y - r, r * 2, r * 2);
+        }
+
+        function snowflakePath(x, y, r) {
+          ctx.arc(x, y, r, 0, 6.29);
+        }
+
         function draw() {
           ctx.setTransform(scale, 0, 0, scale, 0, 0);
           const c = run.course;
@@ -3900,7 +4796,7 @@
             ctx.globalAlpha = clamp(p.life / 20, 0, 1);
             ctx.fillStyle = p.color;
             const sx = toScreen(p.x);
-            if (p.box) ctx.fillRect(sx - p.r, p.y - p.r, p.r * 2, p.r * 2);
+            if (p.box) theme.drop(sx, p.y, p.r);
             else {
               ctx.beginPath();
               ctx.arc(sx, p.y, p.r, 0, 6.29);
@@ -3918,7 +4814,7 @@
             const gx = toScreen(gh.dist + SX);
             if (gx > -60 && gx < VW + 160) {
               drawChain(gx, gh.y, onScreen(gh.chain), 0.32, noBob);
-              drawSleigh(gx, gh.y, clamp(gh.vy * 0.05, -0.5, 0.7), 0.38, false);
+              drawFlyer(gx, gh.y, clamp(gh.vy * 0.05, -0.5, 0.7), 0.38, false);
               drawText(gh.name, gx, gh.y - 38, 11, '#bfdbfe');
             }
           }
@@ -3949,7 +4845,7 @@
               ctx.save();
               ctx.translate(rx, ry + (p >= 1 ? Math.sin(idle * 0.12) * 2 : 0));
               if (p >= 1) ctx.scale(-1, 1);
-              drawReindeer(0, 0, 0.9, 1, 0);
+              theme.mate(0, 0, 0.9, 1, 0);
               ctx.restore();
             }
           }
@@ -3979,7 +4875,7 @@
                 ctx.arc(bx, b.y, R + BELL_R - 4 + pulse * 3, 0, 6.29);
                 ctx.stroke();
               }
-              drawBell(bx, b.y + Math.sin(idle * 0.1 + b.x) * 2, Math.sin(idle * 0.12 + i) * 0.25, fade * (i === 0 ? 1 : 0.8), ra.failT > 0);
+              theme.token.paint(bx, b.y + Math.sin(idle * 0.1 + b.x) * 2, Math.sin(idle * 0.12 + i) * 0.25, fade * (i === 0 ? 1 : 0.8), ra.failT > 0);
             });
             const nb = ra.failT > 0 ? null : ra.bells[ra.next];
             if (nb && toScreen(nb.x) > VW + 20) drawEdgeArrow(nb.y);
@@ -3990,7 +4886,7 @@
             ctx.save();
             ctx.translate(toScreen(f.x), f.y);
             ctx.rotate(f.spin);
-            drawReindeer(0, 0, 0, clamp(1 - f.t / 60, 0, 1) * (f.ghostly ? 0.35 : 1), 0);
+            theme.mate(0, 0, 0, clamp(1 - f.t / 60, 0, 1) * (f.ghostly ? 0.35 : 1), 0);
             ctx.restore();
           }
 
@@ -3998,7 +4894,7 @@
           if (state === 'ready') {
             const bobY = (k) => Math.sin(idle * 0.08 - (k + 1) * 0.45) * 8;
             drawChain(camX, 300 + bobY(-1), onScreen(run.chain), 1, bobY);
-            drawSleigh(camX, 300 + Math.sin(idle * 0.08) * 8, -0.05, 1, false);
+            drawFlyer(camX, 300 + Math.sin(idle * 0.08) * 8, -0.05, 1, false);
             drawText('TAP TO FLY', VW / 2, 200, 30, '#ffffff');
             drawText('or press Space', VW / 2, 228, 15, '#cbd5e1');
             const label = run.mode === 'daily' ? 'Daily Challenge' : run.mode === 'race' ? 'Ghost Race' : 'Free Flight';
@@ -4006,23 +4902,23 @@
           } else if (state === 'play') {
             const blink = run.inv > 0 && Math.floor(run.inv / 5) % 2 === 0;
             drawChain(camX, run.y, onScreen(run.chain), blink ? 0.35 : 1, noBob);
-            drawSleigh(camX, run.y, clamp(run.vy * 0.05, -0.5, 0.7), blink ? 0.35 : 1, run.shield);
+            drawFlyer(camX, run.y, clamp(run.vy * 0.05, -0.5, 0.7), blink ? 0.35 : 1, run.shield);
           } else if (state === 'dead' && run.fall) {
             const f = run.fall;
             if (f.phase === 'stall') {
               // Nose up, shuddering after each cough
               const jolt = Math.sin(f.t * 0.05) * 5 * (1 - (((f.t + 230) % 330) / 330));
               drawChain(camX, run.y + jolt, onScreen(run.chain), 1, (k) => jolt * (0.7 - k * 0.2));
-              drawSleigh(camX, run.y + jolt, -0.3 * Math.min(1, f.t / 400) + jolt * 0.02, 1, false);
+              drawFlyer(camX, run.y + jolt, -0.3 * Math.min(1, f.t / 400) + jolt * 0.02, 1, false);
             } else {
               const landed = f.phase !== 'drop';
-              drawSleigh(camX, run.y, landed ? 2.4 : run.deadSpin - 0.3, 1, false);
+              drawFlyer(camX, run.y, landed ? 2.4 : run.deadSpin - 0.3, 1, false);
             }
           } else if (state === 'dead') {
             run.deadSpin += 0.18;
             run.vy = Math.min(12, run.vy + 0.5);
             run.y = Math.min(GROUND - 8, run.y + run.vy);
-            drawSleigh(camX, run.y, run.y >= GROUND - 8 ? 2.4 : run.deadSpin, 1, false);
+            drawFlyer(camX, run.y, run.y >= GROUND - 8 ? 2.4 : run.deadSpin, 1, false);
           }
 
           // Floating score text
@@ -4034,16 +4930,16 @@
 
           // Slow-mo tint
           if (state === 'play' && run.slowT > 0) {
-            ctx.fillStyle = 'rgba(125,211,252,0.12)';
+            ctx.fillStyle = scene.slow;
             ctx.fillRect(0, 0, VW, H);
           }
 
-          // Snowfall (screen space)
-          ctx.fillStyle = '#fff';
+          // Snowfall or petals (screen space)
+          ctx.fillStyle = scene.flake;
           for (const f of flakes) {
             ctx.globalAlpha = 0.35 + f.d * 0.5;
             ctx.beginPath();
-            ctx.arc(f.x * (VW + 40) - 20, f.y * H, f.r * f.d, 0, 6.29);
+            scene.flakePath(f.x * (VW + 40) - 20, f.y * H, f.r * f.d, f.v);
             ctx.fill();
           }
           ctx.globalAlpha = 1;
@@ -4105,8 +5001,8 @@
           $('multBar').style.width = run.mult > 1 ? `${(run.multT / MULT_HOLD) * 100}%` : '0';
           $('tierPill').textContent = `Tier ${run.tier + 1}`;
           const dp = $('deerPill');
-          dp.textContent = `\u{1F98C} \u00d7${run.reindeer}`;
-          dp.setAttribute('aria-label', `Reindeer: ${run.reindeer}`);
+          dp.textContent = `${words.teamIcon} \u00d7${run.reindeer}`;
+          dp.setAttribute('aria-label', `${words.team}: ${run.reindeer}`);
           dp.classList.toggle('out', run.reindeer === 0);
           const bp = $('bellPill');
           const ra = run.rally;
@@ -4120,10 +5016,10 @@
                 const el = document.createElement('i');
                 if (b.got) el.className = 'got';
                 else if (ra.failT > 0 && i === ra.next) el.className = 'miss';
-                el.textContent = '\u{1F514}';
+                el.textContent = theme.token.icon;
                 bp.append(el);
               });
-              bp.setAttribute('aria-label', `Bell rally: ${ra.next} of ${ra.bells.length}${ra.failT > 0 ? ', missed' : ''}`);
+              bp.setAttribute('aria-label', `${words.token} rally: ${ra.next} of ${ra.bells.length}${ra.failT > 0 ? ', missed' : ''}`);
             }
           }
           if (run.ghost && run.ghost.timeline) {
@@ -4264,6 +5160,8 @@
 
         /* ---------------- Init ---------------- */
         $('greeting').textContent = theme.greeting;
+        for (const el of document.querySelectorAll('[data-word]')) el.textContent = words[el.dataset.word];
+        $('wrap').style.background = scene.edge;
         $('treatName').textContent = theme.treat.many;
         $('meterName').textContent = meter.name;
         applySound();
