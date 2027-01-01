@@ -611,7 +611,8 @@
        * - The simulation runs on a fixed 60 Hz step in a logical 600-unit-tall world, so
        *   physics are identical on every screen size and refresh rate.
        * - Courses come from a seeded PRNG. The Daily Challenge seed is derived from the
-       *   UTC date, so every player flies the same course that day.
+       *   player's local date, so it changes at their midnight and everyone flies the same
+       *   course for a given date.
        * - Because the sim is deterministic, a run can be replayed from just its seed and
        *   the step numbers of each tap. That replay is packed into a "challenge link"
        *   (URL hash) and shown to the recipient as a ghost sleigh. No server is involved.
@@ -710,6 +711,7 @@
         /* ---------------- Small utilities ---------------- */
         const $ = (id) => document.getElementById(id);
         const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+        const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
         /** Seeded PRNG (mulberry32). Returns a function yielding floats in [0, 1). */
         function mulberry32(seed) {
@@ -733,12 +735,14 @@
           return h >>> 0;
         }
 
-        /** Period keys (UTC) for the personal-best boards. */
+        /** Period keys (the player's local date) for the personal-best boards. */
         function periodKeys() {
-          const d = new Date();
+          const now = new Date();
+          // Local calendar date held as a UTC date, so the date sums below ignore clock changes
+          const d = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
           const day = d.toISOString().slice(0, 10);
           // ISO week number
-          const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+          const t = new Date(d);
           const dow = t.getUTCDay() || 7;
           t.setUTCDate(t.getUTCDate() + 4 - dow);
           const yearStart = Date.UTC(t.getUTCFullYear(), 0, 1);
@@ -2068,8 +2072,8 @@
           $('overCause').textContent = run.cause;
           $('overScore').textContent = run.score.toLocaleString();
           $('overStats').textContent =
-            `Tier ${run.tier + 1} \u00b7 ${run.passed} gates \u00b7 ${run.gifts} gifts \u00b7 ` +
-            `${run.deliveries} deliveries \u00b7 best combo x${run.bestMult}` +
+            `Tier ${run.tier + 1} \u00b7 ${count(run.passed, 'gate')} \u00b7 ${count(run.gifts, 'gift')} \u00b7 ` +
+            `${count(run.deliveries, 'delivery', 'deliveries')} \u00b7 best combo x${run.bestMult}` +
             (run.rescued ? ` \u00b7 ${run.rescued} rescued` : '');
           const line = $('raceLine');
           if (run.ghost) {
@@ -2329,6 +2333,8 @@
         let scale = 1;
         let cssScale = 1; // the same without the screen's pixel density
         let camX = 100; // where the sleigh sits on screen (logical x)
+        let art = null; // pre-rendered scenery and obstacles (see buildArt)
+        let artTimer = 0;
 
         function resize() {
           const rect = canvas.getBoundingClientRect();
@@ -2339,9 +2345,14 @@
           cssScale = canvas.clientHeight / H;
           VW = canvas.width / scale;
           camX = clamp(VW * 0.28, 124, 240); // room for the reindeer chain behind the sleigh
+          // Repaint the art once the size settles; until then the old art is drawn stretched
+          clearTimeout(artTimer);
+          if (art) artTimer = setTimeout(buildArt, 150);
+          else buildArt();
         }
 
         // Fixed starfield and snowfall (purely decorative, not part of the sim)
+        const TWINKLERS = 30; // stars that twinkle; the rest are painted into the sky
         const stars = [];
         {
           const r = mulberry32(2026);
@@ -2352,211 +2363,413 @@
           flakes.push({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 2, v: 0.4 + Math.random() * 0.9, d: 0.3 + Math.random() * 0.7 });
         }
 
-        function roundRect(x, y, w, h, r) {
-          ctx.beginPath();
-          ctx.moveTo(x + r, y);
-          ctx.arcTo(x + w, y, x + w, y + h, r);
-          ctx.arcTo(x + w, y + h, x, y + h, r);
-          ctx.arcTo(x, y + h, x, y, r);
-          ctx.arcTo(x, y, x + w, y, r);
-          ctx.closePath();
+        function roundRect(x, y, w, h, r, g = ctx) {
+          g.beginPath();
+          g.moveTo(x + r, y);
+          g.arcTo(x + w, y, x + w, y + h, r);
+          g.arcTo(x + w, y + h, x, y + h, r);
+          g.arcTo(x, y + h, x, y, r);
+          g.arcTo(x, y, x + w, y, r);
+          g.closePath();
         }
 
-        /** Rolling hill silhouette with parallax. */
-        function hills(offset, base, amp, k, color) {
-          ctx.fillStyle = color;
-          ctx.beginPath();
-          ctx.moveTo(0, H);
-          for (let x = 0; x <= VW + 24; x += 24) {
-            const wx = x + offset;
-            ctx.lineTo(x, base + Math.sin(wx * k) * amp + Math.sin(wx * k * 2.7 + 1.3) * amp * 0.35);
-          }
-          ctx.lineTo(VW + 24, H);
-          ctx.fill();
+        /* ---------------- Pre-rendered art ---------------- */
+        // Scenery and obstacles are painted once to off-screen canvases and then copied each
+        // frame, so detail costs nothing during play. Art stays inside the hit boxes that
+        // simStep tests: ice fills the gate's width down to 4 above the gap, and a pine is a
+        // triangle 42 wide each side at the ground.
+        const FAR_W = 1200; // repeat width of each scrolling layer
+        const NEAR_W = 1400;
+        const SNOW_W = 840;
+        const AURORA_W = 900;
+        const ICE_H = 360; // taller than any ice pillar, so its top is always off screen
+        const PINE_STEP = 16; // one pine is painted per this much height, then fitted exactly
+        const PINE_MAX = 352;
+        const PINE_HW = 42; // half-width of a pine at the ground
+
+        const farHill = (x) => 430 + Math.sin((x / FAR_W) * 6.2832) * 30 + Math.sin((x / FAR_W) * 18.8496 + 1.3) * 12;
+        const nearHill = (x) => 488 + Math.sin((x / NEAR_W) * 12.5664) * 24 + Math.sin((x / NEAR_W) * 31.416 + 1.3) * 9;
+
+        /** Paint art once. (x0, y0) is its top-left corner in the art's own units. */
+        function sprite(x0, y0, w, h, res, paint, opaque = false) {
+          const img = document.createElement('canvas');
+          img.width = Math.ceil(w * res - 0.01);
+          img.height = Math.ceil(h * res - 0.01);
+          const g = img.getContext('2d', { alpha: !opaque });
+          g.scale(res, res);
+          g.translate(-x0, -y0);
+          paint(g);
+          return { img, x0, y0, w: img.width / res, h: img.height / res };
         }
 
-        function drawBackground(scroll) {
-          const sky = ctx.createLinearGradient(0, 0, 0, GROUND);
-          sky.addColorStop(0, '#070b1f');
-          sky.addColorStop(0.55, '#16245c');
-          sky.addColorStop(1, '#3a4f9a');
-          ctx.fillStyle = sky;
-          ctx.fillRect(0, 0, VW, H);
+        /** Snap to whole screen pixels: the copy is then exact, which is sharper and faster. */
+        const snap = (v) => Math.round(v * scale) / scale;
 
-          // Stars
-          ctx.fillStyle = '#fff';
-          for (const s of stars) {
-            ctx.globalAlpha = 0.45 + 0.4 * Math.sin(idle * 0.03 + s.tw);
-            ctx.fillRect(s.x * VW, s.y * H, s.s, s.s);
-          }
-          ctx.globalAlpha = 1;
+        function stamp(s, x, y) {
+          ctx.drawImage(s.img, snap(x + s.x0), snap(y + s.y0), s.w, s.h);
+        }
 
-          // Moon
-          const mx = VW * 0.78;
-          const glow = ctx.createRadialGradient(mx, 92, 10, mx, 92, 90);
+        /** Copy a repeating layer across the screen. Its art runs 2 units past the repeat. */
+        function stampLayer(s, width, offset) {
+          for (let x = -(((offset % width) + width) % width); x < VW; x += width) stamp(s, x, 0);
+        }
+
+        function fillPoly(g, color, pts) {
+          g.fillStyle = color;
+          g.beginPath();
+          for (let i = 0; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
+          g.fill();
+        }
+
+        function fillHills(g, width, bottom, lineAt, color) {
+          g.fillStyle = color;
+          g.beginPath();
+          g.moveTo(0, bottom);
+          for (let x = 0; x <= width + 8; x += 8) g.lineTo(x, lineAt(x));
+          g.lineTo(width + 8, bottom);
+          g.fill();
+        }
+
+        /** Sky and steady stars: the backdrop that never moves. */
+        function paintSky(g) {
+          const sky = g.createLinearGradient(0, 0, 0, GROUND);
+          sky.addColorStop(0, '#060a1c');
+          sky.addColorStop(0.55, '#142154');
+          sky.addColorStop(1, '#32458a');
+          g.fillStyle = sky;
+          g.fillRect(0, 0, VW, H);
+
+          g.fillStyle = '#fff';
+          stars.forEach((s, i) => {
+            g.globalAlpha = i < TWINKLERS ? 0.2 : 0.35 + (i % 5) * 0.1;
+            g.fillRect(s.x * VW, s.y * H, s.s, s.s);
+          });
+          g.globalAlpha = 1;
+        }
+
+        /** The moon and its halo, centred on (0, 0). */
+        function paintMoon(g) {
+          const glow = g.createRadialGradient(0, 0, 10, 0, 0, 90);
           glow.addColorStop(0, 'rgba(254,249,195,0.5)');
           glow.addColorStop(1, 'rgba(254,249,195,0)');
-          ctx.fillStyle = glow;
-          ctx.fillRect(mx - 90, 2, 180, 180);
-          ctx.fillStyle = '#fef9c3';
-          ctx.beginPath();
-          ctx.arc(mx, 92, 30, 0, 6.29);
-          ctx.fill();
-          ctx.fillStyle = 'rgba(203,213,225,0.35)';
-          ctx.beginPath();
-          ctx.arc(mx - 9, 84, 6, 0, 6.29);
-          ctx.arc(mx + 10, 100, 4, 0, 6.29);
-          ctx.fill();
+          g.fillStyle = glow;
+          g.fillRect(-90, -90, 180, 180);
+          g.fillStyle = '#fef9c3';
+          g.beginPath();
+          g.arc(0, 0, 30, 0, 6.29);
+          g.fill();
+          g.fillStyle = 'rgba(203,213,225,0.35)';
+          g.beginPath();
+          g.arc(-9, -8, 6, 0, 6.29);
+          g.arc(10, 8, 4, 0, 6.29);
+          g.fill();
+        }
 
-          // The Valley of AI mountain: twin snow-capped peaks with a V valley between
-          const period = Math.max(VW + 520, 1200);
-          const px = period - ((scroll * 0.04) % period) - 420;
-          ctx.fillStyle = '#243a7a';
-          ctx.beginPath();
-          ctx.moveTo(px - 40, GROUND);
-          ctx.lineTo(px + 120, 250);
-          ctx.lineTo(px + 190, 360);
-          ctx.lineTo(px + 280, 215);
-          ctx.lineTo(px + 460, GROUND);
-          ctx.fill();
-          ctx.fillStyle = '#e2e8f0';
-          ctx.beginPath();
-          ctx.moveTo(px + 120, 250);
-          ctx.lineTo(px + 96, 296);
-          ctx.lineTo(px + 116, 286);
-          ctx.lineTo(px + 132, 300);
-          ctx.lineTo(px + 148, 293);
-          ctx.fill();
-          ctx.beginPath();
-          ctx.moveTo(px + 280, 215);
-          ctx.lineTo(px + 250, 264);
-          ctx.lineTo(px + 272, 254);
-          ctx.lineTo(px + 290, 270);
-          ctx.lineTo(px + 312, 258);
-          ctx.fill();
+        /** Curtains of green and violet light. Every wave fits the repeat width exactly. */
+        function paintAurora(g) {
+          const k = 6.2832 / AURORA_W;
+          for (let x = 0; x <= AURORA_W + 2; x += 2) {
+            const foot = 190 + Math.sin(x * k * 2) * 26 + Math.sin(x * k * 5 + 1) * 12;
+            const tall = 105 + Math.sin(x * k * 3 + 2) * 35;
+            const a = clamp(0.5 + 0.3 * Math.sin(x * k * 2 + 4) + 0.14 * Math.sin(x * k * 17) + 0.1 * Math.sin(x * k * 41 + 2), 0, 1);
+            const c = g.createLinearGradient(0, foot - tall, 0, foot + 14);
+            c.addColorStop(0, 'rgba(139,92,246,0)');
+            c.addColorStop(0.4, `rgba(99,102,241,${a * 0.35})`);
+            c.addColorStop(0.85, `rgba(52,211,153,${a * 0.75})`);
+            c.addColorStop(1, 'rgba(52,211,153,0)');
+            g.fillStyle = c;
+            g.fillRect(x, foot - tall, 2, tall + 14);
+          }
+        }
+
+        /** The Valley of AI mountain: twin snow-capped peaks with a V valley, centred on x 0. */
+        function paintPeak(g) {
+          fillPoly(g, '#22366f', [-240, GROUND, -80, 250, -10, 360, 80, 215, 260, GROUND]);
+          // Moonlit right-hand faces
+          fillPoly(g, '#2e4688', [-80, 250, -10, 360, -34, 430, -62, 350]);
+          fillPoly(g, '#2e4688', [80, 215, 260, GROUND, 150, GROUND, 104, 330]);
+          fillPoly(g, '#b4c3e4', [-80, 250, -104, 296, -84, 286, -68, 300, -52, 293]);
+          fillPoly(g, '#b4c3e4', [80, 215, 50, 264, 72, 254, 90, 270, 112, 258]);
+          fillPoly(g, '#dbe5f7', [-80, 250, -74, 284, -68, 300, -52, 293]);
+          fillPoly(g, '#dbe5f7', [80, 215, 84, 250, 90, 270, 112, 258]);
           // Guiding star above the valley
-          ctx.fillStyle = '#fde68a';
-          ctx.beginPath();
+          const glow = g.createRadialGradient(-10, 318, 2, -10, 318, 26);
+          glow.addColorStop(0, 'rgba(253,230,138,0.5)');
+          glow.addColorStop(1, 'rgba(253,230,138,0)');
+          g.fillStyle = glow;
+          g.fillRect(-36, 292, 52, 52);
+          g.fillStyle = '#fde68a';
+          g.beginPath();
           for (let i = 0; i < 8; i++) {
             const a = (i * Math.PI) / 4;
             const rr = i % 2 ? 3 : 9;
-            ctx.lineTo(px + 190 + Math.cos(a) * rr, 318 + Math.sin(a) * rr);
+            g.lineTo(-10 + Math.cos(a) * rr, 318 + Math.sin(a) * rr);
           }
-          ctx.fill();
-
-          hills(scroll * 0.12, 430, 34, 0.006, '#2b4185');
-          hills(scroll * 0.3 + 200, 488, 26, 0.009, '#5d76b8');
-          // Distant tree silhouettes on the near hills
-          ctx.fillStyle = '#1e3a5f';
-          const off = (scroll * 0.3) % 130;
-          for (let x = -off; x < VW + 40; x += 130) {
-            ctx.beginPath();
-            ctx.moveTo(x, 505);
-            ctx.lineTo(x + 11, 462);
-            ctx.lineTo(x + 22, 505);
-            ctx.fill();
-          }
-
-          // Snowy ground
-          const snow = ctx.createLinearGradient(0, GROUND - 8, 0, H);
-          snow.addColorStop(0, '#f8fbff');
-          snow.addColorStop(1, '#a9c3ee');
-          ctx.fillStyle = snow;
-          ctx.beginPath();
-          ctx.moveTo(0, H);
-          for (let x = 0; x <= VW + 20; x += 20) ctx.lineTo(x, GROUND - 2 + Math.sin((x + scroll) * 0.03) * 3);
-          ctx.lineTo(VW + 20, H);
-          ctx.fill();
+          g.fill();
         }
 
-        function drawGate(g, sx) {
-          // Ice pillar with icicles, hanging from the top of the screen
-          const ice = ctx.createLinearGradient(sx, 0, sx + GATE_W, 0);
+        /** Far hills with three sleepy villages, kept small and dim so nothing looks solid. */
+        function paintFarHills(g) {
+          fillHills(g, FAR_W, 535, farHill, '#263a78');
+          const r = mulberry32(25);
+          for (const start of [70, 480, 860]) {
+            // Warm light on the snow around the village
+            g.save();
+            g.translate(start + 80, farHill(start + 80) + 10);
+            g.scale(1, 0.45);
+            const glow = g.createRadialGradient(0, 0, 8, 0, 0, 105);
+            glow.addColorStop(0, 'rgba(251,191,36,0.3)');
+            glow.addColorStop(1, 'rgba(251,191,36,0)');
+            g.fillStyle = glow;
+            g.fillRect(-105, -105, 210, 210);
+            g.restore();
+            for (let i = 0; i < 9; i++) {
+              const x = start + i * 17 + r() * 5;
+              const y = farHill(x + 6) + 5 + r() * 16;
+              const church = i === 4;
+              const w = church ? 13 : 12 + r() * 4;
+              const h = church ? 17 : 9 + r() * 3;
+              fillPoly(g, '#17234f', [x, y, x, y - h, x + w, y - h, x + w, y]);
+              fillPoly(g, '#8fa3d1', [x - 2, y - h, x + w / 2, y - h - (church ? 18 : 6), x + w + 2, y - h]);
+              g.fillStyle = '#fcd34d';
+              g.globalAlpha = 0.8 + r() * 0.2;
+              g.fillRect(x + 2, y - h + 2.5, 3.4, 4);
+              if (r() < 0.8) g.fillRect(x + w - 5.4, y - h + 2.5, 3.4, 4);
+              g.globalAlpha = 1;
+            }
+          }
+        }
+
+        /** Near hills with a scatter of distant pines. */
+        function paintNearHills(g) {
+          const hill = g.createLinearGradient(0, 455, 0, 560);
+          hill.addColorStop(0, '#5068ab');
+          hill.addColorStop(1, '#3f5596');
+          fillHills(g, NEAR_W, 560, nearHill, hill);
+          const r = mulberry32(7);
+          for (let x = 12; x < NEAR_W - 30; x += 34 + r() * 60) {
+            const h = 26 + r() * 20;
+            const y = nearHill(x) + 8;
+            fillPoly(g, '#1e3160', [x, y - h, x + h * 0.2, y - h * 0.45, x + h * 0.12, y - h * 0.45, x + h * 0.28, y, x - h * 0.28, y, x - h * 0.12, y - h * 0.45, x - h * 0.2, y - h * 0.45]);
+          }
+        }
+
+        function paintSnow(g) {
+          const snow = g.createLinearGradient(0, GROUND - 8, 0, H);
+          snow.addColorStop(0, '#f8fbff');
+          snow.addColorStop(1, '#a9c3ee');
+          fillHills(g, SNOW_W, H, (x) => GROUND - 2 + Math.sin((x / SNOW_W) * 25.1327) * 3, snow);
+        }
+
+        /** Ice pillar: x 0 to GATE_W, with y 0 at the gap. Tips stop at the hit line, y -4. */
+        function paintIce(g, seed) {
+          const r = mulberry32(seed);
+          const ice = g.createLinearGradient(0, 0, GATE_W, 0);
           ice.addColorStop(0, '#7dd3fc');
           ice.addColorStop(0.5, '#e0f2fe');
           ice.addColorStop(1, '#38bdf8');
-          ctx.fillStyle = ice;
-          const blockBottom = g.top - 30;
-          if (blockBottom > 0) {
-            roundRect(sx, -12, GATE_W, blockBottom + 12, 8);
-            ctx.fill();
+          const icicle = (x, w, y, len, color) => {
+            g.fillStyle = color;
+            g.beginPath();
+            g.moveTo(x, y);
+            g.quadraticCurveTo(x + w * 0.38, y + len * 0.45, x + w / 2, y + len);
+            g.quadraticCurveTo(x + w * 0.62, y + len * 0.45, x + w, y);
+            g.fill();
+          };
+          // Back row of tips, then the block, then the front row
+          for (let i = 0; i < 5; i++) icicle(4 + i * 11.5, 11, -36, 24 + r() * 6, '#38a9e4');
+          g.fillStyle = ice;
+          g.fillRect(0, -ICE_H, GATE_W, ICE_H - 33);
+          for (let i = 0; i < 4; i++) icicle(i * 16, 16, -34, i === seed % 4 ? 30 : 26 + r() * 4, ice);
+          // Long frozen streaks
+          for (let i = 0; i < 6; i++) {
+            g.fillStyle = i % 2 ? 'rgba(14,116,184,0.22)' : 'rgba(255,255,255,0.4)';
+            g.fillRect(5 + i * 9.5 + r() * 3, -ICE_H, 1.5 + r() * 2.5, ICE_H - 40 - r() * 12);
           }
-          const n = 4;
-          for (let i = 0; i < n; i++) {
-            const w = GATE_W / n;
-            const len = i % 2 ? 30 : 26;
-            ctx.beginPath();
-            ctx.moveTo(sx + i * w, Math.max(-12, blockBottom - 2));
-            ctx.lineTo(sx + i * w + w / 2, blockBottom + len);
-            ctx.lineTo(sx + (i + 1) * w, Math.max(-12, blockBottom - 2));
-            ctx.fill();
+          // Ledges where melt water froze into fringes of small icicles
+          for (let y = -ICE_H + 30; y < -80; y += 46 + r() * 22) {
+            g.fillStyle = 'rgba(7,89,133,0.28)';
+            g.fillRect(0, y + 3, GATE_W, 4);
+            for (let i = 0; i < 6; i++) {
+              const len = 12 + r() * 20;
+              icicle(i * 10.67 + 1.5, 10, y + 2, len + 3, 'rgba(7,89,133,0.28)');
+              icicle(i * 10.67, 10.67, y, len, '#f0f9ff');
+            }
+            g.fillStyle = '#ffffff';
+            g.fillRect(0, y - 3, GATE_W, 4);
           }
-          ctx.fillStyle = 'rgba(255,255,255,0.55)';
-          ctx.fillRect(sx + 8, 0, 5, Math.max(0, blockBottom - 8));
+          // Bright edge and glints on the front tips
+          g.fillStyle = 'rgba(255,255,255,0.7)';
+          g.fillRect(2, -ICE_H, 2, ICE_H - 36);
+          for (let i = 0; i < 4; i++) icicle(i * 16 + 5, 3, -36, 18, 'rgba(255,255,255,0.8)');
+        }
 
-          // Pine tree: three stacked tiers from the gap bottom to the ground
-          const ht = GROUND - g.bot;
-          const mid = sx + GATE_W / 2;
-          ctx.fillStyle = '#5b3a1e';
-          ctx.fillRect(mid - 5, GROUND - 14, 10, 16);
-          for (let k = 2; k >= 0; k--) {
-            const apex = g.bot + k * ht * 0.22;
-            const base = g.bot + ht * (0.45 + 0.275 * k);
-            const hw = 42 * (0.5 + 0.25 * k);
-            const pine = ctx.createLinearGradient(mid - hw, 0, mid + hw, 0);
-            pine.addColorStop(0, '#15803d');
+        /** Pine of height ht: y 0 is the tip, x 0 the trunk. Taller trees get more tiers. */
+        function paintPine(g, ht) {
+          g.fillStyle = '#5b3a1e';
+          g.fillRect(-5, ht - 14, 10, 16);
+          const n = clamp(Math.round(ht / 44), 3, 8);
+          const foot = ht - 5; // where the lowest branches end
+          for (let i = n - 1; i >= 0; i--) {
+            const base = (foot * (i + 1)) / n;
+            const top = i ? (foot * (i - 0.8)) / n : 0;
+            const hw = (PINE_HW * base) / ht + 2;
+            const tall = base - top;
+            const branch = () => {
+              g.beginPath();
+              g.moveTo(0, top);
+              g.quadraticCurveTo(hw * 0.48, top + tall * 0.56, hw, base);
+              // Ragged lower edge
+              for (let k = 1; k < 8; k++) g.lineTo(hw - (hw * k) / 4, base - (k % 2 ? 5 : 0));
+              g.lineTo(-hw, base);
+              g.quadraticCurveTo(-hw * 0.48, top + tall * 0.56, 0, top);
+            };
+            const pine = g.createLinearGradient(-hw, 0, hw, 0);
+            pine.addColorStop(0, '#1f9a4d');
+            pine.addColorStop(0.55, '#15803d');
             pine.addColorStop(1, '#0f5132');
-            ctx.fillStyle = pine;
-            ctx.beginPath();
-            ctx.moveTo(mid, apex);
-            ctx.lineTo(mid + hw, base);
-            ctx.lineTo(mid - hw, base);
-            ctx.fill();
-            // Snow cap
-            ctx.fillStyle = '#f1f5f9';
-            ctx.beginPath();
-            ctx.moveTo(mid, apex);
-            ctx.lineTo(mid + hw * 0.34, apex + (base - apex) * 0.34);
-            ctx.lineTo(mid, apex + (base - apex) * 0.24);
-            ctx.lineTo(mid - hw * 0.34, apex + (base - apex) * 0.34);
-            ctx.fill();
+            g.fillStyle = pine;
+            branch();
+            g.fill();
+            g.save();
+            g.clip();
+            // Shade cast by the tier above
+            if (i) {
+              const shade = g.createLinearGradient(0, top + tall * 0.3, 0, top + tall * 0.72);
+              shade.addColorStop(0, 'rgba(2,20,14,0.6)');
+              shade.addColorStop(1, 'rgba(2,20,14,0)');
+              g.fillStyle = shade;
+              g.fillRect(-hw, top, hw * 2, tall);
+            }
+            // Snow lying along both boughs, heavier on the left
+            g.strokeStyle = '#f1f5f9';
+            g.lineCap = 'round';
+            for (const side of [-1, 1]) {
+              g.lineWidth = side < 0 ? 7 : 5;
+              g.beginPath();
+              g.moveTo(side * hw * 0.3, top + tall * 0.52);
+              g.quadraticCurveTo(side * hw * 0.5, top + tall * 0.72, side * hw, base);
+              g.stroke();
+            }
+            g.restore();
           }
+          // Snowy tip
+          fillPoly(g, '#f8fafc', [0, 0, 5, 16, 1, 13, -5, 17]);
+        }
+
+        function paintHouse(g, hue, ok) {
+          const w = 92;
+          const chx = w * 0.68;
+          // Chimney (behind roof)
+          g.fillStyle = '#7c2d12';
+          g.fillRect(chx, -112, 14, 40);
+          g.fillStyle = '#f8fafc';
+          g.fillRect(chx - 2, -116, 18, 6);
+          // Walls
+          g.fillStyle = ['#b45309', '#9f1239', '#1d4ed8'][hue];
+          g.fillRect(6, -58, w - 12, 60);
+          // Roof with snow
+          fillPoly(g, '#f8fafc', [-4, -56, w / 2, -98, w + 4, -56]);
+          fillPoly(g, '#475569', [4, -56, w / 2, -88, w - 4, -56]);
+          // Windows glow brighter once a present lands
+          g.fillStyle = ok ? '#fde047' : '#fbbf24';
+          g.globalAlpha = ok ? 1 : 0.75;
+          g.fillRect(16, -44, 16, 16);
+          g.fillRect(w - 34, -44, 16, 16);
+          g.globalAlpha = 1;
+          g.fillStyle = '#3f1d0b';
+          g.fillRect(w / 2 - 7, -26, 14, 28);
+        }
+
+        /** Drone bot, without its spinning rotors. */
+        function paintDrone(g) {
+          g.fillStyle = '#94a3b8';
+          g.fillRect(-15, -10, 30, 2);
+          g.fillStyle = '#334155';
+          roundRect(-12, -8, 24, 18, 6, g);
+          g.fill();
+          g.fillStyle = '#ef4444';
+          g.beginPath();
+          g.arc(-3, 1, 4.5, 0, 6.29);
+          g.fill();
+          g.fillStyle = '#fecaca';
+          g.fillRect(-4, -1, 2, 2);
+        }
+
+        function paintBall(g) {
+          g.fillStyle = 'rgba(255,255,255,0.5)';
+          g.fillRect(14, -6, 20, 2);
+          g.fillRect(16, 3, 26, 2);
+          const ball = g.createRadialGradient(-4, -4, 2, 0, 0, 13);
+          ball.addColorStop(0, '#ffffff');
+          ball.addColorStop(1, '#93c5fd');
+          g.fillStyle = ball;
+          g.beginPath();
+          g.arc(0, 0, 12, 0, 6.29);
+          g.fill();
+        }
+
+        /** Paint everything at the current screen size. */
+        function buildArt() {
+          const res = Math.min(scale, 2.5); // wide layers are capped to save memory
+          const pines = [];
+          for (let ht = PINE_STEP * 3; ht <= PINE_MAX; ht += PINE_STEP) {
+            pines[ht / PINE_STEP] = sprite(-46, 0, 92, ht + 2, scale, (g) => paintPine(g, ht));
+          }
+          art = {
+            sky: sprite(0, 0, VW, H, scale, paintSky, true),
+            moon: sprite(-90, -90, 180, 180, scale, paintMoon),
+            aurora: sprite(0, 30, AURORA_W + 2, 215, res, paintAurora),
+            peak: sprite(-240, 210, 500, GROUND - 210, res, paintPeak),
+            far: sprite(0, 350, FAR_W + 2, 185, res, paintFarHills),
+            near: sprite(0, 415, NEAR_W + 2, 145, res, paintNearHills),
+            snow: sprite(0, GROUND - 8, SNOW_W + 2, H - GROUND + 8, res, paintSnow),
+            ice: [1, 2, 3].map((seed) => sprite(0, -ICE_H, GATE_W, ICE_H, scale, (g) => paintIce(g, seed))),
+            pines,
+            houses: [0, 1, 2].map((hue) => [false, true].map((ok) => sprite(-5, -118, 102, 121, scale, (g) => paintHouse(g, hue, ok)))),
+            drone: sprite(-17, -12, 34, 24, scale, paintDrone),
+            ball: sprite(-14, -14, 58, 28, scale, paintBall),
+          };
+        }
+
+        function drawBackground(scroll) {
+          ctx.drawImage(art.sky.img, 0, 0, VW, H);
+
+          // A few of the stars twinkle
+          ctx.fillStyle = '#fff';
+          for (let i = 0; i < TWINKLERS; i++) {
+            const s = stars[i];
+            ctx.globalAlpha = 0.4 + 0.4 * Math.sin(idle * 0.03 + s.tw);
+            ctx.fillRect(s.x * VW, s.y * H, s.s, s.s);
+          }
+
+          // Aurora: drifts and breathes on real time, so it is slow on any screen
+          ctx.globalAlpha = 0.34 + 0.1 * Math.sin(lastT * 0.0004);
+          stampLayer(art.aurora, AURORA_W, lastT * 0.006);
+          ctx.globalAlpha = 1;
+          stamp(art.moon, VW * 0.78, 92);
+
+          // The peak slides a little to the left over a run but never leaves the screen
+          stamp(art.peak, VW * (0.62 - 0.24 * Math.min(1, scroll / 15000)), 0);
+          stampLayer(art.far, FAR_W, scroll * 0.12);
+          stampLayer(art.near, NEAR_W, scroll * 0.3 + 200);
+          stampLayer(art.snow, SNOW_W, scroll);
+        }
+
+        function drawGate(g, sx) {
+          stamp(art.ice[Math.round(g.x / 10) % 3], sx, g.top);
+          // Nearest pine size, fitted to the exact height so it matches the hit box
+          const ht = GROUND - g.bot;
+          const size = clamp(Math.round(ht / PINE_STEP), 3, PINE_MAX / PINE_STEP);
+          const s = art.pines[size];
+          ctx.drawImage(s.img, sx + GATE_W / 2 + s.x0, g.bot, s.w, (s.h * ht) / (size * PINE_STEP));
         }
 
         function drawHouse(h, sx) {
-          const walls = ['#b45309', '#9f1239', '#1d4ed8'][h.hue];
-          // Chimney (behind roof)
-          const chx = sx + h.w * 0.68;
-          ctx.fillStyle = '#7c2d12';
-          ctx.fillRect(chx, GROUND - 112, 14, 40);
-          ctx.fillStyle = '#f8fafc';
-          ctx.fillRect(chx - 2, GROUND - 116, 18, 6);
-          // Walls
-          ctx.fillStyle = walls;
-          ctx.fillRect(sx + 6, GROUND - 58, h.w - 12, 60);
-          // Roof with snow
-          ctx.fillStyle = '#f8fafc';
-          ctx.beginPath();
-          ctx.moveTo(sx - 4, GROUND - 56);
-          ctx.lineTo(sx + h.w / 2, GROUND - 98);
-          ctx.lineTo(sx + h.w + 4, GROUND - 56);
-          ctx.fill();
-          ctx.fillStyle = '#475569';
-          ctx.beginPath();
-          ctx.moveTo(sx + 4, GROUND - 56);
-          ctx.lineTo(sx + h.w / 2, GROUND - 88);
-          ctx.lineTo(sx + h.w - 4, GROUND - 56);
-          ctx.fill();
-          // Windows glow brighter once a present lands
-          ctx.fillStyle = h.ok ? '#fde047' : '#fbbf24';
-          ctx.globalAlpha = h.ok ? 1 : 0.75;
-          ctx.fillRect(sx + 16, GROUND - 44, 16, 16);
-          ctx.fillRect(sx + h.w - 34, GROUND - 44, 16, 16);
-          ctx.globalAlpha = 1;
-          ctx.fillStyle = '#3f1d0b';
-          ctx.fillRect(sx + h.w / 2 - 7, GROUND - 26, 14, 28);
+          stamp(art.houses[h.hue][h.ok ? 1 : 0], sx, GROUND);
           if (!h.done) {
             // Bobbing arrow marking the drop target
+            const chx = sx + h.w * 0.68;
             const ay = GROUND - 134 + Math.sin(idle * 0.12) * 4;
             ctx.fillStyle = '#86efac';
             ctx.beginPath();
@@ -2732,44 +2945,16 @@
 
         function drawDrone(d, sx) {
           const y = d.y === undefined ? d.y0 : d.y;
-          ctx.strokeStyle = '#94a3b8';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(sx - 15, y - 9);
-          ctx.lineTo(sx + 15, y - 9);
-          ctx.stroke();
+          stamp(art.drone, sx, y);
           // Spinning rotors
           const rw = 9 * Math.abs(Math.sin(idle * 0.9));
           ctx.fillStyle = '#cbd5e1';
           ctx.fillRect(sx - 15 - rw, y - 13, rw * 2, 3);
           ctx.fillRect(sx + 15 - rw, y - 13, rw * 2, 3);
-          ctx.fillStyle = '#334155';
-          roundRect(sx - 12, y - 8, 24, 18, 6);
-          ctx.fill();
-          ctx.fillStyle = '#ef4444';
-          ctx.beginPath();
-          ctx.arc(sx - 3, y + 1, 4.5, 0, 6.29);
-          ctx.fill();
-          ctx.fillStyle = '#fecaca';
-          ctx.fillRect(sx - 4, y - 1, 2, 2);
         }
 
         function drawBall(b, sx) {
-          ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(sx + 14, b.y - 5);
-          ctx.lineTo(sx + 34, b.y - 5);
-          ctx.moveTo(sx + 16, b.y + 4);
-          ctx.lineTo(sx + 42, b.y + 4);
-          ctx.stroke();
-          const g = ctx.createRadialGradient(sx - 4, b.y - 4, 2, sx, b.y, 13);
-          g.addColorStop(0, '#ffffff');
-          g.addColorStop(1, '#93c5fd');
-          ctx.fillStyle = g;
-          ctx.beginPath();
-          ctx.arc(sx, b.y, 12, 0, 6.29);
-          ctx.fill();
+          stamp(art.ball, sx, b.y);
         }
 
         function drawWind(w, sx0, sx1) {
@@ -3033,6 +3218,15 @@
           ctx.fillText(text, x, y);
         }
 
+        /** Draw a message wholly on screen: moved in from the sides, and shrunk if too wide. */
+        function drawMessage(text, x, y, size, color) {
+          ctx.font = `900 ${size}px ui-rounded, system-ui, sans-serif`;
+          const w = ctx.measureText(text).width + 16; // leaves room for the outline
+          const fit = Math.min(1, VW / w);
+          const half = (w * fit) / 2;
+          drawText(text, clamp(x, half, VW - half), y, size * fit, color);
+        }
+
         function draw() {
           ctx.setTransform(scale, 0, 0, scale, 0, 0);
           const c = run.course;
@@ -3041,7 +3235,7 @@
 
           ctx.save();
           if (shake > 0) {
-            ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+            ctx.translate(snap((Math.random() - 0.5) * shake), snap((Math.random() - 0.5) * shake));
             shake *= 0.86;
             if (shake < 0.4) shake = 0;
           }
@@ -3222,7 +3416,7 @@
           // Floating score text
           for (const f of floaters) {
             ctx.globalAlpha = clamp(1.6 - f.t / 34, 0, 1);
-            drawText(f.text, clamp(toScreen(f.x), 70, VW - 70), f.y - f.t * 0.9, 16, f.color);
+            drawMessage(f.text, toScreen(f.x), f.y - f.t * 0.9, 16, f.color);
           }
           ctx.globalAlpha = 1;
 
@@ -3249,8 +3443,8 @@
             const a = banner.t < 12 ? banner.t / 12 : clamp((130 - banner.t) / 20, 0, 1);
             ctx.globalAlpha = a;
             const by = banner.y || 150;
-            drawText(banner.text, VW / 2, by, 34, '#fbbf24');
-            drawText(banner.sub, VW / 2, by + 28, 16, '#ffffff');
+            drawMessage(banner.text, VW / 2, by, 34, '#fbbf24');
+            drawMessage(banner.sub, VW / 2, by + 28, 16, '#ffffff');
             ctx.globalAlpha = 1;
           }
           ctx.restore();

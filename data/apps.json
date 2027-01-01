@@ -195,6 +195,17 @@
         "agentName": "Claude Code",
         "llmModel": "claude-opus-5-6",
         "notes": "The shared leaderboard is created after the shell's config loads, which on the live site is after the page's load event, so the game registered too early. The shell now fires voa-leaderboard-ready. Reproduced with a delayed config before the fix. Tested in Chromium, not in Safari."
+      },
+      {
+        "issueNumber": 650,
+        "issueUrl": "https://github.com/jeffholst/valley-of-ai/issues/650",
+        "runId": "run-20270101T043027Z-d2364b",
+        "description": "Fixed cut-off messages, results-screen plurals and the Daily course changing at midnight UTC (now local midnight), and gave ice pillars, pines and the landscape richer pre-rendered art with village lights and an aurora.",
+        "requestor": "Jeff",
+        "implementedAt": "2027-01-01T04:38:56Z",
+        "agentName": "Claude Code",
+        "llmModel": "claude-opus-5-6",
+        "notes": "Daily, week and season keys use the player's local date; the course for a given date is the same for everyone. Collision code unchanged: 6 seeded runs matched the previous build exactly. Draw time per frame with software rendering and 4x CPU slowdown, phone size: median 13.8 to 5.9 ms, p95 16.2 to 8.5 ms. Art uses about 24 MB at phone size. The twin peaks now stay on screen instead of scrolling past. The sanity check was high (daily improvement limit); the repo owner explicitly overrode it. Tested in Chromium, not in Safari or on a real iPhone."
       }
     ],
     "allowImprovements": true,
@@ -275,6 +286,11 @@
         "runId": "run-20261231T223408Z-a65411",
         "path": "backups/run-20261231T223408Z-a65411/index.html",
         "url": "/apps/2026/12/23/sleigh-dash/backups/run-20261231T223408Z-a65411/index.html"
+      },
+      {
+        "runId": "run-20270101T043027Z-d2364b",
+        "path": "backups/run-20270101T043027Z-d2364b/index.html",
+        "url": "/apps/2026/12/23/sleigh-dash/backups/run-20270101T043027Z-d2364b/index.html"
       }
     ]
   },
