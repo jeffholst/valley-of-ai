@@ -648,14 +648,16 @@
          * the rules it was flown under and older challenge links still replay exactly.
          * tierAt: gates passed to enter each tier. fullSpeed: losing reindeer costs no speed.
          * cheer: the Cheer meter and its candy canes are in play.
+         * ramp: ease in from EASY to the top tier's pace (see paceAt) instead of stepping up by tier.
          */
-        const RULES = { tierAt: [0, 5, 12, 22, 34], fullSpeed: true, cheer: true };
+        const RULES = { tierAt: [0, 9, 13, 18, 24], fullSpeed: true, cheer: true, ramp: true };
+        const RULES_V5 = { tierAt: [0, 5, 12, 22, 34], fullSpeed: true, cheer: true }; // version 5 links
         const RULES_V4 = { tierAt: [0, 5, 12, 22, 34], fullSpeed: true, cheer: false }; // version 4 links
         const RULES_V3 = { tierAt: [0, 8, 20, 36, 56], fullSpeed: false, cheer: false }; // links up to version 3
 
         /** Cheer meter: the magic that keeps the sleigh up. At zero it falls and the run ends. */
         const CHEER_MAX = 100;
-        const CHEER_DRAIN = 0.14; // lost per step in tier 1 (a full meter lasts about 12 s)
+        const CHEER_DRAIN = 0.14; // lost per step at a drain of 1 (a full meter then lasts about 12 s)
         const CHEER_RAMP = 0.08; // extra drain per tier above the first, as a share of CHEER_DRAIN
         const CHEER_LOW = 25; // below this the warnings start
         const STALL_MS = 1100; // out of Cheer: how long the sleigh sputters before it drops
@@ -671,6 +673,13 @@
         const SPEED = [2.7, 3.0, 3.3, 3.6, 3.9];
         const GAP = [192, 180, 168, 158, 148];
         const SPACING = [310, 300, 290, 280, 270];
+        const JUMP = 150; // most the gap centre can move from one gate to the next
+        const DRAIN_TOP = 1 + CHEER_RAMP * 4; // Cheer drain in the top tier, as a multiple of CHEER_DRAIN
+
+        /** Gentle opening: this pace holds for the first EASY_GATES gates (about 17 s). */
+        const EASY_GATES = 9;
+        const EASY = { speed: 2.35, gap: 216, spacing: 320, jump: 100, drain: 0.6 };
+        const BALL_DELAY = 2; // gates to hold snowballs back: they meet the sleigh before their own gate
 
         const POWERS = ['shield', 'slow', 'cocoa'];
         const SLOW_STEPS = 200;
@@ -771,11 +780,11 @@
             // Replays from before the Cheer meter are easier to score in, so they do not
             // compete with new ones: the best is kept in a slot of its own
             const { best, day } = save.runs;
-            if (best && !String(best.r).startsWith('5.')) {
+            if (best && !/^[56]\./.test(best.r)) {
               save.runs.old = best;
               delete save.runs.best;
             }
-            if (day && !String(day.r).startsWith('5.')) delete save.runs.day;
+            if (day && !String(day.r).startsWith('6.')) delete save.runs.day;
           }
         } catch {
           /* storage unavailable or corrupt — start fresh */
@@ -839,14 +848,14 @@
 
         /**
          * Pack a finished run (seed, score, end step, tap steps, reindeer-loss steps,
-         * reindeer-rescue steps) into a URL-safe string. Versions 4 and 5 have the same fields
-         * as version 3; 5 uses the current rules and 4 predates the Cheer meter; version 3 adds the rescue steps;
+         * reindeer-rescue steps) into a URL-safe string. Versions 4 to 6 have the same fields
+         * as version 3; 6 uses the current rules, 5 predates the gentle opening and 4 the Cheer meter; version 3 adds the rescue steps;
          * version 2 has losses only; version 1 links predate reindeer.
          */
         function encodeRun(r) {
           // If the tap log hit its cap, end the ghost shortly after its last recorded tap.
           const end = r.taps.length >= MAX_TAPS ? r.taps[r.taps.length - 1] + 30 : r.step;
-          const v = r.rules === RULES ? '5' : r.rules === RULES_V4 ? '4' : '3';
+          const v = r.rules === RULES ? '6' : r.rules === RULES_V5 ? '5' : r.rules === RULES_V4 ? '4' : '3';
           return [v, r.seed.toString(36), r.score.toString(36), end.toString(36), packSteps(r.taps), packSteps(r.losses), packSteps(r.gains)].join('.');
         }
 
@@ -854,7 +863,7 @@
         function decodeRun(str) {
           try {
             const [v, seed36, score36, end36, b64 = '', lossB64 = '', gainB64 = ''] = String(str).split('.');
-            if (!['1', '2', '3', '4', '5'].includes(v)) return null;
+            if (!['1', '2', '3', '4', '5', '6'].includes(v)) return null;
             const seed = parseInt(seed36, 36);
             const score = parseInt(score36, 36);
             const end = parseInt(end36, 36);
@@ -865,7 +874,7 @@
             // Version 2 runs could lose at most REIN_START reindeer; rescues allow more.
             const losses = v === '1' ? [] : unpackSteps(lossB64, v === '2' ? REIN_START : MAX_TAPS);
             const gains = v >= '3' ? unpackSteps(gainB64, MAX_TAPS) : [];
-            const rules = v === '5' ? RULES : v === '4' ? RULES_V4 : RULES_V3;
+            const rules = v === '6' ? RULES : v === '5' ? RULES_V5 : v === '4' ? RULES_V4 : RULES_V3;
             return { seed: seed >>> 0, score: Math.max(0, Math.floor(score)), end, taps, reindeer, losses, gains, rules };
           } catch {
             return null;
@@ -1158,6 +1167,27 @@
 
         /* ---------------- Course generation ---------------- */
 
+        /**
+         * Pace at a gate: flight speed, gap height, gate spacing, largest height change and
+         * Cheer drain. Under the current rules it holds at EASY for the opening, then climbs a
+         * little at every gate to the top tier's pace. Older rules step up once per tier.
+         */
+        function paceAt(gateIndex, rules) {
+          if (!rules.ramp) {
+            const t = tierOf(gateIndex, rules);
+            return { speed: SPEED[t], gap: GAP[t], spacing: SPACING[t], jump: JUMP, drain: 1 + CHEER_RAMP * t };
+          }
+          const k = clamp((gateIndex - EASY_GATES) / (rules.tierAt[4] - EASY_GATES), 0, 1);
+          const mix = (from, to) => from + (to - from) * k;
+          return {
+            speed: mix(EASY.speed, SPEED[4]),
+            gap: mix(EASY.gap, GAP[4]),
+            spacing: mix(EASY.spacing, SPACING[4]),
+            jump: mix(EASY.jump, JUMP),
+            drain: mix(EASY.drain, DRAIN_TOP),
+          };
+        }
+
         const tierOf = (gateIndex, { tierAt }) => {
           let t = 0;
           for (let k = 1; k < tierAt.length; k++) if (gateIndex >= tierAt[k]) t = k;
@@ -1191,9 +1221,8 @@
           const r = c.rng;
           while (c.x < until) {
             const t = tierOf(c.i, c.rules);
-            const gap = GAP[t];
-            const sp = SPACING[t];
-            const cy = clamp(c.c + (r() * 2 - 1) * 150, 70 + gap / 2, GROUND - 60 - gap / 2);
+            const { gap, spacing: sp, jump } = paceAt(c.i, c.rules);
+            const cy = clamp(c.c + (r() * 2 - 1) * jump, 70 + gap / 2, GROUND - 60 - gap / 2);
             c.c = cy;
             const g = { x: c.x, top: cy - gap / 2, bot: cy + gap / 2, passed: false, near: 99 };
             c.gates.push(g);
@@ -1222,7 +1251,8 @@
             }
 
             // Snowballs fly in from ahead once the sleigh gets close enough
-            if (t >= 1 && r() < 0.22 + t * 0.05) {
+            const balls = c.rules.ramp ? c.i >= c.rules.tierAt[1] + BALL_DELAY : t >= 1;
+            if (balls && r() < 0.22 + t * 0.05) {
               c.balls.push({ trig: g.x - BALL_LEAD, y: 110 + r() * 360, x: 0, on: false, near: 99, passed: false });
             }
 
@@ -1270,10 +1300,10 @@
         }
 
         /**
-         * Horizontal speed for a tier: always the full team's speed under the current rules;
-         * under the older rules it depends on the `deer` attached (0 = plain tier speed).
+         * Horizontal speed after passing `gates` gates: always the full team's speed under the
+         * current rules; under the oldest rules it depends on the `deer` attached (0 = plain speed).
          */
-        const speedOf = (tier, deer, { fullSpeed }) => SPEED[tier] * (1 + REIN_BOOST * (fullSpeed ? REIN_START : deer));
+        const speedOf = (gates, deer, rules) => paceAt(gates, rules).speed * (1 + REIN_BOOST * (rules.fullSpeed ? REIN_START : deer));
 
         /** A fresh reindeer team in level flight behind a sleigh at (dist + SX, 300). */
         function makeChain(n) {
@@ -1402,7 +1432,6 @@
                   y: 300,
                   vy: 0,
                   dist: 0,
-                  tier: 0,
                   gi: 0, // index of the next gate the ghost will pass
                   gx: 520, // world x of that gate (matches makeCourse/extendCourse)
                   reindeer: ghost.reindeer,
@@ -1632,16 +1661,15 @@
           flyStep(run, flap, wind);
 
           // The ghost replays its own taps and reindeer losses, so it keeps its own
-          // distance, tier and speed (exactly as the original run moved).
+          // distance and speed (exactly as the original run moved).
           const gh = run.ghost;
           if (gh && gh.alive) {
             flyStep(gh, gh.taps.has(run.step), windAt(c, gh.dist + SX));
-            gh.dist += speedOf(gh.tier, gh.reindeer, run.rules);
+            gh.dist += speedOf(gh.gi, gh.reindeer, run.rules);
             while (gh.dist + SX - R >= gh.gx + GATE_W) {
-              gh.gx += SPACING[tierOf(gh.gi, run.rules)];
+              gh.gx += paceAt(gh.gi, run.rules).spacing;
               gh.gi++;
             }
-            gh.tier = tierOf(gh.gi, run.rules);
             stepChain(gh);
             if (gh.reindeer > 0 && gh.losses.has(run.step + 1)) detachReindeer(gh, true);
             for (let k = gh.gains.get(run.step + 1) || 0; k > 0; k--) rejoinReindeer(gh);
@@ -1652,7 +1680,7 @@
             }
           }
 
-          run.dist += speedOf(run.tier, run.reindeer, run.rules);
+          run.dist += speedOf(run.passed, run.reindeer, run.rules);
           run.step++;
           stepChain(run);
           extendCourse(c, Math.max(run.dist, gh && gh.alive ? gh.dist : 0) + 1800);
@@ -1671,7 +1699,7 @@
 
           if (run.rules.cheer) {
             const wasLow = run.cheer < CHEER_LOW;
-            run.cheer = Math.max(0, run.cheer - CHEER_DRAIN * (1 + CHEER_RAMP * run.tier));
+            run.cheer = Math.max(0, run.cheer - CHEER_DRAIN * paceAt(run.passed, run.rules).drain);
             if (run.cheer < CHEER_LOW) {
               if (!wasLow) buzz([15, 40, 15]);
               if (!wasLow || run.step % 60 === 0) sfx.low();
@@ -2055,11 +2083,11 @@
           }
 
           // Personal bests (daily counts only on today's shared course)
-          // Runs flown under older rules (an old link or ghost) have no Cheer meter, which
-          // makes scoring easier, so they count toward no bests and not the global board.
-          const counts = run.rules === RULES;
+          // Runs flown without the Cheer meter (an old link or ghost) score more easily, so
+          // they count toward no bests and not the global board.
+          const counts = run.rules.cheer;
           const keys = periodKeys();
-          const isDaily = run.seed === dailySeed() && counts;
+          const isDaily = run.seed === dailySeed() && run.rules === RULES;
           const fresh = { day: false, week: false, season: false, all: false };
           if (isDaily && run.score > bestFor('day')) {
             save.day = { k: keys.day, s: run.score };
@@ -2192,7 +2220,7 @@
             line.textContent = won
               ? `You beat ${rival.name || 'the ghost'} (${run.ghost.score.toLocaleString()})!`
               : `${rival.name || 'Ghost'} wins with ${run.ghost.score.toLocaleString()}. Go again!`;
-            if (run.rules !== RULES) line.textContent += ' Flown without the Cheer meter, so it does not count toward your bests.';
+            if (!run.rules.cheer) line.textContent += ' Flown without the Cheer meter, so it does not count toward your bests.';
             line.style.color = won ? 'var(--sd-pine)' : 'var(--sd-red)';
           } else {
             line.hidden = true;
@@ -3898,7 +3926,7 @@
         /** Per-frame cosmetic updates (not part of the deterministic sim). */
         function animate(steps) {
           idle++;
-          const drift = state === 'play' ? speedOf(run.tier, run.reindeer, run.rules) : 0.8;
+          const drift = state === 'play' ? speedOf(run.passed, run.reindeer, run.rules) : 0.8;
           for (const f of flakes) {
             f.y += (f.v * f.d) / 180;
             f.x -= (drift * f.d) / 900;
