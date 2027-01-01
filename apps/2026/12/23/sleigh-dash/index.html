@@ -2657,28 +2657,205 @@
           fillPoly(g, '#f8fafc', [0, 0, 5, 16, 1, 13, -5, 17]);
         }
 
-        function paintHouse(g, hue, ok) {
+        /** House of one colour. ok: a present has landed; phase: which fairy lights are lit. */
+        function paintHouse(g, hue, ok, phase) {
           const w = 92;
           const chx = w * 0.68;
-          // Chimney (behind roof)
-          g.fillStyle = '#7c2d12';
+          // Brick chimney (behind roof) with a cap of snow
+          g.fillStyle = '#8a3a1c';
           g.fillRect(chx, -112, 14, 40);
+          g.fillStyle = '#5f2410';
+          for (let i = 0; i < 7; i++) {
+            g.fillRect(chx, -108 + i * 5, 14, 0.9);
+            g.fillRect(chx + (i % 2 ? 4 : 9), -112 + i * 5, 0.9, 5);
+          }
           g.fillStyle = '#f8fafc';
-          g.fillRect(chx - 2, -116, 18, 6);
-          // Walls
+          roundRect(chx - 2, -116, 18, 6.5, 3, g);
+          g.fill();
+
+          // Walls: planks, bricks or logs, shaded under the eaves
           g.fillStyle = ['#b45309', '#9f1239', '#1d4ed8'][hue];
           g.fillRect(6, -58, w - 12, 60);
-          // Roof with snow
-          fillPoly(g, '#f8fafc', [-4, -56, w / 2, -98, w + 4, -56]);
-          fillPoly(g, '#475569', [4, -56, w / 2, -88, w - 4, -56]);
-          // Windows glow brighter once a present lands
-          g.fillStyle = ok ? '#fde047' : '#fbbf24';
-          g.globalAlpha = ok ? 1 : 0.75;
-          g.fillRect(16, -44, 16, 16);
-          g.fillRect(w - 34, -44, 16, 16);
+          g.fillStyle = 'rgba(15,23,42,0.22)';
+          if (hue === 0) {
+            for (let y = -50; y < 0; y += 8) g.fillRect(6, y, w - 12, 1.6);
+          } else if (hue === 1) {
+            for (let r = 0; r < 10; r++) {
+              g.fillRect(6, -54 + r * 6, w - 12, 0.9);
+              for (let x = 12 + (r % 2) * 6; x < w - 7; x += 12) g.fillRect(x, -54 + r * 6, 0.9, 6);
+            }
+          } else {
+            for (let x = 13; x < w - 8; x += 7) g.fillRect(x, -58, 1.2, 60);
+          }
+          const eaves = g.createLinearGradient(0, -58, 0, -38);
+          eaves.addColorStop(0, 'rgba(2,6,23,0.5)');
+          eaves.addColorStop(1, 'rgba(2,6,23,0)');
+          g.fillStyle = eaves;
+          g.fillRect(6, -58, w - 12, 20);
+          // White corner boards
+          g.fillStyle = '#e2e8f0';
+          g.fillRect(6, -58, 3, 60);
+          g.fillRect(w - 9, -58, 3, 60);
+
+          // Roof: slates under a thick, uneven blanket of snow
+          fillPoly(g, '#334155', [-4, -56, w / 2, -98, w + 4, -56]);
+          g.fillStyle = '#f8fafc';
+          g.beginPath();
+          g.moveTo(-4, -56);
+          g.lineTo(w / 2, -98);
+          g.lineTo(w + 4, -56);
+          g.quadraticCurveTo(w - 4, -56, w - 9, -64);
+          g.quadraticCurveTo(w - 18, -62, w - 23, -73);
+          g.quadraticCurveTo(w - 33, -73, w / 2, -85);
+          g.quadraticCurveTo(33, -73, 23, -73);
+          g.quadraticCurveTo(18, -62, 9, -64);
+          g.quadraticCurveTo(4, -56, -4, -56);
+          g.fill();
+          // Gable: triangle of wall with a round attic window
+          fillPoly(g, '#1e293b', [14, -56, w / 2, -80, w - 14, -56]);
+          g.fillStyle = ok ? '#fef08a' : '#fbbf24';
+          g.beginPath();
+          g.arc(w / 2, -65.5, 5, 0, 6.29);
+          g.fill();
+          g.fillStyle = '#e2e8f0';
+          g.fillRect(w / 2 - 0.6, -70.5, 1.2, 10);
+          g.fillRect(w / 2 - 5, -66.1, 10, 1.2);
+
+          // Windows: warm panes, frames, snowy sills. Brighter once a present lands.
+          for (const x of [15, w - 33]) {
+            const halo = g.createRadialGradient(x + 9, -36, 5, x + 9, -36, 18);
+            halo.addColorStop(0, `rgba(253,224,71,${ok ? 0.65 : 0.35})`);
+            halo.addColorStop(1, 'rgba(253,224,71,0)');
+            g.fillStyle = halo;
+            g.fillRect(x - 9, -54, 36, 36);
+            g.fillStyle = '#f1f5f9';
+            g.fillRect(x - 1, -46, 20, 19);
+            const pane = g.createLinearGradient(0, -44, 0, -29);
+            pane.addColorStop(0, ok ? '#fef9c3' : '#fcd34d');
+            pane.addColorStop(1, ok ? '#fde047' : '#f59e0b');
+            g.fillStyle = pane;
+            g.fillRect(x + 1, -44, 16, 15);
+            g.fillStyle = '#f1f5f9';
+            g.fillRect(x + 8.2, -44, 1.6, 15);
+            g.fillRect(x + 1, -37.5, 16, 1.6);
+            g.fillStyle = '#ffffff';
+            roundRect(x - 2, -29, 22, 4, 2, g);
+            g.fill();
+          }
+
+          // Front door with a wreath and a step
+          g.fillStyle = '#f1f5f9';
+          g.fillRect(w / 2 - 9, -32, 18, 34);
+          g.fillStyle = ['#14532d', '#14532d', '#991b1b'][hue];
+          g.fillRect(w / 2 - 7, -30, 14, 32);
+          g.strokeStyle = hue === 2 ? '#22c55e' : '#4ade80';
+          g.lineWidth = 2.4;
+          g.beginPath();
+          g.arc(w / 2, -20, 3.8, 0, 6.29);
+          g.stroke();
+          g.fillStyle = '#ef4444';
+          g.fillRect(w / 2 - 1.5, -17.5, 3, 2.5);
+          g.fillStyle = '#fbbf24';
+          g.fillRect(w / 2 + 3.5, -12, 2, 2);
+
+          // Fairy lights hung along the eaves, every other one lit
+          const colors = ['#f87171', '#fde047', '#4ade80', '#60a5fa'];
+          for (let i = 0; i < 12; i++) {
+            const x = 4 + (i * (w - 8)) / 11;
+            const y = -54 + Math.abs(Math.sin((i * Math.PI) / 3.67)) * 2.5;
+            const lit = i % 2 === phase;
+            g.fillStyle = colors[i % 4];
+            g.globalAlpha = lit ? 0.35 : 0;
+            g.beginPath();
+            g.arc(x, y, 3.6, 0, 6.29);
+            g.fill();
+            g.globalAlpha = lit ? 1 : 0.45;
+            g.beginPath();
+            g.arc(x, y, 1.7, 0, 6.29);
+            g.fill();
+          }
           g.globalAlpha = 1;
-          g.fillStyle = '#3f1d0b';
-          g.fillRect(w / 2 - 7, -26, 14, 28);
+
+          // Snow drifted against the walls
+          g.fillStyle = '#f1f5f9';
+          g.beginPath();
+          g.moveTo(-3, 3);
+          g.quadraticCurveTo(8, -8, 22, -2);
+          g.quadraticCurveTo(30, 1, 36, 3);
+          g.moveTo(w - 36, 3);
+          g.quadraticCurveTo(w - 30, 1, w - 22, -2);
+          g.quadraticCurveTo(w - 8, -8, w + 3, 3);
+          g.fill();
+        }
+
+        /** Who waves outside the houses: coat, hat, scarf, skin, hair (if long) and size. */
+        const FOLK = [
+          { coat: '#0f766e', hat: '#dc2626', scarf: '#fde68a', skin: '#fed7aa', size: 1 },
+          { coat: '#7e22ce', hat: '#f8fafc', scarf: '#f472b6', skin: '#8d5524', hair: '#1c1009', size: 0.95 },
+          { coat: '#ea580c', hat: '#2563eb', scarf: '#ffffff', skin: '#c68642', size: 0.72 },
+          { coat: '#be185d', hat: '#16a34a', scarf: '#fde047', skin: '#ffdbac', hair: '#b45309', size: 0.7 },
+        ];
+        const WAVES = [-0.5, -0.1, 0.35]; // tilt of a waving arm in each pre-rendered pose
+
+        /** A villager, feet at (0, 0) and about 31 tall at size 1. cheer: both arms are up. */
+        function paintPerson(g, p, tilt, cheer) {
+          g.scale(p.size, p.size);
+          const arm = (side, up) => {
+            g.save();
+            g.translate(side * 5, -17);
+            g.rotate(up ? side * (0.45 + tilt) : side * 2.75);
+            g.fillStyle = p.coat;
+            roundRect(-1.9, -10, 3.8, 11, 1.9, g);
+            g.fill();
+            g.fillStyle = p.scarf; // mitten
+            g.beginPath();
+            g.arc(0, -11, 2.5, 0, 6.29);
+            g.fill();
+            g.restore();
+          };
+          g.fillStyle = '#1e293b'; // boots
+          roundRect(-5, -5, 4.4, 6, 1.5, g);
+          g.fill();
+          roundRect(0.6, -5, 4.4, 6, 1.5, g);
+          g.fill();
+          arm(-1, cheer);
+          if (p.hair) {
+            g.fillStyle = p.hair;
+            roundRect(-5.4, -27, 10.8, 11, 4, g);
+            g.fill();
+          }
+          g.fillStyle = p.coat;
+          roundRect(-6, -19, 12, 16, 4, g);
+          g.fill();
+          g.fillStyle = 'rgba(255,255,255,0.75)'; // fur hem
+          g.fillRect(-6, -5.5, 12, 2);
+          arm(1, true);
+          g.fillStyle = p.skin;
+          g.beginPath();
+          g.arc(0, -23, 4.8, 0, 6.29);
+          g.fill();
+          g.fillStyle = '#1e1b18';
+          g.fillRect(-2.4, -24, 1.3, 1.6);
+          g.fillRect(1.1, -24, 1.3, 1.6);
+          g.strokeStyle = '#1e1b18';
+          g.lineWidth = 0.9;
+          g.beginPath();
+          g.arc(0, -22.2, 2.1, 0.4, 2.74);
+          g.stroke();
+          g.fillStyle = p.scarf;
+          roundRect(-5, -19.4, 10, 3.2, 1.5, g);
+          g.fill();
+          // Bobble hat
+          g.fillStyle = p.hat;
+          g.beginPath();
+          g.arc(0, -25.5, 5.1, Math.PI, 0);
+          g.fill();
+          g.fillStyle = p.scarf;
+          roundRect(-5.6, -26.8, 11.2, 2.6, 1.3, g);
+          g.fill();
+          g.beginPath();
+          g.arc(0, -31, 2, 0, 6.29);
+          g.fill();
         }
 
         /** Drone bot, without its spinning rotors. */
@@ -2726,7 +2903,9 @@
             snow: sprite(0, GROUND - 8, SNOW_W + 2, H - GROUND + 8, res, paintSnow),
             ice: [1, 2, 3].map((seed) => sprite(0, -ICE_H, GATE_W, ICE_H, scale, (g) => paintIce(g, seed))),
             pines,
-            houses: [0, 1, 2].map((hue) => [false, true].map((ok) => sprite(-5, -118, 102, 121, scale, (g) => paintHouse(g, hue, ok)))),
+            // houses[colour][present landed][lights], folk[person][present landed][pose]
+            houses: [0, 1, 2].map((hue) => [false, true].map((ok) => [0, 1].map((phase) => sprite(-5, -118, 102, 121, scale, (g) => paintHouse(g, hue, ok, phase))))),
+            folk: FOLK.map((who) => [false, true].map((cheer) => WAVES.map((tilt) => sprite(-16, -36, 32, 38, scale, (g) => paintPerson(g, who, tilt, cheer))))),
             drone: sprite(-17, -12, 34, 24, scale, paintDrone),
             ball: sprite(-14, -14, 58, 28, scale, paintBall),
           };
@@ -2766,7 +2945,18 @@
         }
 
         function drawHouse(h, sx) {
-          stamp(art.houses[h.hue][h.ok ? 1 : 0], sx, GROUND);
+          const ok = h.ok ? 1 : 0;
+          stamp(art.houses[h.hue][ok][Math.floor(lastT / 700) % 2], sx, GROUND);
+          // A grown-up and a child wave from the front step, and jump for joy at a present.
+          // They stand inside the house's solid area, so they are never an extra hazard.
+          const pick = Math.floor(h.x / 7) % 4;
+          for (let i = 0; i < 2; i++) {
+            const who = i * 2 + ((pick >> i) & 1);
+            const beat = lastT / (ok ? 90 : 150) + i * 1.7;
+            const pose = Math.round(1 + Math.sin(beat));
+            const hop = ok ? Math.abs(Math.sin(beat * 0.6)) * 5 : 0;
+            stamp(art.folk[who][ok][pose], sx + ((pick >> 1) ^ i ? 72 : 21), GROUND + 2 - hop);
+          }
           if (!h.done) {
             // Bobbing arrow marking the drop target
             const chx = sx + h.w * 0.68;
