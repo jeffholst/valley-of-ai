@@ -1071,6 +1071,22 @@
           bass: [OOM_C, OOM_C, OOM_F, OOM_G, OOM_AM, OOM_F, OOM_G, OOM_C].flat(),
         };
 
+        // Original easy-going tune: long notes over a gently picked bass
+        const PICK_C = [N.C3, N.G3, N.C4, N.G3];
+        const PICK_F = [N.F2, N.A3, N.C4, N.A3];
+        const PICK_AM = [N.A2, N.E3, N.A3, N.E3];
+        const TUNE_BALLOON = {
+          beat: 2,
+          tick: false,
+          melody: [
+            N.E5, 0, 0, N.G5, 0, 0, N.A5, 0, N.G5, 0, 0, 0, N.E5, 0, N.D5, 0,
+            N.C5, 0, 0, N.F5, 0, 0, N.A5, 0, N.G5, 0, 0, 0, 0, 0, N.E5, N.G5,
+            N.C6, 0, 0, N.B5, 0, 0, N.A5, 0, N.E5, 0, 0, N.G5, 0, 0, 0, 0,
+            N.F5, 0, N.A5, 0, N.G5, 0, N.D5, 0, N.C5, 0, 0, 0, 0, 0, 0, 0,
+          ],
+          bass: [PICK_C, PICK_C, PICK_F, PICK_C, PICK_AM, PICK_AM, [N.F2, N.A3, N.G2, N.B3], PICK_C].flat(),
+        };
+
         /* ---------------- Calendar themes ---------------- */
         /**
          * To add a theme, add an entry here. from and to are inclusive month * 100 + day, and a
@@ -1107,7 +1123,8 @@
          *              body paints something in place of the rope, from the hitch through the team
          *   over       paints the obstacle above a gap (see paintIce), and under the one below (see
          *              paintPine). Both must match the hit boxes
-         *   drone      moving hazard: its box, painter and any moving parts. ball is the flying one
+         *   drone      moving hazard: its box, painter and moving parts. ball is the flying one, whose
+         *              moving parts are optional
          *   gift       paints a gift: (x, y, main colour, ribbon colour); drop paints a falling delivery
          *   powers     the shield, slow-motion and double-points pickups: message and painter
          *   token      what a rally collects: painter and the emoji for the HUD
@@ -1146,10 +1163,12 @@
             stars: 1,
             orb: { paint: paintMoon, y: 92 },
             glow: paintAurora,
+            drift: null, // paints a second layer that size, of things floating far away
             mountain: paintPeak,
             peak: ['#22366f', '#2e4688', '#b4c3e4', '#dbe5f7'], // rock, lit rock, snow, lit snow
             far: '#263a78',
             farLine: farHill, // height of the hills at x, which must repeat every FAR_W
+            farCover: null,
             village: ['#17234f', '#8fa3d1'], // walls, roofs
             cottage: paintFarCottage,
             near: ['#5068ab', '#3f5596'],
@@ -1526,6 +1545,103 @@
               { text: 'Royal jelly 2x!', paint: paintRoyalJelly },
             ],
             token: { icon: '\u{1F36F}', paint: paintComb },
+          },
+          {
+            id: 'balloon',
+            from: 601,
+            to: 831,
+            greeting: 'Balloon Drift! ',
+            fireworks: null,
+            star: false,
+            lights: null,
+            wreath: false,
+            folkHat: 'none',
+            gifts: ['#0d9488', '#2563eb', '#be185d', '#7c3aed', '#fef3c7'],
+            treat: { one: 'fuel can', many: 'fuel cans', paint: paintFuelCan },
+            meter: { name: 'Hot Air', paint: paintBurnerMeter },
+            tune: TUNE_BALLOON,
+            words: {
+              cargo: 'picnic baskets',
+              gates: 'canyon arches and cacti',
+              mate: 'songbird',
+              mates: 'songbirds',
+              team: 'Songbirds',
+              teamIcon: '\u{1F426}',
+              lost: (left) => (left ? `A songbird flew off! ${left} left` : 'Last songbird flew off!'),
+              back: 'Your songbird is back',
+              stray: 'A stray songbird joins the flock',
+              collect: 'Catch',
+              tokens: 'compasses',
+              token: 'Compass',
+              gift: 'backpack',
+              gifts: 'backpacks',
+              chimneys: 'stovepipes',
+            },
+            crash: {
+              ground: 'You flew into the canyon floor',
+              over: 'You hit a canyon arch',
+              under: 'You hit a cactus',
+              drone: 'You hit a buzzard',
+              ball: 'A tumbleweed hit you',
+              chimney: 'You hit a stovepipe',
+              roof: 'You hit a camp roof',
+            },
+            tiers: ['Sunset Lift-Off', 'Tumbleweed Trail', 'Buzzard Bluff', 'Canyon Winds', 'Sky High'],
+            scene: {
+              edge: '#2b1d4d',
+              sky: ['#3a2a6b', '#a8487a', '#ffb067'],
+              stars: 0.35,
+              orb: { paint: paintSun, y: 262 },
+              glow: paintDuskClouds,
+              drift: paintFarBalloons,
+              mountain: paintButtes,
+              peak: ['#94466a', '#c0646a', '#74345c', '#e0957c'], // shaded side, sunlit side, dark and pale rock layers
+              far: '#8c3c50',
+              farLine: canyonFar,
+              farCover: paintFarStrata,
+              village: ['#e8b98a', '#b8655a'], // canvas, roofs
+              cottage: paintFarTent,
+              near: ['#a8483c', '#6f2a33'],
+              nearLine: canyonNear,
+              nearCover: paintNearStrata,
+              tree: paintFarCactus,
+              ground: ['#eda862', '#a9522e'],
+              groundCover: paintDesertFloor,
+              wind: ['rgba(255,237,213,0.13)', 'rgba(255,247,237,0.65)'],
+              slow: 'rgba(254,215,170,0.12)',
+              flake: '#fff7e6',
+              flakePath: fluffPath,
+            },
+            house: {
+              paint: paintCampHome,
+              stripes: [['#d9343f', '#fff3dc'], null, ['#0f8b8d', '#fff3dc']], // canvas of each tent; null is the log cabin
+              bulbs: ['#ffe14d', '#ff7bac', '#7cf0c8', '#ffb02e'],
+            },
+            person: paintCamper,
+            folk: [
+              { shirt: '#2563eb', shorts: '#c2a268', hat: '#f6dfae', scarf: '#e11d48', skin: '#fed7aa', hair: '#5b3a1e', size: 1 },
+              { shirt: '#f59e0b', shorts: '#1f5f8b', hat: '#fff3dc', scarf: '#0f766e', skin: '#8d5524', hair: '#1c1009', long: true, size: 0.95 },
+              { shirt: '#16a34a', shorts: '#334155', hat: '#dc2626', scarf: '#fde047', skin: '#c68642', hair: '#2b1a0b', cap: true, size: 0.74 },
+              { shirt: '#db2777', shorts: '#4f46e5', hat: '#fde68a', scarf: '#7c3aed', skin: '#ffdbac', hair: '#b45309', long: true, size: 0.72 },
+            ],
+            flyer: paintBalloon,
+            trail: '#ffe8b8',
+            smoke: '#e2d5cc',
+            mate: paintSongbird,
+            body: paintRibbons,
+            fluff: '#ffe8b8',
+            over: paintCanyonArch,
+            under: paintCactus,
+            drone: { box: [-22, -12, 42, 26], paint: paintBuzzard, moving: drawBuzzardWings },
+            ball: { box: [-15, -15, 60, 30], paint: paintTumbleweed, moving: drawTwigs },
+            gift: paintBackpack,
+            drop: paintBasketDrop,
+            powers: [
+              { text: 'Parachute shield!', paint: paintParachute },
+              { text: 'Lemonade slow-mo!', paint: paintLemonade },
+              { text: "S'mores 2x!", paint: paintSmore },
+            ],
+            token: { icon: '\u{1F9ED}', paint: paintCompass },
           },
           {
             id: 'winter',
@@ -3148,6 +3264,7 @@
         /** Far hills with three sleepy villages, kept small and dim so nothing looks solid. */
         function paintFarHills(g) {
           fillHills(g, FAR_W, 535, scene.farLine, scene.far);
+          if (scene.farCover) scene.farCover(g);
           const r = mulberry32(25);
           for (const start of [70, 480, 860]) {
             // Warm light on the ground around the village
@@ -3593,6 +3710,7 @@
             orb: sprite(-90, -90, 180, 180, scale, scene.orb.paint),
             bursts: (theme.fireworks || []).map((color) => sprite(-BURST_R, -BURST_R, BURST_R * 2, BURST_R * 2, res, (g) => paintBurst(g, color))),
             glow: sprite(0, 30, AURORA_W + 2, 215, res, scene.glow),
+            drift: scene.drift && sprite(0, 30, AURORA_W + 2, 215, res, scene.drift),
             peak: sprite(-240, 210, 500, GROUND - 210, res, scene.mountain),
             far: sprite(0, 350, FAR_W + 2, 185, res, paintFarHills),
             near: sprite(0, 415, NEAR_W + 2, 145, res, paintNearHills),
@@ -6198,6 +6316,1185 @@
           ctx.stroke();
         }
 
+        /* ---------------- Balloon Drift (summer) art ---------------- */
+        /** Height at x of a skyline of flat-topped mesas that repeats every `width`: [centre, half-width, slope, height]. */
+        function mesaLine(x, width, floor, mesas) {
+          let tall = 0;
+          for (const [at, half, slope, height] of mesas) {
+            const d = Math.abs((((x - at) % width) + width * 1.5) % width - width / 2);
+            tall = Math.max(tall, height * clamp((half + slope - d) / slope, 0, 1));
+          }
+          return floor - tall;
+        }
+
+        /** Distant mesas. The wide ones carry the camps, and low skirts of fallen rock join them up. */
+        function canyonFar(x) {
+          return mesaLine(x, FAR_W, 456, [
+            [150, 104, 18, 34],
+            [150, 130, 70, 11],
+            [345, 26, 10, 48],
+            [345, 40, 50, 13],
+            [560, 102, 18, 46],
+            [560, 125, 70, 14],
+            [762, 32, 12, 60],
+            [762, 46, 60, 15],
+            [940, 104, 18, 30],
+            [940, 130, 70, 10],
+            [1120, 22, 10, 44],
+            [1120, 36, 50, 12],
+          ]);
+        }
+
+        /** Nearer, lower mesas. */
+        function canyonNear(x) {
+          return mesaLine(x, NEAR_W, 512, [
+            [170, 70, 18, 38],
+            [170, 96, 60, 16],
+            [520, 112, 20, 28],
+            [520, 140, 60, 12],
+            [850, 56, 16, 44],
+            [850, 80, 60, 18],
+            [1190, 92, 20, 32],
+            [1190, 120, 60, 14],
+          ]);
+        }
+
+        /** Level bands of rock over whatever is already painted, wavering slightly so that the layer repeats. */
+        function paintStrata(g, width, top, bottom, step, colors) {
+          g.save();
+          g.globalCompositeOperation = 'source-atop';
+          for (let y = top, i = 0; y < bottom; y += step, i++) {
+            g.fillStyle = colors[i % colors.length];
+            g.beginPath();
+            for (let x = 0; x <= width + 8; x += 8) g.lineTo(x, y + Math.sin((x / width) * 6.2832 * 7 + i) * 1.4);
+            for (let x = width + 8; x >= 0; x -= 8) g.lineTo(x, y + step * 0.45 + Math.sin((x / width) * 6.2832 * 5 + i * 2) * 1.4);
+            g.fill();
+          }
+          g.restore();
+        }
+
+        function paintFarStrata(g) {
+          paintStrata(g, FAR_W, 398, 535, 11, ['rgba(255,176,120,0.2)', 'rgba(70,20,60,0.16)', 'rgba(255,200,150,0.14)']);
+        }
+
+        function paintNearStrata(g) {
+          paintStrata(g, NEAR_W, 470, 560, 10, ['rgba(255,190,120,0.2)', 'rgba(70,15,30,0.18)']);
+        }
+
+        /** The valley's twin peaks as two sandstone towers, lit from the right by the low sun. */
+        function paintButtes(g) {
+          const [shade, lit, band, pale] = scene.peak;
+          for (const [x0, x1, left, right, x2, top] of [
+            [-240, -138, -124, -44, 90, 262],
+            [-70, 30, 44, 126, 260, 222],
+          ]) {
+            const foot = top + 118;
+            const edge = right - (right - left) * 0.36; // where the cliff turns to face the sun
+            const butte = new Path2D();
+            for (const [x, y] of [[x0, GROUND], [x1, foot], [left, foot - 4], [left + 3, top + 46], [left + 9, top + 42], [left + 10, top + 6], [left + 20, top], [right - 12, top], [right - 8, top + 10], [right, top + 14], [right + 2, foot - 4], [right + 18, foot], [x2, GROUND]]) butte.lineTo(x, y);
+            g.fillStyle = shade;
+            g.fill(butte);
+            fillPoly(g, lit, [edge, GROUND, edge - 4, foot, edge + 2, top + 60, edge - 3, top, right - 12, top, right - 8, top + 10, right, top + 14, right + 2, foot - 4, right + 18, foot, x2, GROUND]);
+            g.save();
+            g.clip(butte);
+            for (const [dy, thick, color] of [
+              [5, 5, pale],
+              [26, 3, band],
+              [38, 7, pale],
+              [60, 4, band],
+              [84, 9, pale],
+              [106, 4, band],
+              [140, 5, pale],
+              [178, 5, band],
+            ]) {
+              g.globalAlpha = 0.5;
+              fillPoly(g, color, [x0, top + dy + 2, left, top + dy, right, top + dy + 1, x2, top + dy - 1, x2, top + dy + thick, left, top + dy + thick + 1, x0, top + dy + thick]);
+            }
+            // Clefts down the cliff
+            g.globalAlpha = 0.45;
+            for (const [at, from, to] of [
+              [0.24, 12, 100],
+              [0.46, 40, 116],
+              [0.8, 22, 108],
+            ]) {
+              const x = left + (right - left) * at;
+              fillPoly(g, band, [x - 1.5, top + from, x + 1.5, top + from, x + 3, top + to, x - 2, top + to]);
+            }
+            g.restore();
+          }
+        }
+
+        /** A balloon's envelope in tall gores, centred on (x, y) with radius r. */
+        function paintEnvelope(g, x, y, r, [main, stripe, middle]) {
+          const mouth = y + r * 1.08;
+          g.save();
+          g.beginPath();
+          g.moveTo(x - r * 0.3, mouth);
+          g.bezierCurveTo(x - r * 0.55, y + r * 0.85, x - r, y + r * 0.55, x - r, y);
+          g.arc(x, y, r, Math.PI, 0);
+          g.bezierCurveTo(x + r, y + r * 0.55, x + r * 0.55, y + r * 0.85, x + r * 0.3, mouth);
+          g.closePath();
+          g.fillStyle = main;
+          g.fill();
+          g.clip();
+          for (const [half, color] of [
+            [0.68, stripe],
+            [0.34, middle],
+          ]) {
+            g.fillStyle = color;
+            g.beginPath();
+            g.ellipse(x, y + r * 0.1, r * half, r * 1.12, 0, 0, 6.29);
+            g.fill();
+          }
+          g.restore();
+        }
+
+        /** Balloons far off in the haze, kept small and clear of both ends so the layer repeats. */
+        function paintFarBalloons(g) {
+          const r = mulberry32(601);
+          const looks = [
+            ['#c8607a', '#f3b98c', '#c8607a'],
+            ['#7c6aa8', '#e7a9a0', '#7c6aa8'],
+            ['#d98a5f', '#f6d3a0', '#d98a5f'],
+            ['#5f86a6', '#e9c3a6', '#5f86a6'],
+          ];
+          g.globalAlpha = 0.85;
+          for (let i = 0; i < 7; i++) {
+            const size = 6 + r() * 7;
+            const x = 60 + i * 122 + r() * 50;
+            const y = 62 + r() * 145;
+            paintEnvelope(g, x, y, size, looks[i % 4]);
+            g.fillStyle = '#6b3a4a';
+            g.fillRect(x - size * 0.2, y + size * 1.3, size * 0.4, size * 0.32);
+          }
+          g.globalAlpha = 1;
+        }
+
+        /** A tiny ridge tent in a distant camp, or its tall bell tent. */
+        function paintFarTent(g, x, y, w, h, tall) {
+          const top = y - h - (tall ? 15 : 7);
+          fillPoly(g, scene.village[0], [x, y, x, y - h, x + w / 2, top, x + w, y - h, x + w, y]);
+          fillPoly(g, scene.village[1], [x - 2, y - h + 1, x + w / 2, top - 1, x + w + 2, y - h + 1]);
+        }
+
+        /** A distant saguaro. */
+        function paintFarCactus(g, x, y, h) {
+          const s = h * 0.72;
+          g.strokeStyle = '#4b5a3c';
+          g.lineCap = 'round';
+          g.lineJoin = 'round';
+          g.lineWidth = s * 0.17;
+          g.beginPath();
+          g.moveTo(x, y);
+          g.lineTo(x, y - s * 0.92);
+          g.stroke();
+          g.lineWidth = s * 0.12;
+          g.beginPath();
+          g.moveTo(x - s * 0.24, y - s * 0.68);
+          g.lineTo(x - s * 0.24, y - s * 0.44);
+          g.lineTo(x, y - s * 0.38);
+          g.lineTo(x + s * 0.25, y - s * 0.5);
+          g.lineTo(x + s * 0.25, y - s * 0.78);
+          g.stroke();
+        }
+
+        /** Ripples, pebbles, dry grass and small desert flowers over the sand. */
+        function paintDesertFloor(g) {
+          const r = mulberry32(831);
+          g.lineCap = 'round';
+          for (let i = 0; i < 70; i++) {
+            const x = 24 + r() * (SNOW_W - 48);
+            const y = GROUND + 9 + r() * 36;
+            const w = 8 + r() * 12;
+            g.strokeStyle = i % 2 ? 'rgba(120,45,20,0.3)' : 'rgba(255,225,170,0.35)';
+            g.lineWidth = 1.5;
+            g.beginPath();
+            g.moveTo(x - w, y);
+            g.quadraticCurveTo(x, y - 3, x + w, y);
+            g.stroke();
+          }
+          for (let i = 0; i < 46; i++) {
+            const x = 6 + r() * (SNOW_W - 12);
+            const y = GROUND + 6 + r() * 38;
+            const size = 1.6 + r() * 2.4;
+            g.fillStyle = '#8a3f24';
+            g.beginPath();
+            g.ellipse(x, y, size * 1.3, size, 0, 0, 6.29);
+            g.fill();
+            g.fillStyle = '#f3bd85';
+            g.beginPath();
+            g.ellipse(x + 0.5, y - size * 0.35, size * 0.8, size * 0.45, 0, 0, 6.29);
+            g.fill();
+          }
+          for (let x = 12; x < SNOW_W - 12; x += 20 + r() * 34) {
+            const y = GROUND + 4 + r() * 4;
+            g.strokeStyle = r() < 0.5 ? '#8f9a4b' : '#c9b458';
+            g.lineWidth = 1.5;
+            g.beginPath();
+            for (const lean of [-5, -2, 1.5, 5]) {
+              g.moveTo(x, y);
+              g.quadraticCurveTo(x + lean * 0.3, y - 5, x + lean, y - 8 - r() * 3);
+            }
+            g.stroke();
+            if (r() < 0.5) paintBloom(g, x + 7, y + 2, 3.2, 5, r() < 0.5 ? '#ff7bac' : '#ffe14d', '#b45309');
+          }
+        }
+
+        /** The underside of a sandstone arch: x 0 to GATE_W, with y 0 at the gap. Its feet stop at the hit line, y -4. */
+        function paintCanyonArch(g, seed) {
+          const r = mulberry32(seed * 71);
+          const edges = [[], []]; // weathered sides, a little way inside the full width
+          for (let y = -ICE_H; y <= -34; y += 15) for (const side of edges) side.push(r() * 3.5, y);
+          const outline = () => {
+            g.beginPath();
+            for (let i = 0; i < edges[0].length; i += 2) g.lineTo(edges[0][i], edges[0][i + 1]);
+            g.lineTo(0, -24);
+            g.quadraticCurveTo(0, -4, 6, -4);
+            g.quadraticCurveTo(12, -4, 14, -9);
+            g.quadraticCurveTo(32, -34, GATE_W - 14, -9);
+            g.quadraticCurveTo(GATE_W - 12, -4, GATE_W - 6, -4);
+            g.quadraticCurveTo(GATE_W, -4, GATE_W, -24);
+            for (let i = edges[1].length - 2; i >= 0; i -= 2) g.lineTo(GATE_W - edges[1][i], edges[1][i + 1]);
+            g.closePath();
+          };
+          const rock = g.createLinearGradient(0, 0, GATE_W, 0);
+          rock.addColorStop(0, '#b3401f');
+          rock.addColorStop(0.55, '#e56a30');
+          rock.addColorStop(1, '#ff9a55');
+          g.save();
+          outline();
+          g.fillStyle = rock;
+          g.fill();
+          g.clip();
+          // Layers of rock: pale, dark and thin
+          for (let y = -ICE_H, i = seed; y < -12; i++) {
+            const thick = 5 + r() * 11;
+            const dip = (r() - 0.5) * 5;
+            g.fillStyle = ['rgba(255,222,165,0.85)', 'rgba(122,32,16,0.4)', 'rgba(255,190,120,0.45)', 'rgba(150,45,20,0.3)'][i % 4];
+            g.beginPath();
+            g.moveTo(0, y);
+            g.quadraticCurveTo(GATE_W / 2, y + dip, GATE_W, y - dip * 0.4);
+            g.lineTo(GATE_W, y + thick * 0.8);
+            g.quadraticCurveTo(GATE_W / 2, y + thick + dip, 0, y + thick);
+            g.fill();
+            y += thick + 7 + r() * 9;
+          }
+          // Cracks
+          g.strokeStyle = 'rgba(92,22,10,0.55)';
+          g.lineWidth = 1.5;
+          for (let y = -ICE_H + 20; y < -70; y += 62) {
+            let x = 14 + r() * 36;
+            g.beginPath();
+            g.moveTo(x, y);
+            for (let i = 1; i < 5; i++) g.lineTo((x += (r() - 0.5) * 9), y + i * 9);
+            g.stroke();
+          }
+          // Shaded soffit, following the curve of the arch
+          g.strokeStyle = 'rgba(92,22,10,0.5)';
+          g.lineWidth = 13;
+          g.beginPath();
+          g.moveTo(13, -4);
+          g.quadraticCurveTo(32, -38, GATE_W - 13, -4);
+          g.stroke();
+          g.restore();
+          outline();
+          g.save();
+          g.clip();
+          g.strokeStyle = '#6b1d0e';
+          g.lineWidth = 3.5;
+          g.stroke();
+          g.restore();
+        }
+
+        /** Saguaro of height ht among smaller cacti: y 0 is its tip, widening to PINE_HW at the ground. */
+        function paintCactus(g, ht) {
+          const hw = (y) => (PINE_HW * y) / ht + 2;
+          const t = clamp(ht * 0.05, 5, 8.5); // half-width of the trunk
+          g.lineCap = 'round';
+          g.lineJoin = 'round';
+          // Arms come first, in pairs that reach out as far as the hit box does
+          const arms = [];
+          if (ht > 75) arms.push([-1, 0.42], [1, 0.5]);
+          if (ht > 130) arms.push([1, 0.7], [-1, 0.64]);
+          if (ht > 230) arms.push([-1, 0.84], [1, 0.87]);
+          const limb = (side, at, color, width, dx) => {
+            const top = at * ht;
+            const x = side * (hw(top) - 4);
+            const joint = Math.min(top + clamp(ht * 0.13, 15, 34), ht - 6);
+            g.strokeStyle = color;
+            g.lineWidth = width;
+            g.beginPath();
+            g.moveTo(0, joint + 4);
+            g.lineTo(x - side * 5, joint + 2);
+            g.quadraticCurveTo(x + dx, joint, x + dx, joint - 6);
+            g.lineTo(x + dx, top + 4.5);
+            g.stroke();
+            return [x, top];
+          };
+          const trunk = (grow, color) => {
+            const w = t + grow;
+            g.fillStyle = color;
+            g.beginPath();
+            g.moveTo(-w, ht + 2);
+            g.lineTo(-w, t * 2);
+            g.bezierCurveTo(-w, t * 0.5, -w * 0.6, -grow * 0.4, 0, -grow * 0.4);
+            g.bezierCurveTo(w * 0.6, -grow * 0.4, w, t * 0.5, w, t * 2);
+            g.lineTo(w, ht + 2);
+            g.fill();
+          };
+          for (const [side, at] of arms) limb(side, at, '#0c4a34', 11, 0);
+          // Budding arms higher up, where the hit box is narrow
+          for (const [side, at] of ht > 130 ? [[1, 0.25], [-1, 0.32]] : []) {
+            const x = side * hw(at * ht);
+            for (const [color, size] of [
+              ['#0c4a34', 5.6],
+              ['#2fab69', 4.3],
+            ]) {
+              g.fillStyle = color;
+              g.beginPath();
+              g.ellipse(x - side * 1.5, at * ht, size, size * 1.25, side * 0.4, 0, 6.29);
+              g.fill();
+            }
+            paintBloom(g, x + side, at * ht - 4, 3.4, 5, '#ff6fa5', '#ffe14d');
+          }
+          trunk(1.2, '#0c4a34');
+          for (const [side, at] of arms) {
+            limb(side, at, '#23935a', 8, 0);
+            const [x, top] = limb(side, at, '#6fd08a', 1.8, 1.8);
+            paintBloom(g, x, top + 1.5, 4.4, 5, '#ff6fa5', '#ffe14d');
+          }
+          const skin = g.createLinearGradient(-t, 0, t, 0);
+          skin.addColorStop(0, '#17724a');
+          skin.addColorStop(0.6, '#2fab69');
+          skin.addColorStop(1, '#7fdc98');
+          trunk(-0.6, skin);
+          // Ribs and spines
+          g.fillStyle = 'rgba(8,60,40,0.5)';
+          for (const x of [-t * 0.45, t * 0.25]) g.fillRect(x, t * 1.5, 1.3, ht - t * 1.5);
+          g.fillStyle = '#fff7d6';
+          for (let y = t * 2, i = 0; y < ht - 12; y += 9, i++) {
+            g.fillRect(-t * 0.75 + (i % 2) * 2, y, 2.4, 1.1);
+            g.fillRect(t * 0.45 + (i % 2), y + 4, 2.4, 1.1);
+          }
+          paintBloom(g, 0, 3.6, 4.6, 6, '#ffffff', '#fbbf24');
+
+          // Prickly pear on one side of its foot, barrel cacti on the other
+          const low = Math.min(1, ht / 90);
+          const pad = (x, y, rx, ry, a) => {
+            for (const [color, grow] of [
+              ['#0c4a34', 1.2],
+              ['#3fb573', 0],
+            ]) {
+              g.fillStyle = color;
+              g.beginPath();
+              g.ellipse(x, y, rx + grow, ry + grow, a, 0, 6.29);
+              g.fill();
+            }
+            g.fillStyle = '#fff7d6';
+            for (const [dx, dy] of [
+              [-0.4, -0.3],
+              [0.3, -0.45],
+              [0, 0.1],
+              [0.4, 0.25],
+              [-0.4, 0.45],
+            ]) g.fillRect(x + dx * rx, y + dy * ry, 1.3, 1.3);
+          };
+          pad(-30 * low, ht - 20 * low, 6.5, 9 * low, -0.35);
+          pad(-17, ht - 23 * low, 6.5, 9 * low, 0.3);
+          pad(-34, ht - 7, 6, 8, -0.5);
+          pad(-22, ht - 8, 8, 9.5, 0.05);
+          paintBloom(g, -33 * low, ht - 28 * low, 3.6, 5, '#ffb02e', '#b45309');
+          for (const [x, size] of [
+            [33, 9],
+            [18, 12.5],
+          ]) {
+            const y = ht + 1 - size;
+            g.fillStyle = '#0c4a34';
+            g.beginPath();
+            g.arc(x, y, size + 1.2, 0, 6.29);
+            g.fill();
+            g.fillStyle = '#2b9d61';
+            g.beginPath();
+            g.arc(x, y, size, 0, 6.29);
+            g.fill();
+            g.strokeStyle = '#8be3a2';
+            g.lineWidth = 1.2;
+            for (const k of [-0.6, 0, 0.6]) {
+              g.beginPath();
+              g.ellipse(x, y, Math.abs(k) * size + 0.1, size - 1, 0, k < 0 ? 1.57 : -1.57, k < 0 ? 4.71 : 1.57);
+              g.stroke();
+            }
+            paintBloom(g, x, y - size + 1, 4.2, 6, '#ff6fa5', '#ffe14d');
+          }
+          // Sand drifted over the roots
+          g.fillStyle = '#e39a5c';
+          g.beginPath();
+          g.ellipse(0, ht + 3, PINE_HW, 4.5, 0, Math.PI, 0);
+          g.fill();
+        }
+
+        /** A wicker picnic basket under a checked cloth, its foot at (x, y) and `w` wide. */
+        function paintBasket(g, x, y, w) {
+          const h = w * 0.58;
+          g.strokeStyle = '#7c3f12';
+          g.lineWidth = w * 0.11;
+          g.beginPath();
+          g.ellipse(x, y - h, w * 0.34, w * 0.42, 0, Math.PI, 0);
+          g.stroke();
+          fillPoly(g, '#c98238', [x - w / 2, y - h, x + w / 2, y - h, x + w * 0.42, y, x - w * 0.42, y]);
+          g.fillStyle = '#8a4b16';
+          for (const k of [0.3, 0.62]) g.fillRect(x - w * 0.46, y - h * k, w * 0.92, w * 0.06);
+          for (let i = 0; i < 4; i++) {
+            g.fillStyle = i % 2 ? '#ffffff' : '#e11d48';
+            g.fillRect(x - w * 0.54 + i * w * 0.27, y - h * 1.12, w * 0.27, h * 0.38);
+          }
+        }
+
+        /**
+         * A camp home with a stovepipe: a striped canvas tent, or a log cabin. It fills the same
+         * space as paintHouse, because both share one hit box.
+         */
+        function paintCampHome(g, hue, ok, phase) {
+          const w = 92;
+          const mid = w / 2;
+          const pipe = w * 0.68 + 7;
+          const look = theme.house;
+          const stripes = look.stripes[hue];
+
+          // Stovepipe with a rain cap. It glows once the picnic has landed
+          if (ok) {
+            const glow = g.createRadialGradient(pipe, -106, 2, pipe, -106, 18);
+            glow.addColorStop(0, 'rgba(255,200,90,0.95)');
+            glow.addColorStop(1, 'rgba(255,200,90,0)');
+            g.fillStyle = glow;
+            g.fillRect(pipe - 18, -118, 36, 30);
+          }
+          const steel = g.createLinearGradient(pipe - 6, 0, pipe + 6, 0);
+          steel.addColorStop(0, '#334155');
+          steel.addColorStop(0.65, '#cbd5e1');
+          steel.addColorStop(1, '#64748b');
+          g.fillStyle = steel;
+          g.fillRect(pipe - 5.5, -107, 11, 40);
+          g.fillStyle = ok ? '#ffd166' : '#1e293b';
+          g.fillRect(pipe - 4, -110, 8, 4);
+          fillPoly(g, '#475569', [pipe - 9, -109.5, pipe, -116.5, pipe + 9, -109.5]);
+          g.fillStyle = '#334155';
+          for (const y of [-103, -88]) g.fillRect(pipe - 6.5, y, 13, 2.2);
+
+          if (stripes) {
+            // Canvas walls, striped from the eaves down
+            g.fillStyle = stripes[1];
+            g.fillRect(5, -58, w - 10, 60);
+            g.fillStyle = stripes[0];
+            for (let i = 0; i < 4; i++) g.fillRect(5 + i * 23.4, -58, 11.7, 60);
+          } else {
+            // Round logs, with their ends showing at the corners
+            for (let y = 2; y > -56; y -= 10) {
+              const log = g.createLinearGradient(0, y - 10, 0, y);
+              log.addColorStop(0, '#c98a4b');
+              log.addColorStop(0.5, '#a3622c');
+              log.addColorStop(1, '#5f3314');
+              g.fillStyle = log;
+              g.fillRect(6, y - 10, w - 12, 10);
+              for (const x of [7, w - 7]) {
+                g.fillStyle = '#5f3314';
+                g.beginPath();
+                g.arc(x, y - 5, 5, 0, 6.29);
+                g.fill();
+                g.fillStyle = '#eec18a';
+                g.beginPath();
+                g.arc(x, y - 5, 3.6, 0, 6.29);
+                g.fill();
+                g.fillStyle = '#b9793f';
+                g.beginPath();
+                g.arc(x, y - 5, 1.5, 0, 6.29);
+                g.fill();
+              }
+            }
+          }
+          const eaves = g.createLinearGradient(0, -58, 0, -38);
+          eaves.addColorStop(0, 'rgba(50,14,30,0.5)');
+          eaves.addColorStop(1, 'rgba(50,14,30,0)');
+          g.fillStyle = eaves;
+          g.fillRect(5, -58, w - 10, 20);
+
+          // Roof
+          const roof = [-4, -56, mid, -98, w + 4, -56];
+          fillPoly(g, stripes ? stripes[1] : '#4f7a4a', roof);
+          g.save();
+          g.beginPath();
+          for (let i = 0; i < 6; i += 2) g.lineTo(roof[i], roof[i + 1]);
+          g.clip();
+          if (stripes) {
+            for (let i = 0; i < 5; i++) fillPoly(g, stripes[0], [mid, -98, -4 + i * 22.2, -56, 7.1 + i * 22.2, -56]);
+          } else {
+            g.fillStyle = 'rgba(20,45,30,0.5)';
+            for (let row = 0; row < 6; row++) {
+              g.fillRect(-4, -63 - row * 7, w + 8, 1.5);
+              for (let x = (row % 2) * 5 - 4; x < w + 4; x += 10) g.fillRect(x, -62 - row * 7, 1.2, 7);
+            }
+          }
+          fillPoly(g, 'rgba(50,14,30,0.22)', [-4, -56, mid, -98, mid - 14, -56]); // the side away from the sun
+          g.restore();
+          if (stripes) {
+            // Scalloped edge
+            for (let i = 0; i < 10; i++) {
+              g.fillStyle = stripes[i % 2];
+              g.beginPath();
+              g.arc(1 + i * 10, -56, 5, 0, Math.PI);
+              g.fill();
+            }
+          } else {
+            g.strokeStyle = '#7a4a22';
+            g.lineWidth = 3.6;
+            g.lineCap = 'round';
+            g.beginPath();
+            g.moveTo(-3, -56);
+            g.lineTo(mid, -97);
+            g.lineTo(w + 3, -56);
+            g.stroke();
+          }
+
+          // Windows, glowing warmly
+          for (const x of [20, w - 20]) {
+            const halo = g.createRadialGradient(x, -34, 4, x, -34, 18);
+            halo.addColorStop(0, `rgba(255,214,102,${ok ? 0.85 : 0.45})`);
+            halo.addColorStop(1, 'rgba(255,214,102,0)');
+            g.fillStyle = halo;
+            g.fillRect(x - 18, -52, 36, 36);
+            g.fillStyle = stripes ? '#fffaf0' : '#5f3314';
+            roundRect(x - 8, -43, 16, 17, stripes ? 7 : 2, g);
+            g.fill();
+            g.fillStyle = ok ? '#fff3b0' : '#ffc64d';
+            roundRect(x - 6, -41, 12, 13, stripes ? 5 : 1, g);
+            g.fill();
+            g.fillStyle = stripes ? '#fffaf0' : '#5f3314';
+            g.fillRect(x - 0.7, -41, 1.4, 13);
+            g.fillRect(x - 6, -35.2, 12, 1.4);
+          }
+
+          // Doorway: tied-back flaps, or planks with a round window
+          if (stripes) {
+            g.fillStyle = ok ? '#ffe08a' : '#f0a43c';
+            g.beginPath();
+            g.moveTo(mid - 11, 2);
+            g.lineTo(mid, -40);
+            g.lineTo(mid + 11, 2);
+            g.fill();
+            g.fillStyle = 'rgba(90,30,20,0.35)';
+            g.fillRect(mid - 0.6, -38, 1.2, 40);
+            for (const d of [-1, 1]) {
+              g.fillStyle = '#fffaf0';
+              g.beginPath();
+              g.moveTo(mid, -43);
+              g.quadraticCurveTo(mid + d * 3, -22, mid + d * 9, -15);
+              g.quadraticCurveTo(mid + d * 9, -6, mid + d * 13, 2);
+              g.lineTo(mid + d * 16, 2);
+              g.quadraticCurveTo(mid + d * 12, -20, mid, -43);
+              g.fill();
+              g.fillStyle = stripes[0];
+              g.fillRect(mid + d * 10.5 - 2, -16, 4, 2.4);
+            }
+          } else {
+            g.fillStyle = '#eec18a';
+            g.fillRect(mid - 10, -34, 20, 36);
+            g.fillStyle = '#9f2d20';
+            g.fillRect(mid - 8, -32, 16, 34);
+            g.fillStyle = 'rgba(40,10,5,0.35)';
+            for (const dx of [-3, 2]) g.fillRect(mid + dx, -32, 1, 34);
+            g.fillStyle = ok ? '#fff3b0' : '#ffc64d';
+            g.beginPath();
+            g.arc(mid, -24, 3.6, 0, 6.29);
+            g.fill();
+            g.fillStyle = '#ffd166';
+            g.fillRect(mid + 4.5, -13, 2, 2);
+          }
+          if (ok) paintBasket(g, mid, 2, 17);
+
+          // String lights, slung in three loops below the eaves. Every other bulb is lit until the picnic lands
+          const at = (x) => -51 + Math.abs(Math.sin(((x - 2) / (w - 4)) * Math.PI * 3)) * 7;
+          g.strokeStyle = '#3b1f1a';
+          g.lineWidth = 1;
+          g.beginPath();
+          for (let x = 2; x <= w - 2; x += 2) g.lineTo(x, at(x));
+          g.stroke();
+          for (let i = 0; i < 12; i++) {
+            const x = 6 + (i * (w - 12)) / 11;
+            const y = at(x) + 2.2;
+            const lit = ok || i % 2 === phase;
+            g.fillStyle = look.bulbs[i % 4];
+            g.globalAlpha = lit ? 0.4 : 0;
+            g.beginPath();
+            g.arc(x, y, 4, 0, 6.29);
+            g.fill();
+            g.globalAlpha = lit ? 1 : 0.55;
+            g.beginPath();
+            g.arc(x, y, 1.9, 0, 6.29);
+            g.fill();
+          }
+          g.globalAlpha = 1;
+
+          // Tent pegs, or stones, against the walls
+          for (const d of [0, 1]) {
+            const x = d ? w - 3 : 3;
+            if (stripes) {
+              fillPoly(g, '#7a4a22', [x - 2, 3, x - 1, -6, x + 1, -6, x + 2, 3]);
+            } else {
+              g.fillStyle = '#b08a78';
+              g.beginPath();
+              g.ellipse(x, 1, 6, 4, 0, 0, 6.29);
+              g.ellipse(x + (d ? -9 : 9), 1.5, 5, 3, 0, 0, 6.29);
+              g.fill();
+            }
+          }
+        }
+
+        /** A camper in summer clothes, feet at (0, 0). cheer: both arms are up. */
+        function paintCamper(g, p, tilt, cheer) {
+          g.scale(p.size, p.size);
+          const arm = (side, up) => {
+            g.save();
+            g.translate(side * 5, -17);
+            g.rotate(up ? side * (0.45 + tilt) : side * 2.75);
+            g.fillStyle = p.skin;
+            roundRect(-1.6, -12.5, 3.2, 13, 1.6, g);
+            g.fill();
+            g.fillStyle = p.shirt;
+            roundRect(-2.2, -5, 4.4, 6, 1.8, g);
+            g.fill();
+            g.restore();
+          };
+          // Bare legs in walking boots
+          for (const x of [-4, 1]) {
+            g.fillStyle = p.skin;
+            g.fillRect(x + 0.3, -7, 2.6, 6);
+            g.fillStyle = '#6b3a1a';
+            roundRect(x - 0.6, -3, 4.4, 4, 1.4, g);
+            g.fill();
+          }
+          arm(-1, cheer);
+          if (p.long) {
+            g.fillStyle = p.hair;
+            roundRect(-5.6, -27, 11.2, 12, 4, g);
+            g.fill();
+          }
+          g.fillStyle = p.shorts;
+          roundRect(-5.2, -10, 10.4, 5.6, 1.5, g);
+          g.fill();
+          g.fillStyle = p.shirt;
+          roundRect(-5.6, -19, 11.2, 11, 3.5, g);
+          g.fill();
+          arm(1, true);
+          // Face, and hair under the hat
+          g.fillStyle = p.hair;
+          g.beginPath();
+          g.arc(0, -23.6, 5.3, 0, 6.29);
+          g.fill();
+          g.fillStyle = p.skin;
+          g.beginPath();
+          g.arc(0, -22.6, 4.7, 0, 6.29);
+          g.fill();
+          g.fillStyle = '#1e1b18';
+          g.fillRect(-2.4, -23.6, 1.3, 1.6);
+          g.fillRect(1.1, -23.6, 1.3, 1.6);
+          g.strokeStyle = '#1e1b18';
+          g.lineWidth = 0.9;
+          g.beginPath();
+          g.arc(0, -21.8, 2.1, 0.4, 2.74);
+          g.stroke();
+          fillPoly(g, p.scarf, [-4.5, -18.8, 4.5, -18.8, 0, -14.5]); // neckerchief
+          // Wide sun hat, or a cap
+          g.fillStyle = p.hat;
+          g.beginPath();
+          g.arc(0, -26, 4.8, Math.PI, 0);
+          g.fill();
+          g.beginPath();
+          if (p.cap) g.ellipse(3.5, -26, 5, 1.5, 0, 0, 6.29);
+          else g.ellipse(0, -26, 9, 1.9, 0, 0, 6.29);
+          g.fill();
+          g.fillStyle = p.scarf;
+          g.fillRect(-4.7, -28.2, 9.4, 1.6);
+        }
+
+        /** Buzzard, about as long as its hit circle (radius 15) is wide. Its wings are drawn live. */
+        function paintBuzzard(g) {
+          for (const [grow, body, ruff, head] of [
+            [1.5, '#ffedd0', '#ffedd0', '#ffedd0'],
+            [0, '#4a2b22', '#f5e6d0', '#e2574c'],
+          ]) {
+            // Tail, body, ruff and bald head
+            fillPoly(g, body, [6, -3 - grow, 17 + grow, -4 - grow, 15 + grow, 1, 17 + grow, 6 + grow, 5, 5 + grow]);
+            g.fillStyle = body;
+            g.beginPath();
+            g.ellipse(1, 1, 9 + grow, 6.5 + grow, 0, 0, 6.29);
+            g.fill();
+            g.fillStyle = ruff;
+            g.beginPath();
+            g.ellipse(-7.5, -1.5, 3.6 + grow, 5 + grow, 0.3, 0, 6.29);
+            g.fill();
+            g.fillStyle = head;
+            g.beginPath();
+            g.arc(-11.5, -4, 4 + grow, 0, 6.29);
+            g.fill();
+          }
+          // Hooked beak, angry eye and claws
+          g.fillStyle = '#ffc64d';
+          g.beginPath();
+          g.moveTo(-14, -6.2);
+          g.quadraticCurveTo(-20, -6, -19, 0.6);
+          g.quadraticCurveTo(-16.5, -2.2, -13.6, -1.8);
+          g.fill();
+          g.fillStyle = '#ffffff';
+          g.fillRect(-13.4, -6, 2.6, 2.4);
+          g.fillStyle = '#2b0f0a';
+          g.fillRect(-13.4, -5.2, 1.4, 1.6);
+          g.strokeStyle = '#2b0f0a';
+          g.lineWidth = 1.5;
+          g.beginPath();
+          g.moveTo(-14.6, -6);
+          g.lineTo(-9.6, -7.8);
+          g.stroke();
+          g.strokeStyle = '#ffc64d';
+          g.lineWidth = 1.7;
+          g.beginPath();
+          for (const x of [-1, 4]) {
+            g.moveTo(x, 7);
+            g.lineTo(x - 1.5, 11);
+            g.lineTo(x - 4, 11.5);
+          }
+          g.stroke();
+        }
+
+        /** The buzzard's two ragged wings, flapping slowly. */
+        function drawBuzzardWings(sx, y) {
+          const beat = Math.sin(idle * 0.16 + sx * 0.004);
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = '#ffedd0';
+          ctx.lineWidth = 1.3;
+          for (const [dx, color, lift] of [
+            [3, '#34190f', beat * 11 - 2],
+            [0, '#7a4a35', beat * 12],
+          ]) {
+            const x = sx + dx;
+            const tip = y - 2 - lift;
+            const fan = clamp(lift / 8, -1, 1) || 1; // feathers fan back toward the body
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(x - 6, y - 2);
+            ctx.quadraticCurveTo(x - 3, tip - 4, x + 7, tip - 1.5);
+            ctx.lineTo(x + 15, tip);
+            ctx.lineTo(x + 11, tip + 2.5 * fan);
+            ctx.lineTo(x + 13, tip + 5 * fan);
+            ctx.lineTo(x + 9, tip + 6 * fan);
+            ctx.lineTo(x + 7, y + 1);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+        }
+
+        /** The dark heart of a tumbleweed, with dust blowing out behind it. Its twigs are drawn live. */
+        function paintTumbleweed(g) {
+          g.fillStyle = 'rgba(255,237,208,0.6)';
+          g.fillRect(16, -6, 18, 2);
+          g.fillRect(18, 3, 24, 2);
+          g.fillStyle = '#ffedd0';
+          g.beginPath();
+          g.arc(0, 0, 13.2, 0, 6.29);
+          g.fill();
+          const heart = g.createRadialGradient(3, -4, 2, 0, 0, 12);
+          heart.addColorStop(0, '#a8692e');
+          heart.addColorStop(1, '#55290f');
+          g.fillStyle = heart;
+          g.beginPath();
+          g.arc(0, 0, 11.8, 0, 6.29);
+          g.fill();
+        }
+
+        /** The tumbleweed's tangle of twigs, rolling to the left. */
+        function drawTwigs(sx, y) {
+          ctx.save();
+          ctx.translate(sx, y);
+          ctx.rotate(-idle * 0.11);
+          ctx.lineCap = 'round';
+          for (const [n, color, width] of [
+            [6, '#d9974a', 1.7],
+            [5, '#ffd798', 1.2],
+          ]) {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = width;
+            ctx.beginPath();
+            for (let i = 0; i < n; i++) {
+              const a = (i / n) * 6.2832 + n;
+              const x = Math.cos(a) * 4.6;
+              const yy = Math.sin(a) * 4.6;
+              ctx.moveTo(x + Math.cos(a - 1.9) * 7, yy + Math.sin(a - 1.9) * 7);
+              ctx.arc(x, yy, 7, a - 1.9, a + 1.5);
+            }
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        /** The hot-air balloon. Its envelope is the size of the hit circle. */
+        function paintBalloon() {
+          const burn = 0.5 + 0.5 * Math.sin(idle * 0.5) * Math.sin(idle * 0.13);
+          ctx.lineCap = 'round';
+          // Cream edge, so it stands out against the red rock
+          ctx.fillStyle = '#fff7e6';
+          ctx.beginPath();
+          ctx.arc(0, -6, 15.6, 0, 6.29);
+          ctx.fill();
+          paintEnvelope(ctx, 0, -6, 14.2, ['#0e9aa7', '#ffd23f', '#0e9aa7']);
+          // Chevron belt and a shine
+          ctx.strokeStyle = '#fffaf0';
+          ctx.lineWidth = 2.6;
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          for (let i = 0; i <= 8; i++) ctx.lineTo(-13 + i * 3.25, -4 + (i % 2) * 3.6);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(255,255,255,0.45)';
+          ctx.beginPath();
+          ctx.ellipse(-7, -12.5, 2, 4.4, 0.6, 0, 6.29);
+          ctx.fill();
+          // Ropes, burner flame and basket
+          ctx.strokeStyle = '#5b2c12';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          for (const d of [-1, 1]) {
+            ctx.moveTo(d * 4.5, 8.5);
+            ctx.lineTo(d * 5, 14);
+          }
+          ctx.stroke();
+          fillPoly(ctx, '#ff8a1f', [-2.6, 13.5, 0, 6 - burn * 3, 2.6, 13.5]);
+          fillPoly(ctx, '#fff3b0', [-1.2, 13.5, 0, 9 - burn * 1.5, 1.2, 13.5]);
+          ctx.fillStyle = '#b06a2c';
+          roundRect(-6, 13, 12, 8, 2);
+          ctx.fill();
+          ctx.fillStyle = '#7a4217';
+          ctx.fillRect(-6, 15.8, 12, 1.1);
+          ctx.fillRect(-6, 18.2, 12, 1.1);
+          ctx.fillStyle = '#ffe0a8';
+          roundRect(-7, 12, 14, 2.6, 1.3);
+          ctx.fill();
+        }
+
+        /** A songbird flying right, centred on (x, y). `phase` also picks its colours. */
+        function paintSongbird(x, y, phase, alpha, tilt) {
+          const beat = Math.sin(idle * 0.42 + phase);
+          const [back, wing, belly] = [
+            ['#2f7de1', '#1a4fa3', '#ffd9a8'],
+            ['#ffd02e', '#3f3a34', '#fff6cf'],
+            ['#22b8a0', '#0f6f6a', '#ffeebd'],
+          ][Math.round(phase / 1.7) % 3];
+          ctx.save();
+          ctx.translate(x, y + beat * 1.2);
+          ctx.rotate(tilt);
+          ctx.globalAlpha = alpha;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          const wingAt = (dx, color, lift) => {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(dx + 4, -2);
+            ctx.quadraticCurveTo(dx + 1, -2 - lift * 1.1, dx - 8, -1 - lift);
+            ctx.quadraticCurveTo(dx - 7, 1 - lift * 0.3, dx - 4, 2);
+            ctx.fill();
+          };
+          wingAt(2, wing, beat * 12 + 2);
+          fillPoly(ctx, wing, [-7, -2, -16, -4, -14.5, -0.5, -16, 2.5, -7, 2.5]); // tail
+          ctx.fillStyle = back;
+          ctx.beginPath();
+          ctx.ellipse(-1, 0, 9, 6, 0, 0, 6.29);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(7, -3, 5, 0, 6.29);
+          ctx.fill();
+          ctx.fillStyle = belly;
+          ctx.beginPath();
+          ctx.ellipse(1, 2.6, 6.5, 3.2, -0.12, 0, 6.29);
+          ctx.fill();
+          fillPoly(ctx, '#ff8a1f', [11, -4.8, 16, -2.6, 11, -0.9]);
+          ctx.fillStyle = '#1c1210';
+          ctx.beginPath();
+          ctx.arc(8.8, -4, 1.4, 0, 6.29);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(8.8, -5, 0.9, 0.9);
+          wingAt(-1, wing, beat * 12);
+          // The ribbon's bow
+          fillPoly(ctx, '#ff5c8a', [3, 2.5, -0.8, 0.4, -0.8, 5, 3, 2.5, 6.8, 0.4, 6.8, 5]);
+          ctx.restore();
+        }
+
+        /** Ribbons from the basket back through the songbirds, rippling in the breeze. */
+        function paintRibbons(hx, hy, pts) {
+          let x = hx + REIN_HITCH_X - 5;
+          let y = hy + 11;
+          ctx.lineCap = 'round';
+          pts.forEach(([px, py], k) => {
+            const ripple = Math.sin(idle * 0.14 + k * 1.8) * 5;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.bezierCurveTo(x - 9, y + 4 + ripple, px + 12, py + 4 - ripple, px + 3, py + 2.5);
+            ctx.strokeStyle = '#fff7e6';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            ctx.strokeStyle = ['#ff5c8a', '#0e9aa7', '#ff8a1f'][k % 3];
+            ctx.lineWidth = 1.7;
+            ctx.stroke();
+            x = px - 4;
+            y = py + 2.5;
+          });
+        }
+
+        /** A golden compass, leaning by `swing` radians while its needle steadies. */
+        function paintCompass(x, y, swing, alpha, dull) {
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.translate(x, y);
+          ctx.rotate(swing);
+          ctx.strokeStyle = dull ? '#64748b' : '#8a4b08';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, -13, 2.8, 0, 6.29);
+          ctx.stroke();
+          ctx.fillStyle = dull ? '#94a3b8' : '#ffc933';
+          ctx.beginPath();
+          ctx.arc(0, 0, 12, 0, 6.29);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = dull ? '#cbd5e1' : '#fffaf0';
+          ctx.beginPath();
+          ctx.arc(0, 0, 8.4, 0, 6.29);
+          ctx.fill();
+          ctx.fillStyle = dull ? '#64748b' : '#8a4b08';
+          for (const [dx, dy] of [
+            [0, -7],
+            [7, 0],
+            [0, 7],
+            [-7, 0],
+          ]) ctx.fillRect(dx - 0.8, dy - 0.8, 1.6, 1.6);
+          ctx.rotate(0.6 - swing * 2.5);
+          fillPoly(ctx, dull ? '#475569' : '#e11d48', [-2.4, 0, 0, -7.2, 2.4, 0]);
+          fillPoly(ctx, dull ? '#94a3b8' : '#1e3a5f', [-2.4, 0, 0, 7.2, 2.4, 0]);
+          ctx.restore();
+        }
+
+        /** Path of a flame standing on (x, y), `h` tall. */
+        function flamePath(g, x, y, h) {
+          g.beginPath();
+          g.moveTo(x, y - h);
+          g.bezierCurveTo(x + h * 0.12, y - h * 0.7, x + h * 0.44, y - h * 0.55, x + h * 0.36, y - h * 0.24);
+          g.bezierCurveTo(x + h * 0.3, y, x - h * 0.3, y, x - h * 0.36, y - h * 0.24);
+          g.bezierCurveTo(x - h * 0.4, y - h * 0.45, x - h * 0.16, y - h * 0.55, x, y - h);
+          g.closePath();
+        }
+
+        /** Hot Air pickup: a red fuel can with a flame on its side. */
+        function paintFuelCan(x, y) {
+          ctx.lineJoin = 'round';
+          for (const [color, line] of [
+            ['#fffaf0', 5],
+            ['#d9252e', 0],
+          ]) {
+            ctx.beginPath();
+            ctx.moveTo(x - 10, y + 13);
+            ctx.lineTo(x - 10, y - 5);
+            ctx.lineTo(x - 4, y - 10);
+            ctx.lineTo(x + 5, y - 10);
+            ctx.lineTo(x + 10, y - 5);
+            ctx.lineTo(x + 10, y + 13);
+            ctx.closePath();
+            ctx.moveTo(x - 8, y - 7);
+            ctx.lineTo(x - 13, y - 13);
+            ctx.lineTo(x - 9.5, y - 15);
+            ctx.lineTo(x - 5, y - 9);
+            ctx.closePath();
+            ctx.fillStyle = color;
+            ctx.fill();
+            if (!line) continue;
+            ctx.strokeStyle = color;
+            ctx.lineWidth = line;
+            ctx.stroke();
+          }
+          ctx.strokeStyle = '#8f1219';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(x - 2, y - 10);
+          ctx.lineTo(x, y - 14);
+          ctx.lineTo(x + 7, y - 12.5);
+          ctx.lineTo(x + 7, y - 8.5);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(80,5,10,0.3)';
+          ctx.fillRect(x + 6.5, y - 5, 3.5, 18);
+          flamePath(ctx, x - 0.5, y + 11, 16 + Math.sin(idle * 0.15) * 0.6);
+          ctx.fillStyle = '#ffb02e';
+          ctx.fill();
+          flamePath(ctx, x - 0.5, y + 11, 8.5);
+          ctx.fillStyle = '#fff3b0';
+          ctx.fill();
+        }
+
+        /** A camper's backpack with a rolled mat on top. */
+        function paintBackpack(x, y, color, trim) {
+          ctx.fillStyle = trim;
+          roundRect(x - 11, y - 14, 22, 7, 3.5);
+          ctx.fill();
+          ctx.fillStyle = '#7a4217';
+          ctx.fillRect(x - 6.5, y - 14, 2.2, 7);
+          ctx.fillRect(x + 4.3, y - 14, 2.2, 7);
+          ctx.fillStyle = color;
+          roundRect(x - 10, y - 8, 20, 19, 5);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(0,0,0,0.25)';
+          roundRect(x - 10, y - 8, 20, 8, 4);
+          ctx.fill();
+          ctx.fillStyle = trim;
+          roundRect(x - 6.5, y + 2, 13, 7, 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffc64d';
+          ctx.fillRect(x - 1.5, y - 2, 3, 4);
+        }
+
+        /** A falling picnic basket. */
+        function paintBasketDrop(x, y, r) {
+          paintBasket(ctx, x, y + r, r * 2.6);
+        }
+
+        /** A little parachute. */
+        function paintParachute(x, y) {
+          ctx.strokeStyle = '#ffe8c2';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          for (const dx of [-11, -4, 4, 11]) {
+            ctx.moveTo(x + dx, y - 1);
+            ctx.lineTo(x, y + 9);
+          }
+          ctx.stroke();
+          for (const [half, color] of [
+            [12, '#ff5c8a'],
+            [6.5, '#fffaf0'],
+            [2.2, '#ff5c8a'],
+          ]) {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.ellipse(x, y - 1, half, 10.5, 0, Math.PI, 0);
+            ctx.fill();
+          }
+          ctx.fillStyle = '#c98238';
+          roundRect(x - 3.5, y + 7, 7, 5.5, 1.5);
+          ctx.fill();
+        }
+
+        /** A tall glass of lemonade. */
+        function paintLemonade(x, y) {
+          ctx.strokeStyle = '#ff5c8a';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(x + 1, y + 4);
+          ctx.lineTo(x + 5, y - 13);
+          ctx.stroke();
+          fillPoly(ctx, '#e0f7ff', [x - 8, y - 7, x + 8, y - 7, x + 6, y + 11, x - 6, y + 11]);
+          fillPoly(ctx, '#ffe14d', [x - 6.2, y - 3, x + 6.2, y - 3, x + 4.7, y + 9.5, x - 4.7, y + 9.5]);
+          ctx.fillStyle = 'rgba(255,255,255,0.75)';
+          ctx.fillRect(x - 4, y - 1, 4, 4);
+          ctx.fillRect(x + 0.5, y + 3, 3.6, 3.6);
+          ctx.fillStyle = '#f5b700';
+          ctx.beginPath();
+          ctx.arc(x - 7, y - 7, 5, 0, 6.29);
+          ctx.fill();
+          ctx.fillStyle = '#fff6a8';
+          ctx.beginPath();
+          ctx.arc(x - 7, y - 7, 3.5, 0, 6.29);
+          ctx.fill();
+        }
+
+        /** A toasted s'more: biscuit, chocolate and melting marshmallow. */
+        function paintSmore(x, y) {
+          ctx.fillStyle = '#d9974a';
+          roundRect(x - 11, y + 4, 22, 5.5, 2);
+          ctx.fill();
+          roundRect(x - 11, y - 9, 22, 5.5, 2);
+          ctx.fill();
+          ctx.fillStyle = '#5a2a12';
+          ctx.fillRect(x - 10, y + 1, 20, 3.6);
+          ctx.fillStyle = '#fffaf0';
+          roundRect(x - 10.5, y - 4, 21, 5.6, 2.8);
+          ctx.fill();
+          roundRect(x + 3, y - 2, 4, 8, 2);
+          ctx.fill();
+          ctx.fillStyle = '#9a5a20';
+          for (const dx of [-6, 0, 6]) ctx.fillRect(x + dx - 0.8, y - 7, 1.6, 1.6);
+        }
+
+        /** Dandelion fluff on the breeze: a seed hanging under a round tuft of hairs. */
+        function fluffPath(x, y, r, v) {
+          const size = 2 + r * 2.6;
+          const cx = x + Math.sin(idle * 0.016 + v * 40) * 22;
+          const cy = y + Math.sin(idle * 0.027 + v * 25) * 6;
+          const lean = Math.sin(idle * 0.016 + v * 40 + 1.2) * 0.45;
+          for (let i = 0; i < 7; i++) {
+            const a = lean - 1.5708 + (i - 3) * 0.42;
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(cx + Math.cos(a) * size, cy + Math.sin(a) * size);
+          }
+          const sx = cx - Math.sin(lean) * size * 1.1;
+          const sy = cy + Math.cos(lean) * size * 1.1;
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(sx, sy);
+          ctx.strokeStyle = scene.flake;
+          ctx.lineWidth = 0.8;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.ellipse(sx, sy, 0.8, 1.7, lean, 0, 6.29);
+        }
+
+        /** Summer: a burner's flame. It roars out of a brass nozzle and shortens as the hot air runs out. */
+        function paintBurnerMeter(m) {
+          const fill = (m.end - m.x) * m.share;
+          // Gas pipe and brass nozzle
+          meterLine(m, m.x - 20, m.x - 6);
+          ctx.lineCap = 'round';
+          ctx.lineWidth = 11;
+          ctx.strokeStyle = '#1e293b';
+          ctx.stroke();
+          ctx.lineWidth = 7;
+          ctx.strokeStyle = '#94a3b8';
+          ctx.stroke();
+          meterLine(m, m.x, m.end);
+          m.outline();
+          if (fill > 0.5) {
+            // Tongues of flame, each shorter and paler than the last
+            for (const [reach, half, color, speed] of [
+              [1, 7.4, m.alarm ? '#fb7185' : '#ff6a13', 0.21],
+              [0.9, 5.2, m.alarm ? '#fda4af' : '#ffab1f', 0.27],
+              [0.74, 2.9, '#ffe45c', 0.33],
+              [0.34, 1.5, '#fffbe0', 0.4],
+            ]) {
+              const long = fill * reach;
+              const taper = Math.min(34, long);
+              const edge = (at, side) => {
+                const body = Math.min(1, (long - at) / taper) ** 0.7;
+                const lick = Math.sin(at * 0.16 - idle * speed + side * 1.3) * 1.5 + Math.sin(at * 0.07 - idle * speed * 0.7) * 0.9;
+                return m.y + side * Math.max(0, half - 1.4 + lick * 0.9) * body;
+              };
+              ctx.fillStyle = color;
+              ctx.beginPath();
+              ctx.moveTo(m.x - 4, m.y - half * 0.7);
+              for (let at = 0; at < long; at += 5) ctx.lineTo(m.x + at, edge(at, -1));
+              ctx.lineTo(m.x + long, m.y + Math.sin(idle * speed) * 1.2);
+              for (let at = Math.floor(long / 5) * 5; at >= 0; at -= 5) ctx.lineTo(m.x + at, edge(at, 1));
+              ctx.lineTo(m.x - 4, m.y + half * 0.7);
+              ctx.fill();
+            }
+          }
+          fillPoly(ctx, '#7a4a08', [m.x - 13, m.y - 6, m.x + 2, m.y - 10, m.x + 2, m.y + 10, m.x - 13, m.y + 6]);
+          fillPoly(ctx, '#ffc933', [m.x - 11.5, m.y - 4.4, m.x + 0.4, m.y - 7.8, m.x + 0.4, m.y + 7.8, m.x - 11.5, m.y + 4.4]);
+          fillPoly(ctx, '#fff0b3', [m.x - 11.5, m.y - 3, m.x + 0.4, m.y - 5.6, m.x + 0.4, m.y - 2.8, m.x - 11.5, m.y - 1]);
+        }
+
         function drawBackground(scroll) {
           ctx.drawImage(art.sky.img, 0, 0, VW, H);
 
@@ -6215,6 +7512,7 @@
           ctx.globalAlpha = 1;
           if (theme.fireworks) drawFireworks();
           stamp(art.orb, VW * 0.78, scene.orb.y);
+          if (art.drift) stampLayer(art.drift, AURORA_W, scroll * 0.06 + lastT * 0.004);
 
           // The peak slides a little to the left over a run but never leaves the screen
           stamp(art.peak, VW * (0.62 - 0.24 * Math.min(1, scroll / 15000)), 0);
@@ -6631,6 +7929,7 @@
 
         function drawBall(b, sx) {
           stamp(art.ball, sx, b.y);
+          if (theme.ball.moving) theme.ball.moving(sx, b.y);
         }
 
         function drawWind(w, sx0, sx1) {
