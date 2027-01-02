@@ -706,6 +706,8 @@
          * at `from` for `hold` gates; `drain` is the Cheer drain it ends on.
          * refill: Cheer gained from each source.
          * calm: introduce things one at a time (see CALM_GATES and stepRally).
+         * rescue: where a runaway waits, as a share of the gap in from the icicle tip or treetop,
+         * and the catch radius around it. Without it, RESCUE_OFFSET and RESCUE_R apply.
          */
         const RULES = {
           tierAt: [0, 12, 24, 38, 56],
@@ -714,7 +716,9 @@
           ramp: { hold: 10, from: { speed: 2.3, gap: 224, spacing: 340, jump: 75, drain: 0.5 }, drain: 0.95 },
           refill: { cane: 35, delivery: 22, gift: 10, skim: 8 },
           calm: true,
+          rescue: { edge: 0.24, r: 22 },
         };
+        const RULES_V7 = { ...RULES, rescue: undefined }; // version 7 links: the same course, but runaways are harder to catch
         const RULES_V6 = {
           tierAt: [0, 9, 13, 18, 24],
           fullSpeed: true,
@@ -766,8 +770,8 @@
 
         /** Runaway rescue: a lost reindeer waits ahead, and catching it re-hitches it. */
         const RESCUE_GATES = 3; // it waits in the gap of the 3rd gate ahead of the hit
-        const RESCUE_OFFSET = 15; // its centre sits this far inside the icicle tip / treetop
-        const RESCUE_R = 12; // catch radius around the waiting reindeer
+        const RESCUE_OFFSET = 15; // up to version 7 links: its centre sits this far inside the icicle tip / treetop
+        const RESCUE_R = 12; // up to version 7 links: catch radius around the waiting reindeer
         const RESCUE_BONUS = 10; // points for a rescue (times the combo)
         const RESCUE_TRAVEL = 70; // frames the runaway takes to gallop to its spot (cosmetic)
 
@@ -843,11 +847,11 @@
             // Replays from before the Cheer meter are easier to score in, so they do not
             // compete with new ones: the best is kept in a slot of its own
             const { best, day } = save.runs;
-            if (best && !/^[567]\./.test(best.r)) {
+            if (best && !/^[5-8]\./.test(best.r)) {
               save.runs.old = best;
               delete save.runs.best;
             }
-            if (day && !String(day.r).startsWith('7.')) delete save.runs.day;
+            if (day && !/^[78]\./.test(day.r)) delete save.runs.day;
           }
         } catch {
           /* storage unavailable or corrupt — start fresh */
@@ -911,15 +915,15 @@
 
         /**
          * Pack a finished run (seed, score, end step, tap steps, reindeer-loss steps,
-         * reindeer-rescue steps) into a URL-safe string. Versions 4 to 7 have the same fields
-         * as version 3; 7 uses the current rules, 6 predates the longer climb,
-         * 5 the gentle opening and 4 the Cheer meter; version 3 adds the rescue steps;
+         * reindeer-rescue steps) into a URL-safe string. Versions 4 to 8 have the same fields
+         * as version 3; 8 uses the current rules, 7 predates the easier rescues,
+         * 6 the longer climb, 5 the gentle opening and 4 the Cheer meter; version 3 adds the rescue steps;
          * version 2 has losses only; version 1 links predate reindeer.
          */
         function encodeRun(r) {
           // If the tap log hit its cap, end the ghost shortly after its last recorded tap.
           const end = r.taps.length >= MAX_TAPS ? r.taps[r.taps.length - 1] + 30 : r.step;
-          const v = r.rules === RULES ? '7' : r.rules === RULES_V6 ? '6' : r.rules === RULES_V5 ? '5' : r.rules === RULES_V4 ? '4' : '3';
+          const v = r.rules === RULES ? '8' : r.rules === RULES_V7 ? '7' : r.rules === RULES_V6 ? '6' : r.rules === RULES_V5 ? '5' : r.rules === RULES_V4 ? '4' : '3';
           return [v, r.seed.toString(36), r.score.toString(36), end.toString(36), packSteps(r.taps), packSteps(r.losses), packSteps(r.gains)].join('.');
         }
 
@@ -927,7 +931,7 @@
         function decodeRun(str) {
           try {
             const [v, seed36, score36, end36, b64 = '', lossB64 = '', gainB64 = ''] = String(str).split('.');
-            if (!['1', '2', '3', '4', '5', '6', '7'].includes(v)) return null;
+            if (!['1', '2', '3', '4', '5', '6', '7', '8'].includes(v)) return null;
             const seed = parseInt(seed36, 36);
             const score = parseInt(score36, 36);
             const end = parseInt(end36, 36);
@@ -938,7 +942,7 @@
             // Version 2 runs could lose at most REIN_START reindeer; rescues allow more.
             const losses = v === '1' ? [] : unpackSteps(lossB64, v === '2' ? REIN_START : MAX_TAPS);
             const gains = v >= '3' ? unpackSteps(gainB64, MAX_TAPS) : [];
-            const rules = v === '7' ? RULES : v === '6' ? RULES_V6 : v === '5' ? RULES_V5 : v === '4' ? RULES_V4 : RULES_V3;
+            const rules = v === '8' ? RULES : v === '7' ? RULES_V7 : v === '6' ? RULES_V6 : v === '5' ? RULES_V5 : v === '4' ? RULES_V4 : RULES_V3;
             return { seed: seed >>> 0, score: Math.max(0, Math.floor(score)), end, taps, reindeer, losses, gains, rules };
           } catch {
             return null;
@@ -2458,7 +2462,7 @@
             chain: makeChain(REIN_START),
             losses: [], // steps at which a reindeer was knocked loose (for the ghost replay)
             gains: [], // steps at which a runaway reindeer was rescued (for the ghost replay)
-            rescues: [], // runaway reindeer waiting ahead: { x, y, fromX, fromY, t, done }
+            rescues: [], // runaway reindeer waiting ahead: { x, y, r, fromX, fromY, t, done }
             rescued: 0,
             rally: null, // active bell rally: { bells: [{ x, y, got }], next, failT }
             rallyAfter: 0, // gates passed before the next rally may start
@@ -2565,7 +2569,7 @@
 
         /**
          * A runaway reindeer: it gallops ahead and waits in the gap of the RESCUE_GATES-th
-         * gate ahead, hugging the icicle tip (odd losses) or the treetop (even losses).
+         * gate ahead, on the icicle side (odd losses) or the treetop side (even losses).
          * The spot comes from gates already on the course, so no random numbers are used.
          */
         function startRescue(from, wx) {
@@ -2573,9 +2577,12 @@
           const g = ahead[RESCUE_GATES - 1];
           if (!g) return;
           const top = run.losses.length % 2 === 1;
+          const { rescue } = run.rules;
+          const inset = rescue ? (g.bot - g.top) * rescue.edge : RESCUE_OFFSET;
           run.rescues.push({
             x: g.x + GATE_W / 2,
-            y: top ? g.top + RESCUE_OFFSET : g.bot - RESCUE_OFFSET,
+            y: top ? g.top + inset : g.bot - inset,
+            r: rescue ? rescue.r : RESCUE_R,
             fromX: from ? from.x : wx,
             fromY: from ? from.y : run.y,
             t: 0,
@@ -2883,7 +2890,7 @@
           // Runaway reindeer: fly through one to re-hitch it; pass its gate and it is gone
           for (const r of run.rescues) {
             if (r.done) continue;
-            if (Math.hypot(wx - r.x, y - r.y) < R + RESCUE_R) {
+            if (Math.hypot(wx - r.x, y - r.y) < R + r.r) {
               r.done = true;
               if (run.reindeer < REIN_START) {
                 rejoinReindeer(run);
@@ -3139,7 +3146,7 @@
           // they count toward no bests and not the global board.
           const counts = run.rules.cheer;
           const keys = periodKeys();
-          const isDaily = run.seed === dailySeed() && run.rules === RULES;
+          const isDaily = run.seed === dailySeed() && (run.rules === RULES || run.rules === RULES_V7); // both fly today's course
           const fresh = { day: false, week: false, season: false, all: false };
           if (isDaily && run.score > bestFor('day')) {
             save.day = { k: keys.day, s: run.score };
@@ -13059,7 +13066,7 @@
                 ctx.strokeStyle = `rgba(253,230,138,${0.45 + pulse * 0.45})`;
                 ctx.lineWidth = 2.5;
                 ctx.beginPath();
-                ctx.arc(rx, ry, R + RESCUE_R + pulse * 3, 0, 6.29);
+                ctx.arc(rx, ry, R + r.r + pulse * 3, 0, 6.29);
                 ctx.stroke();
               }
               // Faces back toward the sleigh while it waits
