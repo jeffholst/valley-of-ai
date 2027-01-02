@@ -1087,6 +1087,26 @@
           bass: [PICK_C, PICK_C, PICK_F, PICK_C, PICK_AM, PICK_AM, [N.F2, N.A3, N.G2, N.B3], PICK_C].flat(),
         };
 
+        // Original synth tune: a running bass under a bright arpeggio
+        const RUN_AM = [N.A2, N.A2, N.A3, N.A2, N.A2, N.A3, N.A2, N.G3];
+        const RUN_F = [N.F2, N.F2, N.F4, N.F2, N.F2, N.C4, N.F2, N.A3];
+        const RUN_C = [N.C3, N.C3, N.C4, N.C3, N.C3, N.G3, N.C3, N.E3];
+        const RUN_G = [N.G2, N.G2, N.G3, N.G2, N.G2, N.D4, N.G2, N.B3];
+        const TUNE_STAR = {
+          beat: 1,
+          tick: false,
+          lead: ['sawtooth', 0.04],
+          low: ['triangle', 0.1],
+          drums: 'D.c.d.cc',
+          melody: [
+            N.A4, N.C5, N.E5, N.A5, N.E5, N.C5, N.B5, N.A5, N.A4, N.C5, N.F5, N.A5, N.C6, N.A5, N.F5, N.C5,
+            N.G4, N.C5, N.E5, N.G5, N.C6, N.G5, N.E5, N.D5, N.G4, N.D5, N.G5, N.B5, N.D6, 0, N.B5, N.G5,
+            N.E6, 0, N.C6, N.A5, N.E5, N.A5, N.C6, N.D6, N.C6, 0, N.A5, N.F5, N.C5, N.F5, N.A5, N.C6,
+            N.G5, 0, N.E5, N.G5, N.C6, 0, N.E6, N.C6, N.D6, N.B5, N.G5, N.D5, N.B5, 0, N.E5, 0,
+          ],
+          bass: [RUN_AM, RUN_F, RUN_C, RUN_G, RUN_AM, RUN_F, RUN_C, RUN_G].flat(),
+        };
+
         /* ---------------- Calendar themes ---------------- */
         /**
          * To add a theme, add an entry here. from and to are inclusive month * 100 + day, and a
@@ -1100,12 +1120,13 @@
          *   wreath     wreaths on the doors
          *   folkHat    'bobble', 'party' or 'none', for the people outside the houses
          *   gifts      four wrapping colours, then the ribbon
-         *   treat      what refills Cheer: its name, plural and how to paint it at (x, y)
+         *   treat      what refills Cheer: its name (a: 'an' if it needs that), plural and how to paint it at (x, y)
          *   meter      the theme's own Cheer meter: the name players see and how to paint it (see
          *              drawMeter). Without a name it is called Cheer; without a paint it is a plain bar
          *   sleigh     body (top, bottom) and metalwork
          *   rider      coat, hat ('santa', 'party' or 'bobble'), hat colours and beard
-         *   tune       the music in flight, perhaps with drums (see drum)
+         *   tune       the music in flight, perhaps with drums (see drum) and its own voices: lead and low are
+         *              each a waveform and its loudness
          *
          * Everything else comes from SNOWY, the sleigh in its snowy valley. A theme that is set
          * somewhere else gives its own version of any of these. Parts left out of words, crash and
@@ -1163,7 +1184,9 @@
             stars: 1,
             orb: { paint: paintMoon, y: 92 },
             glow: paintAurora,
+            haze: 0.34, // how strongly the glow shows
             drift: null, // paints a second layer that size, of things floating far away
+            live: null, // draws anything that moves in the far sky, every frame
             mountain: paintPeak,
             peak: ['#22366f', '#2e4688', '#b4c3e4', '#dbe5f7'], // rock, lit rock, snow, lit snow
             far: '#263a78',
@@ -1171,6 +1194,7 @@
             farCover: null,
             village: ['#17234f', '#8fa3d1'], // walls, roofs
             cottage: paintFarCottage,
+            lamp: ['#fcd34d', '251,191,36'], // the village's windows, and the glow around it
             near: ['#5068ab', '#3f5596'],
             nearLine: nearHill, // the same, every NEAR_W
             nearCover: null,
@@ -1645,6 +1669,8 @@
           },
           {
             id: 'winter',
+            from: 107,
+            to: 319,
             greeting: '',
             fireworks: null,
             star: false,
@@ -1657,6 +1683,107 @@
             sleigh: { top: '#2dd4bf', bottom: '#115e59', metal: '#fbbf24' },
             rider: { coat: '#ea580c', hat: 'bobble', hatColor: '#2563eb', trim: '#f8fafc', beard: false },
             tune: TUNE_WINTER,
+          },
+          {
+            id: 'star',
+            greeting: 'Star Courier! ',
+            fireworks: null,
+            star: false,
+            lights: null,
+            wreath: false,
+            folkHat: 'none',
+            gifts: ['#0ea5e9', '#d946ef', '#f59e0b', '#22c55e', '#ffffff'],
+            treat: { one: 'energy cell', many: 'energy cells', a: 'an', paint: paintEnergyCell },
+            meter: { name: 'Power', paint: paintBatteryMeter },
+            tune: TUNE_STAR,
+            words: {
+              cargo: 'supply pods',
+              gates: 'asteroids and crystal spires',
+              mate: 'robot',
+              mates: 'robots',
+              team: 'Robots',
+              teamIcon: '\u{1F916}',
+              lost: (left) => (left ? `A robot drifted off! ${left} left` : 'Last robot drifted off!'),
+              back: 'Your robot is back',
+              stray: 'A stray robot joins the crew',
+              collect: 'Catch',
+              tokens: 'stars',
+              token: 'Star',
+              gift: 'cargo cube',
+              gifts: 'cargo cubes',
+              chimneys: 'base hatches',
+            },
+            crash: {
+              ground: 'You flew into the planet',
+              over: 'You hit an asteroid',
+              under: 'You hit a crystal spire',
+              drone: 'You hit a rogue satellite',
+              ball: 'A meteor hit you',
+              chimney: 'You hit a base hatch',
+              roof: 'You hit a moon base',
+            },
+            tiers: ['Launch Window', 'Meteor Storm', 'Satellite Belt', 'Solar Wind', 'Light Speed'],
+            scene: {
+              edge: '#05020f',
+              sky: ['#04020f', '#1d0b55', '#b32aa0'],
+              stars: 1,
+              orb: { paint: paintGiant, y: 150 },
+              glow: paintNebula,
+              haze: 0.68,
+              drift: paintFarWorlds,
+              live: drawTraffic,
+              mountain: paintAlienPeak,
+              peak: ['#1d1157', '#43279b', '', '#a78bfa'], // rock, lit rock, unused, light along the ridges
+              far: '#1a1050',
+              farLine: alienFar,
+              farCover: paintContours,
+              village: ['#15103f', '#3b2f8f'], // dark and lit side of each tower
+              cottage: paintFarTower,
+              lamp: ['#a5f3fc', '34,211,238'],
+              near: ['#33197a', '#160a3f'],
+              nearLine: alienNear,
+              nearCover: paintCraters,
+              tree: paintLightBulb,
+              ground: ['#2a1266', '#0c0428'],
+              groundCover: paintLandingGrid,
+              wind: ['rgba(103,232,249,0.1)', 'rgba(165,243,252,0.7)'],
+              slow: 'rgba(168,85,247,0.15)',
+              flake: '#ffffff',
+              flakePath: stardustPath,
+            },
+            house: {
+              paint: paintMoonBase,
+              lights: [
+                ['34,211,238', '#22d3ee', '#a5f3fc'],
+                ['232,80,230', '#f056f0', '#fbcfff'],
+                ['255,170,50', '#ffb020', '#ffe7a8'],
+              ], // each base's colour: for glows, its light strips and its windows
+            },
+            person: paintAstronaut,
+            folk: [
+              { trim: '#ff3d81', skin: '#fed7aa', size: 0.98 },
+              { trim: '#22b8d6', skin: '#8d5524', size: 0.96 },
+              { trim: '#f59e0b', skin: '#c68642', size: 0.73 },
+              { trim: '#a855f7', skin: '#ffdbac', size: 0.71 },
+            ],
+            flyer: paintRocket,
+            trail: '#67e8f9',
+            smoke: '#a78bfa',
+            mate: paintRobot,
+            body: paintTethers,
+            fluff: '#67e8f9',
+            over: paintAsteroids,
+            under: paintCrystals,
+            drone: { box: [-24, -24, 48, 48], paint: paintSatellite, moving: drawScanner },
+            ball: { box: [-19, -19, 72, 38], paint: paintMeteor, moving: drawMeteorFlames },
+            gift: paintCargoCube,
+            drop: paintSupplyPod,
+            powers: [
+              { text: 'Force field up!', paint: paintForceField },
+              { text: 'Time warp slow-mo!', paint: paintTimeWarp },
+              { text: 'Hyperdrive 2x!', paint: paintHyperdrive },
+            ],
+            token: { icon: '\u2B50', paint: paintStarToken },
           },
         ];
 
@@ -1684,10 +1811,10 @@
           if (!ac || ac.state !== 'running') return;
           if (nextNoteAt < ac.currentTime) nextNoteAt = ac.currentTime + 0.05;
           while (nextNoteAt < ac.currentTime + 0.3) {
-            const { melody, bass, beat = 4, tick = true, drums } = theme.tune;
+            const { melody, bass, beat = 4, tick = true, drums, lead = ['triangle', 0.09], low = ['sine', 0.12] } = theme.tune;
             const i = noteIdx % melody.length;
-            tone(melody[i], nextNoteAt, 0.22, 'triangle', 0.09, 0, musicBus);
-            if (i % beat === 0) tone(bass[i / beat], nextNoteAt, 0.5, 'sine', 0.12, 0, musicBus);
+            tone(melody[i], nextNoteAt, 0.22, lead[0], lead[1], 0, musicBus);
+            if (i % beat === 0) tone(bass[i / beat], nextNoteAt, beat === 1 ? 0.2 : 0.5, low[0], low[1], 0, musicBus);
             if (tick && i % 2 === 0) tone(6200, nextNoteAt, 0.04, 'square', 0.012, 0, musicBus); // sleigh-bell tick
             if (drums) drum(drums[i % drums.length], nextNoteAt);
             noteIdx++;
@@ -3272,8 +3399,8 @@
             g.translate(start + 80, scene.farLine(start + 80) + 10);
             g.scale(1, 0.45);
             const glow = g.createRadialGradient(0, 0, 8, 0, 0, 105);
-            glow.addColorStop(0, 'rgba(251,191,36,0.3)');
-            glow.addColorStop(1, 'rgba(251,191,36,0)');
+            glow.addColorStop(0, `rgba(${scene.lamp[1]},0.3)`);
+            glow.addColorStop(1, `rgba(${scene.lamp[1]},0)`);
             g.fillStyle = glow;
             g.fillRect(-105, -105, 210, 210);
             g.restore();
@@ -3284,7 +3411,7 @@
               const w = church ? 13 : 12 + r() * 4;
               const h = church ? 17 : 9 + r() * 3;
               scene.cottage(g, x, y, w, h, church);
-              g.fillStyle = '#fcd34d';
+              g.fillStyle = scene.lamp[0];
               g.globalAlpha = 0.8 + r() * 0.2;
               g.fillRect(x + 2, y - h + 2.5, 3.4, 4);
               if (r() < 0.8) g.fillRect(x + w - 5.4, y - h + 2.5, 3.4, 4);
@@ -7495,6 +7622,1306 @@
           fillPoly(ctx, '#fff0b3', [m.x - 11.5, m.y - 3, m.x + 0.4, m.y - 5.6, m.x + 0.4, m.y - 2.8, m.x - 11.5, m.y - 1]);
         }
 
+        /* ---------------- Star Courier (space) art ---------------- */
+        /** A glowing tube of light along `path`: soft halo, colour, then a white-hot core. */
+        function neon(g, color, width, path) {
+          const alpha = g.globalAlpha;
+          g.lineCap = 'round';
+          g.lineJoin = 'round';
+          g.beginPath();
+          path(g);
+          g.strokeStyle = color;
+          for (const [grow, strength] of [
+            [5, 0.14],
+            [2.6, 0.3],
+            [1, 1],
+          ]) {
+            g.globalAlpha = alpha * strength;
+            g.lineWidth = width * grow;
+            g.stroke();
+          }
+          g.globalAlpha = alpha * 0.85;
+          g.strokeStyle = '#ffffff';
+          g.lineWidth = width * 0.38;
+          g.stroke();
+          g.globalAlpha = alpha;
+        }
+
+        /** A soft round light of radius r, for art painted once. `rgb` is 'r,g,b'. */
+        function paintGlow(g, x, y, r, rgb, strength) {
+          const glow = g.createRadialGradient(x, y, 0, x, y, r);
+          glow.addColorStop(0, `rgba(${rgb},${strength})`);
+          glow.addColorStop(0.45, `rgba(${rgb},${strength * 0.35})`);
+          glow.addColorStop(1, `rgba(${rgb},0)`);
+          g.fillStyle = glow;
+          g.fillRect(x - r, y - r, r * 2, r * 2);
+        }
+
+        /** Height at x of rolling ground with raised crater rims, repeating every `width`: [centre, half-width, rim height]. */
+        function craterLine(x, width, floor, roll, craters) {
+          const k = (x / width) * 6.2832;
+          let y = floor - Math.sin(k * 2 + 0.6) * roll - Math.sin(k * 5 + 2) * roll * 0.35;
+          for (const [at, half, rim] of craters) {
+            const d = Math.abs((((x - at) % width) + width * 1.5) % width - width / 2);
+            y -= rim * Math.exp(-(((d - half) / (d < half ? 13 : 34)) ** 2)); // steep inside, gentle outside
+            if (d < half) y += rim * 0.5 * (1 - (d / half) ** 2);
+          }
+          return y;
+        }
+
+        function alienFar(x) {
+          return craterLine(x, FAR_W, 444, 14, [
+            [350, 52, 30],
+            [770, 44, 36],
+            [1115, 48, 28],
+          ]);
+        }
+
+        function alienNear(x) {
+          return craterLine(x, NEAR_W, 500, 9, [
+            [230, 62, 20],
+            [640, 48, 24],
+            [1010, 70, 18],
+            [1290, 40, 22],
+          ]);
+        }
+
+        /** A river of nebula gas and star dust, wrapped so the layer repeats. */
+        function paintNebula(g) {
+          const r = mulberry32(666);
+          const wrapped = (x, paint) => {
+            for (const at of [x - AURORA_W, x, x + AURORA_W]) paint(at);
+          };
+          const river = (x) => 138 + Math.sin((x / AURORA_W) * 6.2832) * 26 + Math.sin((x / AURORA_W) * 12.5664 + 1) * 12;
+          g.save();
+          for (let i = 0; i < 46; i++) {
+            const x = (i / 46) * AURORA_W + r() * 20;
+            const y = river(x) + (r() - 0.5) * 56;
+            const size = Math.min(40 + r() * 58, y - 31, 244 - y);
+            const rgb = ['255,45,170', '120,60,255', '0,200,255', '190,50,255', '40,110,255'][Math.floor(r() * 5)];
+            const strength = 0.3 + r() * 0.3;
+            wrapped(x, (at) => paintGlow(g, at, y, size, rgb, strength));
+          }
+          // Hot knots where stars are being born
+          for (let i = 0; i < 9; i++) {
+            const x = 40 + i * 98 + r() * 30;
+            const y = river(x) + (r() - 0.5) * 34;
+            wrapped(x, (at) => paintGlow(g, at, y, 16 + r() * 16, '255,225,255', 0.8));
+          }
+          g.fillStyle = '#ffffff';
+          for (let i = 0; i < 260; i++) {
+            const x = 2 + r() * (AURORA_W - 4);
+            const y = clamp(river(x) + (r() - 0.5) * (r() * 150), 34, 240);
+            const size = 0.6 + r() * 1.5;
+            g.globalAlpha = 0.4 + r() * 0.6;
+            g.fillRect(x, y, size, size);
+          }
+          g.restore();
+          g.clearRect(AURORA_W, 30, 2, 215); // no overlap, which would show as a line in something this soft
+        }
+
+        /** A planet of radius r lit from the upper left, with bands and a bright rim of air. */
+        function paintPlanet(g, x, y, r, [light, mid, dark, air], bands) {
+          paintGlow(g, x, y, r * 1.7, air, 0.5);
+          g.save();
+          g.beginPath();
+          g.arc(x, y, r, 0, 6.29);
+          const ball = g.createRadialGradient(x - r * 0.5, y - r * 0.5, r * 0.1, x, y, r * 1.1);
+          ball.addColorStop(0, light);
+          ball.addColorStop(0.5, mid);
+          ball.addColorStop(1, dark);
+          g.fillStyle = ball;
+          g.fill();
+          g.clip();
+          const rand = mulberry32(Math.round(r * 31));
+          for (let i = 0; i < bands; i++) {
+            g.fillStyle = i % 2 ? 'rgba(255,255,255,0.16)' : 'rgba(20,0,60,0.22)';
+            g.beginPath();
+            g.ellipse(x, y - r + ((i + 0.5) * r * 2) / bands, r * 1.1, r * (0.05 + rand() * 0.1), -0.18, 0, 6.29);
+            g.fill();
+          }
+          // Night side
+          g.fillStyle = 'rgba(6,0,30,0.55)';
+          g.beginPath();
+          g.arc(x, y, r * 1.5, 0, 6.29);
+          g.arc(x - r * 0.42, y - r * 0.34, r * 1.12, 0, 6.29, true);
+          g.fill('evenodd');
+          g.restore();
+          g.strokeStyle = `rgba(${air},0.9)`;
+          g.lineWidth = Math.max(0.8, r * 0.05);
+          g.beginPath();
+          g.arc(x, y, r, 2.5, 5.4);
+          g.stroke();
+        }
+
+        /** Half of a planet's ring system: from 0 to 1 is the near half, from 1 to 2 the far one. */
+        function paintRings(g, x, y, r, tilt, half, rings) {
+          g.save();
+          g.translate(x, y);
+          g.rotate(tilt);
+          for (const [size, width, color] of rings) {
+            g.strokeStyle = color;
+            g.lineWidth = r * width;
+            g.beginPath();
+            g.ellipse(0, 0, r * size, r * size * 0.24, 0, half * Math.PI, (half + 1) * Math.PI);
+            g.stroke();
+          }
+          g.restore();
+        }
+
+        /** The great ringed planet that hangs over the valley. */
+        function paintGiant(g) {
+          const rings = [
+            [1.34, 0.07, 'rgba(103,232,249,0.55)'],
+            [1.52, 0.16, 'rgba(244,182,255,0.8)'],
+            [1.72, 0.09, 'rgba(167,139,250,0.75)'],
+            [1.86, 0.035, 'rgba(255,255,255,0.75)'],
+          ];
+          paintRings(g, 0, 0, 44, -0.36, 1, rings);
+          paintPlanet(g, 0, 0, 44, ['#ffe3f6', '#e84fb5', '#4a1191', '255,120,220'], 9);
+          paintRings(g, 0, 0, 44, -0.36, 0, rings);
+        }
+
+        /** Smaller worlds and a space station far away, clear of both ends so the layer repeats. */
+        function paintFarWorlds(g) {
+          g.globalAlpha = 0.9;
+          const ice = [
+            [1.55, 0.14, 'rgba(165,243,252,0.6)'],
+            [1.85, 0.07, 'rgba(255,255,255,0.5)'],
+          ];
+          paintRings(g, 130, 102, 15, 0.4, 1, ice);
+          paintPlanet(g, 130, 102, 15, ['#d5fbff', '#2aa9d8', '#0b2a6b', '103,232,249'], 5);
+          paintRings(g, 130, 102, 15, 0.4, 0, ice);
+          paintPlanet(g, 395, 176, 9, ['#f3e8ff', '#9d7bea', '#2e1065', '196,160,255'], 4);
+          paintPlanet(g, 800, 84, 11, ['#e9ffd6', '#3ecf8e', '#0a3d52', '110,255,190'], 4);
+          // Wheel station
+          g.save();
+          g.translate(615, 120);
+          g.rotate(-0.25);
+          paintGlow(g, 0, 0, 34, '103,232,249', 0.3);
+          g.strokeStyle = '#a9b4e6';
+          g.lineWidth = 3.4;
+          g.beginPath();
+          g.ellipse(0, 0, 20, 7.5, 0, 0, 6.29);
+          g.stroke();
+          g.lineWidth = 1.5;
+          g.beginPath();
+          g.moveTo(-20, 0);
+          g.lineTo(20, 0);
+          g.moveTo(-7, -7);
+          g.lineTo(7, 7);
+          g.moveTo(0, -15);
+          g.lineTo(0, 15);
+          g.stroke();
+          g.fillStyle = '#d7deff';
+          g.beginPath();
+          g.ellipse(0, 0, 5, 4, 0, 0, 6.29);
+          g.fill();
+          g.fillStyle = '#67e8f9';
+          for (let i = 0; i < 14; i++) g.fillRect(Math.cos(i * 0.449) * 20 - 0.7, Math.sin(i * 0.449) * 7.5 - 0.7, 1.4, 1.4);
+          g.restore();
+          g.globalAlpha = 1;
+        }
+
+        /** Starships crossing the far sky on real time, each pulling a thread of light. */
+        function drawTraffic() {
+          for (let i = 0; i < 4; i++) {
+            const dir = i % 2 ? -1 : 1;
+            const span = VW + 360;
+            const trip = (lastT * (0.03 + i * 0.011) + i * 410) % span;
+            const x = dir > 0 ? trip - 180 : VW + 180 - trip;
+            const y = 250 + i * 34 + Math.sin(lastT * 0.0003 + i * 2) * 10;
+            const long = 46 + i * 12;
+            const trail = ctx.createLinearGradient(x, 0, x - dir * long, 0);
+            const rgb = ['103,232,249', '244,114,255', '250,204,120', '134,239,255'][i];
+            trail.addColorStop(0, `rgba(${rgb},0.75)`);
+            trail.addColorStop(1, `rgba(${rgb},0)`);
+            ctx.fillStyle = trail;
+            ctx.fillRect(dir > 0 ? x - long : x, y - 0.8, long, 1.6);
+            ctx.fillStyle = '#e8ecff';
+            ctx.beginPath();
+            ctx.moveTo(x + dir * 5, y);
+            ctx.lineTo(x - dir * 3, y - 2.2);
+            ctx.lineTo(x - dir * 3, y + 2.2);
+            ctx.fill();
+          }
+        }
+
+        /** The valley's twin peaks in faceted alien rock, lit by seams of energy, with a beacon between them. */
+        function paintAlienPeak(g) {
+          const [rock, lit, , rim] = scene.peak;
+          // Beacon: a column of light rising out of the V
+          const beam = g.createLinearGradient(0, 212, 0, 420);
+          beam.addColorStop(0, 'rgba(103,232,249,0)');
+          beam.addColorStop(0.4, 'rgba(103,232,249,0.08)');
+          beam.addColorStop(1, 'rgba(103,232,249,0.6)');
+          fillPoly(g, beam, [-24, 212, 4, 212, -5, 420, -15, 420]);
+          fillPoly(g, beam, [-14, 212, -6, 212, -8.5, 420, -11.5, 420]);
+          paintGlow(g, -10, 366, 62, '103,232,249', 0.75);
+          fillPoly(g, rock, [-240, GROUND, -150, 372, -128, 356, -80, 250, -52, 306, -10, 372, 32, 300, 46, 290, 80, 215, 116, 296, 142, 318, 260, GROUND]);
+          // Facets turned to the planet's light
+          for (const [color, pts] of [
+            [lit, [-80, 250, -52, 306, -10, 372, -40, 430, -66, 350]],
+            [lit, [80, 215, 116, 296, 142, 318, 260, GROUND, 168, GROUND, 118, 400, 92, 320]],
+            ['rgba(160,110,255,0.2)', [-128, 356, -80, 250, -66, 350, -98, 470, -150, GROUND]],
+            ['rgba(160,110,255,0.2)', [46, 290, 80, 215, 92, 320, 62, 430, 20, GROUND]],
+            ['rgba(5,0,30,0.3)', [-240, GROUND, -150, 372, -128, 356, -150, GROUND]],
+            ['rgba(5,0,30,0.3)', [-10, 372, 32, 300, 46, 290, 20, GROUND, -40, 430]],
+          ]) fillPoly(g, color, pts);
+          // Energy seams
+          neon(g, '#22d3ee', 1.7, (p) => {
+            p.moveTo(-76, 292);
+            p.lineTo(-84, 338);
+            p.lineTo(-70, 372);
+            p.lineTo(-88, 430);
+            p.lineTo(-80, GROUND);
+            p.moveTo(-70, 372);
+            p.lineTo(-50, 404);
+          });
+          neon(g, '#e879f9', 1.7, (p) => {
+            p.moveTo(84, 262);
+            p.lineTo(74, 312);
+            p.lineTo(94, 356);
+            p.lineTo(80, 420);
+            p.lineTo(98, GROUND);
+            p.moveTo(94, 356);
+            p.lineTo(122, 392);
+            p.lineTo(128, 440);
+          });
+          // Rim light along the ridges
+          g.strokeStyle = rim;
+          g.lineWidth = 2;
+          g.beginPath();
+          for (const [x, y] of [[-240, GROUND], [-150, 372], [-128, 356], [-80, 250], [-52, 306], [-10, 372], [32, 300], [46, 290], [80, 215], [116, 296], [142, 318], [260, GROUND]]) g.lineTo(x, y);
+          g.stroke();
+        }
+
+        /** A tower of the distant city, or its tallest spire. */
+        function paintFarTower(g, x, y, w, h, tall) {
+          const top = y - h - (tall ? 22 : (Math.round(x) % 4) * 4);
+          const wall = g.createLinearGradient(x, 0, x + w, 0);
+          wall.addColorStop(0, scene.village[1]);
+          wall.addColorStop(1, scene.village[0]);
+          g.fillStyle = wall;
+          g.fillRect(x + 1, top, w - 2, y - top);
+          g.beginPath();
+          g.ellipse(x + w / 2, top, w / 2 - 1, tall ? 9 : 4, 0, Math.PI, 0);
+          g.fill();
+          const light = Math.round(x) % 3 ? '#22d3ee' : '#f472ff';
+          g.fillStyle = light;
+          for (let at = y - h - 2; at > top; at -= 4) g.fillRect(x + 3, at, w - 6, 1.3);
+          g.fillRect(x + 1, top, 1, y - top);
+          if (!tall) return;
+          g.fillRect(x + w / 2 - 0.6, top - 20, 1.2, 13);
+          paintGlow(g, x + w / 2, top - 20, 9, '244,114,255', 1);
+        }
+
+        /** Glowing contour lines on the far hills. */
+        function paintContours(g) {
+          g.save();
+          g.globalCompositeOperation = 'source-atop';
+          for (let i = 0; i < 6; i++) {
+            g.strokeStyle = i ? `rgba(129,140,248,${0.34 - i * 0.04})` : 'rgba(165,180,255,0.9)';
+            g.lineWidth = i ? 1.1 : 2.4;
+            g.beginPath();
+            for (let x = 0; x <= FAR_W + 8; x += 8) g.lineTo(x, scene.farLine(x) + i * 13);
+            g.stroke();
+          }
+          g.restore();
+        }
+
+        /** Craters on the near hills, lit from inside by something that is not lava. */
+        function paintCraters(g) {
+          g.strokeStyle = 'rgba(216,180,254,0.85)';
+          g.lineWidth = 1.8;
+          g.beginPath();
+          for (let x = 0; x <= NEAR_W + 8; x += 8) g.lineTo(x, scene.nearLine(x) + 0.8);
+          g.stroke();
+          const r = mulberry32(99);
+          for (let i = 0; i < 15; i++) {
+            const x = 50 + i * 90 + r() * 30;
+            const y = scene.nearLine(x) + 20 + r() * 20;
+            const size = 10 + r() * 22;
+            const [rgb, color] = i % 2 ? ['34,211,238', '#67e8f9'] : ['232,60,220', '#f5a3ff'];
+            g.save();
+            g.translate(x, y);
+            g.scale(1, 0.26);
+            paintGlow(g, 0, 0, size * 1.7, rgb, 0.45);
+            g.fillStyle = '#0d0530';
+            g.beginPath();
+            g.arc(0, 0, size, 0, 6.29);
+            g.fill();
+            paintGlow(g, 0, size * 0.3, size * 0.85, rgb, 0.85);
+            g.restore();
+            g.strokeStyle = color;
+            g.lineWidth = 1.3;
+            g.beginPath();
+            g.ellipse(x, y, size, size * 0.26, 0, 0.1, 3.04);
+            g.stroke();
+          }
+        }
+
+        /** An alien plant: a curling stalk with a bulb of light. */
+        function paintLightBulb(g, x, y, h) {
+          const [rgb, color] = Math.round(x) % 2 ? ['45,212,191', '#7ff5e4'] : ['217,70,239', '#f3a8ff'];
+          const lean = Math.sin(x) * h * 0.22;
+          g.lineCap = 'round';
+          for (const [dx, size] of [
+            [lean, 1],
+            [-lean * 1.3 - 4, 0.62],
+          ]) {
+            const top = y - h * 0.82 * size;
+            g.strokeStyle = '#4c3a9e';
+            g.lineWidth = 2;
+            g.beginPath();
+            g.moveTo(x, y);
+            g.quadraticCurveTo(x - dx * 0.4, (y + top) / 2, x + dx, top);
+            g.stroke();
+            paintGlow(g, x + dx, top, h * 0.42 * size, rgb, 0.8);
+            g.fillStyle = color;
+            g.beginPath();
+            g.ellipse(x + dx, top, h * 0.11 * size, h * 0.14 * size, 0, 0, 6.29);
+            g.fill();
+          }
+        }
+
+        /** Landing grid of light over the ground. Its lines are even, so the layer repeats. */
+        function paintLandingGrid(g) {
+          const line = (color, width, path) => {
+            g.strokeStyle = color;
+            g.lineWidth = width;
+            g.beginPath();
+            path();
+            g.stroke();
+          };
+          const surface = (x) => GROUND - 2 + Math.sin((x / SNOW_W) * 25.1327) * 3;
+          const edge = () => {
+            for (let x = 0; x <= SNOW_W + 8; x += 8) g.lineTo(x, surface(x));
+          };
+          for (const [color, width] of [
+            ['rgba(217,70,239,0.45)', 1.2],
+            ['rgba(217,70,239,0.14)', 5],
+          ]) {
+            line(color, width, () => {
+              for (let x = 21; x < SNOW_W; x += 42) {
+                g.moveTo(x, surface(x));
+                g.lineTo(x, H);
+              }
+            });
+            for (const y of [559, 567, 578, 592]) {
+              line(color, width, () => {
+                g.moveTo(0, y);
+                g.lineTo(SNOW_W + 2, y);
+              });
+            }
+          }
+          line('rgba(34,211,238,0.2)', 11, edge);
+          line('rgba(34,211,238,0.5)', 5, edge);
+          line('#a5f3fc', 2, edge);
+          // Studs where the lines cross
+          g.fillStyle = '#f5d0fe';
+          for (let x = 21; x < SNOW_W; x += 42) g.fillRect(x - 1.2, 565.8, 2.4, 2.4);
+        }
+
+        /** A stack of asteroids held together by plasma: x 0 to GATE_W, with y 0 at the gap. It ends at the hit line, y -4. */
+        function paintAsteroids(g, seed) {
+          const r = mulberry32(seed * 97);
+          const [rgb, plasma] = [
+            ['255,60,172', '#ff5cc0'],
+            ['34,211,238', '#4be9ff'],
+            ['255,140,50', '#ffa63d'],
+          ][seed - 1];
+          g.save();
+          g.beginPath();
+          g.rect(0, -ICE_H, GATE_W, ICE_H - 4);
+          g.clip();
+          // Plasma, seen in the seams between the rocks
+          const core = g.createLinearGradient(0, 0, GATE_W, 0);
+          core.addColorStop(0, `rgba(${rgb},0.75)`);
+          core.addColorStop(0.5, '#ffffff');
+          core.addColorStop(1, `rgba(${rgb},0.75)`);
+          g.fillStyle = core;
+          g.fillRect(5, -ICE_H, GATE_W - 10, ICE_H - 18);
+          const rock = (x, y, rx, ry) => {
+            const pts = [];
+            for (let i = 0; i < 11; i++) {
+              const a = (i / 11) * 6.2832 + 0.2;
+              const k = 0.9 + r() * 0.14;
+              pts.push(x + Math.cos(a) * rx * k, y + Math.sin(a) * ry * k);
+            }
+            const stone = g.createRadialGradient(x - rx * 0.45, y - ry * 0.5, 2, x, y, rx * 1.15);
+            stone.addColorStop(0, '#cbbdf5');
+            stone.addColorStop(0.35, '#8a77cf');
+            stone.addColorStop(0.75, '#4b3a8c');
+            stone.addColorStop(1, '#2a1c5c');
+            fillPoly(g, stone, pts);
+            g.closePath();
+            g.strokeStyle = plasma;
+            g.lineWidth = 2;
+            g.stroke();
+            // Craters
+            for (let i = 0; i < Math.round(rx / 9); i++) {
+              const a = r() * 6.28;
+              const d = r() * 0.6;
+              const size = rx * (0.1 + r() * 0.13);
+              const cx = x + Math.cos(a) * rx * d;
+              const cy = y + Math.sin(a) * ry * d;
+              g.fillStyle = 'rgba(190,175,245,0.75)';
+              g.beginPath();
+              g.ellipse(cx + 0.8, cy + 1, size, size * 0.8, 0, 0, 6.29);
+              g.fill();
+              g.fillStyle = '#35266f';
+              g.beginPath();
+              g.ellipse(cx, cy, size, size * 0.78, 0, 0, 6.29);
+              g.fill();
+            }
+            if (rx < 20) return;
+            // A glowing crack
+            let px = x - rx * (0.3 + r() * 0.4);
+            let py = y + ry * (r() - 0.4);
+            neon(g, plasma, 1.5, (p) => {
+              p.moveTo(px, py);
+              for (let i = 0; i < 4; i++) p.lineTo((px += rx * 0.27), (py += (i % 2 ? 1 : -1) * ry * (0.12 + r() * 0.3)));
+            });
+          };
+          for (let y = -ICE_H, i = seed; y < -66; i++) {
+            if (i % 3) {
+              const tall = 23 + r() * 9;
+              rock(32 + (r() - 0.5) * 5, y + tall, 34, tall);
+              y += tall * 1.8;
+            } else {
+              // A cluster of smaller ones
+              const split = 27 + r() * 12;
+              rock(split - 14, y + 15, split * 0.52, 15);
+              rock(split + 17, y + 18, (GATE_W - split) * 0.55, 15);
+              rock(32 + (r() - 0.5) * 20, y + 31, 11, 9);
+              y += 35;
+            }
+          }
+          rock(10, -20, 13, 15);
+          rock(54, -19, 13, 15);
+          rock(32, -31, 30, 26);
+          g.restore();
+        }
+
+        /** One faceted crystal from a foot `half` wide each side of (x, y) to its tip at (tx, ty). */
+        function paintShard(g, x, y, tx, ty, half, [pale, bright, deep]) {
+          const t = clamp((half * 1.9) / (y - ty), 0.1, 0.45); // how far down the point reaches
+          const sx = tx + (x - tx) * t;
+          const sy = ty + (y - ty) * t;
+          const left = g.createLinearGradient(0, ty, 0, y);
+          left.addColorStop(0, '#ffffff');
+          left.addColorStop(0.3, pale);
+          left.addColorStop(1, bright);
+          const right = g.createLinearGradient(0, ty, 0, y);
+          right.addColorStop(0, pale);
+          right.addColorStop(0.35, bright);
+          right.addColorStop(1, deep);
+          const mid = half * 0.25;
+          fillPoly(g, right, [tx, ty, sx + half, sy, x + half, y, x - mid, y, sx - mid, sy + half * 0.5]);
+          fillPoly(g, left, [tx, ty, sx - half, sy, x - half, y, x - mid, y, sx - mid, sy + half * 0.5]);
+          g.strokeStyle = 'rgba(255,255,255,0.75)';
+          g.lineWidth = 0.9;
+          g.beginPath();
+          g.moveTo(tx, ty);
+          g.lineTo(sx - mid, sy + half * 0.5);
+          g.lineTo(x - mid, y);
+          g.moveTo(sx - half, sy);
+          g.lineTo(sx - mid, sy + half * 0.5);
+          g.lineTo(sx + half, sy);
+          g.stroke();
+          g.strokeStyle = pale;
+          g.lineWidth = 1.3;
+          g.beginPath();
+          for (const [px, py] of [[x - half, y], [sx - half, sy], [tx, ty], [sx + half, sy], [x + half, y]]) g.lineTo(px, py);
+          g.stroke();
+        }
+
+        /** A spire of crystals of height ht: y 0 is its tip, widening to PINE_HW at the ground. */
+        function paintCrystals(g, ht) {
+          const hw = (y) => (PINE_HW * y) / ht;
+          const cyan = ['#a5f3fc', '#22c3ee', '#1e40af'];
+          const pink = ['#fbcfff', '#e04bf0', '#6b21a8'];
+          const violet = ['#ddd6fe', '#8b5cf6', '#3b1a9e'];
+          const foot = ht + 2;
+          g.fillStyle = '#1b0f4d';
+          fillPoly(g, '#1b0f4d', [0, ht * 0.3, hw(ht) * 0.8, foot, -hw(ht) * 0.8, foot]);
+          // Back to front: each pair of tips touches the sides of the hit box
+          for (const [side, at, x, half, hue] of [
+            [1, 0.3, 11, 7, violet],
+            [-1, 0.4, -12, 7, cyan],
+            [1, 0.52, 20, 7, pink],
+            [-1, 0.6, -21, 7, violet],
+          ]) paintShard(g, x, foot, side * (hw(at * ht) - 1), at * ht, half, hue);
+          paintShard(g, 0, foot, 0, 0, clamp(ht * 0.07, 7, 11), Math.round(ht / PINE_STEP) % 2 ? cyan : pink);
+          for (const [side, at, x, half, hue] of [
+            [1, 0.72, 29, 7, cyan],
+            [-1, 0.76, -30, 7, pink],
+            [1, 0.86, 36, 6, violet],
+            [-1, 0.88, -36, 6, cyan],
+            [-1, 0.8, -12, 7, violet],
+            [1, 0.84, 13, 7, pink],
+          ]) {
+            const tip = Math.max(at * ht, ht - 64 * (1.15 - at) * 2.2);
+            paintShard(g, x, foot, x > 20 || x < -20 ? side * (hw(tip) - 1) : x * 1.15, tip, half, hue);
+          }
+          // Light spilling over the ground
+          g.save();
+          g.translate(0, ht);
+          g.scale(1, 0.2);
+          paintGlow(g, 0, 0, 45, '103,232,249', 0.8);
+          g.restore();
+        }
+
+        /**
+         * A domed moon base. A hatch tower stands where paintHouse has its chimney and opens when
+         * supplies land. It fills the same space as paintHouse, because both share one hit box.
+         */
+        function paintMoonBase(g, hue, ok, phase) {
+          const w = 92;
+          const mid = w / 2;
+          const hatch = w * 0.68 + 7;
+          const [rgb, light, pale] = theme.house.lights[hue];
+          const metal = (x0, x1) => {
+            const shine = g.createLinearGradient(x0, 0, x1, 0);
+            shine.addColorStop(0, '#5b6396');
+            shine.addColorStop(0.3, '#eef1ff');
+            shine.addColorStop(0.6, '#9aa3d1');
+            shine.addColorStop(1, '#3a4070');
+            return shine;
+          };
+
+          // Hatch tower: shut with a red ring, or open with a beam of light
+          if (ok) {
+            const beam = g.createLinearGradient(0, -118, 0, -100);
+            beam.addColorStop(0, 'rgba(110,255,190,0.15)');
+            beam.addColorStop(1, 'rgba(110,255,190,0.95)');
+            fillPoly(g, beam, [hatch - 11, -118, hatch + 11, -118, hatch + 6, -104, hatch - 6, -104]);
+          }
+          g.fillStyle = metal(hatch - 7, hatch + 7);
+          g.fillRect(hatch - 7, -107, 14, 44);
+          g.fillStyle = '#2a2f5c';
+          for (const y of [-98, -84]) g.fillRect(hatch - 7, y, 14, 1.6);
+          g.fillStyle = ok ? '#6effbe' : '#ff4d6d';
+          g.fillRect(hatch - 7, -95, 14, 3);
+          if (ok) {
+            fillPoly(g, '#c9d0f5', [hatch - 7, -107, hatch - 9, -116, hatch - 6.5, -116, hatch - 4, -107]);
+            fillPoly(g, '#c9d0f5', [hatch + 7, -107, hatch + 9, -116, hatch + 6.5, -116, hatch + 4, -107]);
+          } else {
+            g.fillStyle = '#c9d0f5';
+            g.beginPath();
+            g.ellipse(hatch, -107, 8.5, 6, 0, Math.PI, 0);
+            g.fill();
+            g.fillStyle = '#ff4d6d';
+            g.fillRect(hatch - 1.5, -114, 3, 3);
+          }
+
+          // Glass dome in flat panes, with a garden growing under it
+          const dome = [-2, -55, 7, -68, 24, -84, mid, -97, w - 24, -84, w - 7, -68, w + 2, -55];
+          const glass = g.createLinearGradient(0, -97, 0, -55);
+          glass.addColorStop(0, `rgba(${rgb},0.5)`);
+          glass.addColorStop(1, `rgba(${rgb},0.95)`);
+          fillPoly(g, '#120a3a', dome);
+          fillPoly(g, glass, dome);
+          g.save();
+          g.beginPath();
+          for (let i = 0; i < dome.length; i += 2) g.lineTo(dome[i], dome[i + 1]);
+          g.clip();
+          paintGlow(g, mid, -58, 46, ok ? '255,255,230' : '255,240,200', ok ? 1 : 0.65);
+          for (const [x, size] of [
+            [18, 9],
+            [31, 15],
+            [45, 21],
+            [59, 14],
+            [74, 9],
+          ]) {
+            g.fillStyle = '#0f5b57';
+            g.fillRect(x - 0.8, -55 - size * 0.7, 1.6, size * 0.7);
+            g.beginPath();
+            g.ellipse(x, -56 - size * 0.75, size * 0.4, size * 0.5, 0, 0, 6.29);
+            g.fill();
+          }
+          g.strokeStyle = 'rgba(255,255,255,0.55)';
+          g.lineWidth = 1;
+          g.beginPath();
+          for (const [a, b] of [[0, 2], [2, 4], [1, 3], [3, 5], [4, 6]]) {
+            g.moveTo(dome[a * 2], dome[a * 2 + 1]);
+            g.lineTo(dome[b * 2], dome[b * 2 + 1]);
+          }
+          for (const x of [7, 24, mid, w - 24, w - 7]) {
+            g.moveTo(x, -97);
+            g.lineTo(mid + (x - mid) * 0.72, -55);
+          }
+          g.stroke();
+          fillPoly(g, 'rgba(255,255,255,0.4)', [9, -67, 24, -82, 36, -88, 20, -70, 12, -58]);
+          g.restore();
+          neon(g, light, 1.5, (p) => {
+            for (let i = 0; i < dome.length; i += 2) p.lineTo(dome[i], dome[i + 1]);
+          });
+
+          // Hull: curved plates
+          const hull = g.createLinearGradient(3, 0, w - 3, 0);
+          hull.addColorStop(0, '#565e94');
+          hull.addColorStop(0.28, '#e3e8ff');
+          hull.addColorStop(0.55, '#aab3e0');
+          hull.addColorStop(1, '#3d4377');
+          fillPoly(g, hull, [1, -56, w - 1, -56, w - 4, 2, 4, 2]);
+          const shade = g.createLinearGradient(0, -56, 0, 2);
+          shade.addColorStop(0, 'rgba(18,10,58,0.35)');
+          shade.addColorStop(0.3, 'rgba(18,10,58,0)');
+          shade.addColorStop(1, 'rgba(18,10,58,0.5)');
+          fillPoly(g, shade, [1, -56, w - 1, -56, w - 4, 2, 4, 2]);
+          g.fillStyle = 'rgba(30,24,90,0.5)';
+          for (const x of [11, 31, 60, 80]) g.fillRect(x, -50, 1, 52);
+          g.fillRect(3, -22, w - 6, 1);
+          for (const x of [7, 27, 64, 84]) {
+            g.fillRect(x, -47, 1.6, 1.6);
+            g.fillRect(x, -18, 1.6, 1.6);
+          }
+          // Light strips that take turns
+          for (const [y, on] of [
+            [-52, ok || phase === 0],
+            [-3, ok || phase === 1],
+          ]) {
+            g.globalAlpha = on ? 1 : 0.45;
+            neon(g, light, 2, (p) => {
+              p.moveTo(6, y);
+              p.lineTo(w - 6, y);
+            });
+            g.globalAlpha = 1;
+          }
+
+          // Glowing portholes
+          for (const x of [20, w - 20]) {
+            paintGlow(g, x, -37, 19, ok ? '255,250,200' : rgb, 0.85);
+            g.fillStyle = '#2a2f5c';
+            g.beginPath();
+            g.arc(x, -37, 9.5, 0, 6.29);
+            g.fill();
+            g.fillStyle = '#eef1ff';
+            g.beginPath();
+            g.arc(x, -37, 8.3, 0, 6.29);
+            g.fill();
+            const pane = g.createRadialGradient(x - 2, -39, 1, x, -37, 7);
+            pane.addColorStop(0, '#ffffff');
+            pane.addColorStop(1, ok ? '#ffe98a' : pale);
+            g.fillStyle = pane;
+            g.beginPath();
+            g.arc(x, -37, 6.4, 0, 6.29);
+            g.fill();
+            g.strokeStyle = 'rgba(42,47,92,0.5)';
+            g.lineWidth = 1.1;
+            g.beginPath();
+            g.moveTo(x - 6, -37);
+            g.lineTo(x + 6, -37);
+            g.stroke();
+          }
+
+          // Airlock: sliding doors, which part when the supplies are in
+          g.fillStyle = '#2a2f5c';
+          roundRect(mid - 13, -38, 26, 42, 7, g);
+          g.fill();
+          g.save();
+          roundRect(mid - 10.5, -35.5, 21, 40, 5, g);
+          g.clip();
+          g.fillStyle = ok ? '#eafff4' : pale;
+          g.fillRect(mid - 11, -36, 22, 40);
+          const open = ok ? 6 : 0.6;
+          for (const d of [-1, 1]) {
+            g.fillStyle = metal(mid - 14, mid + 14);
+            g.fillRect(d < 0 ? mid - 11 - open : mid + open, -36, 11, 40);
+            g.fillStyle = light;
+            g.fillRect(d < 0 ? mid - 8 - open : mid + open + 2, -18, 6, 2);
+          }
+          g.restore();
+          g.fillStyle = ok ? '#6effbe' : '#ffb020';
+          roundRect(mid - 5, -43, 10, 3.2, 1.5, g);
+          g.fill();
+          // Landing pads
+          g.fillStyle = '#2a2f5c';
+          for (const x of [-1, w - 15]) {
+            roundRect(x, -1, 16, 4, 1.8, g);
+            g.fill();
+          }
+        }
+
+        /** An astronaut, feet at (0, 0). cheer: both arms are up. */
+        function paintAstronaut(g, p, tilt, cheer) {
+          g.scale(p.size, p.size);
+          // Life support pack
+          g.fillStyle = '#6b74ad';
+          roundRect(-7.5, -20, 15, 13, 3, g);
+          g.fill();
+          const arm = (side, up) => {
+            g.save();
+            g.translate(side * 5.5, -16.5);
+            g.rotate(up ? side * (0.5 + tilt) : side * 2.7);
+            g.fillStyle = '#eef1ff';
+            roundRect(-2.2, -10.5, 4.4, 12, 2.2, g);
+            g.fill();
+            g.fillStyle = p.trim;
+            g.fillRect(-2.2, -6.5, 4.4, 1.8);
+            g.beginPath();
+            g.arc(0, -11, 2.5, 0, 6.29);
+            g.fill();
+            g.restore();
+          };
+          for (const x of [-5.6, 0.7]) {
+            g.fillStyle = '#dfe4ff';
+            roundRect(x, -9, 4.9, 8, 1.6, g);
+            g.fill();
+            g.fillStyle = p.trim;
+            roundRect(x - 0.4, -3, 5.6, 4, 1.5, g);
+            g.fill();
+          }
+          arm(-1, cheer);
+          g.fillStyle = '#f7f9ff';
+          roundRect(-6.3, -19, 12.6, 12.5, 3.5, g);
+          g.fill();
+          g.fillStyle = p.trim;
+          g.fillRect(-6.3, -9.5, 12.6, 1.8);
+          // Chest console
+          g.fillStyle = '#2a2f5c';
+          roundRect(-3.4, -16.5, 6.8, 4.6, 1, g);
+          g.fill();
+          g.fillStyle = '#6effbe';
+          g.fillRect(-2.4, -15.4, 1.8, 1.6);
+          g.fillStyle = '#ffb020';
+          g.fillRect(0.5, -15.4, 1.8, 1.6);
+          arm(1, true);
+          // Helmet, with a face behind its visor
+          g.fillStyle = '#f7f9ff';
+          g.beginPath();
+          g.arc(0, -25, 7.4, 0, 6.29);
+          g.fill();
+          g.fillStyle = '#1b1450';
+          g.beginPath();
+          g.ellipse(0, -24.6, 5.8, 5.2, 0, 0, 6.29);
+          g.fill();
+          g.fillStyle = p.skin;
+          g.beginPath();
+          g.ellipse(0, -24, 4.4, 4.1, 0, 0, 6.29);
+          g.fill();
+          g.fillStyle = '#1e1b18';
+          g.fillRect(-2.4, -25, 1.3, 1.6);
+          g.fillRect(1.1, -25, 1.3, 1.6);
+          g.strokeStyle = '#1e1b18';
+          g.lineWidth = 0.9;
+          g.beginPath();
+          g.arc(0, -23.2, 1.9, 0.4, 2.74);
+          g.stroke();
+          g.strokeStyle = 'rgba(165,243,252,0.95)';
+          g.lineWidth = 1.2;
+          g.beginPath();
+          g.arc(0, -24.6, 5.2, 3.5, 4.6);
+          g.stroke();
+          g.fillStyle = p.trim;
+          g.fillRect(-0.7, -35, 1.4, 3.5);
+          g.beginPath();
+          g.arc(0, -34.4, 1.5, 0, 6.29);
+          g.fill();
+        }
+
+        /** Rogue satellite, about as long as its hit circle (radius 15) is wide. */
+        function paintSatellite(g) {
+          paintGlow(g, 0, 0, 23, '255,60,90', 0.45);
+          // Solar wings
+          for (const d of [-1, 1]) {
+            g.fillStyle = '#dfe4ff';
+            g.fillRect(d < 0 ? -20 : 7, -7.5, 13, 15);
+            g.fillStyle = '#1d3fbb';
+            g.fillRect(d < 0 ? -19 : 8, -6.5, 11, 13);
+            g.fillStyle = '#5cc8ff';
+            for (const k of [0, 1, 2]) g.fillRect((d < 0 ? -19 : 8) + k * 4, -6.5, 2.6, 2.8);
+            g.fillStyle = 'rgba(223,228,255,0.8)';
+            g.fillRect(d < 0 ? -19 : 8, -2.4, 11, 0.9);
+            g.fillRect(d < 0 ? -19 : 8, 2, 11, 0.9);
+          }
+          // Gold-foiled body
+          const foil = g.createLinearGradient(-8, -10, 8, 10);
+          foil.addColorStop(0, '#fff3b0');
+          foil.addColorStop(0.45, '#f0a92c');
+          foil.addColorStop(1, '#8a4708');
+          g.fillStyle = '#ffffff';
+          roundRect(-9.2, -11.2, 18.4, 22.4, 4.5, g);
+          g.fill();
+          g.fillStyle = foil;
+          roundRect(-8, -10, 16, 20, 3.5, g);
+          g.fill();
+          g.fillStyle = '#1b1450';
+          g.beginPath();
+          g.arc(0, 0, 6.2, 0, 6.29);
+          g.fill();
+        }
+
+        /** The satellite's scanning red eye, and the warning rings it sends out. */
+        function drawScanner(sx, y) {
+          const look = Math.sin(idle * 0.06 + sx * 0.002) * 2.4;
+          const pulse = (idle * 0.02) % 1;
+          ctx.strokeStyle = `rgba(255,77,109,${0.55 * (1 - pulse)})`;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(sx, y, 9 + pulse * 15, 0, 6.29);
+          ctx.stroke();
+          ctx.fillStyle = '#ff2d55';
+          ctx.beginPath();
+          ctx.arc(sx + look, y, 3.6, 0, 6.29);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(sx + look - 0.8, y - 0.9, 1.3, 0, 6.29);
+          ctx.fill();
+        }
+
+        /** A meteor: burning rock with a long tail behind it. Its flames are drawn live. */
+        function paintMeteor(g) {
+          const tail = g.createLinearGradient(0, 0, 50, 0);
+          tail.addColorStop(0, 'rgba(255,170,60,0.95)');
+          tail.addColorStop(0.45, 'rgba(255,60,120,0.55)');
+          tail.addColorStop(1, 'rgba(150,60,255,0)');
+          g.fillStyle = tail;
+          g.beginPath();
+          g.moveTo(0, -11.5);
+          g.quadraticCurveTo(24, -9, 52, 0);
+          g.quadraticCurveTo(24, 9, 0, 11.5);
+          g.fill();
+          paintGlow(g, 0, 0, 18, '255,190,90', 0.9);
+          const rock = g.createRadialGradient(-5, -3, 1, 0, 0, 12);
+          rock.addColorStop(0, '#fffbe0');
+          rock.addColorStop(0.35, '#ffc247');
+          rock.addColorStop(0.75, '#f2541b');
+          rock.addColorStop(1, '#8a1538');
+          g.fillStyle = rock;
+          g.beginPath();
+          g.arc(0, 0, 11.8, 0, 6.29);
+          g.fill();
+          g.fillStyle = 'rgba(95,15,45,0.6)';
+          for (const [x, y, size] of [[3, -4, 2.8], [5, 4, 2], [-2, 5, 2.2]]) {
+            g.beginPath();
+            g.arc(x, y, size, 0, 6.29);
+            g.fill();
+          }
+        }
+
+        /** Tongues of flame streaming off the meteor. */
+        function drawMeteorFlames(sx, y) {
+          for (const [dy, long, color, speed] of [
+            [-5, 27, 'rgba(255,120,60,0.85)', 0.5],
+            [5, 25, 'rgba(255,120,60,0.85)', 0.43],
+            [0, 31, 'rgba(255,236,160,0.95)', 0.6],
+          ]) {
+            const reach = long + Math.sin(idle * speed + sx * 0.02) * 6;
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(sx + 7, y + dy - 3);
+            ctx.quadraticCurveTo(sx + reach * 0.6, y + dy * 0.9 - 1.5, sx + reach, y + dy * 0.5);
+            ctx.quadraticCurveTo(sx + reach * 0.6, y + dy * 0.9 + 1.5, sx + 7, y + dy + 3);
+            ctx.fill();
+          }
+        }
+
+        /** The courier rocket, nose to the right, on a plume of plasma. */
+        function paintRocket() {
+          const burn = Math.sin(idle * 0.9) * 2.5 + Math.sin(idle * 0.37) * 1.5;
+          const alpha = ctx.globalAlpha;
+          // Plume
+          for (const [long, half, color] of [
+            [18, 5.6, 'rgba(217,70,239,0.55)'],
+            [13, 4, '#22d3ee'],
+            [7.5, 2.3, '#ffffff'],
+          ]) {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(-15, -half);
+            ctx.quadraticCurveTo(-18 - long * 0.5, -half, -16 - long - burn, 0);
+            ctx.quadraticCurveTo(-18 - long * 0.5, half, -15, half);
+            ctx.fill();
+          }
+          // Swept fins, edged with light
+          for (const d of [-1, 1]) {
+            fillPoly(ctx, d < 0 ? '#7c3aed' : '#5b21b6', [0, d * 6, -9, d * 15, -19, d * 16, -14, d * 5]);
+            ctx.strokeStyle = '#f0abfc';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(0, d * 6);
+            ctx.lineTo(-9, d * 15);
+            ctx.lineTo(-19, d * 16);
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#39407a';
+          ctx.fillRect(-17.5, -6, 5, 12);
+          // Hull
+          const hull = ctx.createLinearGradient(0, -9, 0, 9);
+          hull.addColorStop(0, '#ffffff');
+          hull.addColorStop(0.5, '#dbe2ff');
+          hull.addColorStop(1, '#7782c4');
+          ctx.fillStyle = hull;
+          ctx.beginPath();
+          ctx.moveTo(26, 0);
+          ctx.bezierCurveTo(18, -8, 6, -10, -14, -7.5);
+          ctx.lineTo(-14, 7.5);
+          ctx.bezierCurveTo(6, 10, 18, 8, 26, 0);
+          ctx.fill();
+          // Nose cone and a racing stripe
+          ctx.fillStyle = '#ff3d81';
+          ctx.beginPath();
+          ctx.moveTo(26, 0);
+          ctx.quadraticCurveTo(21, -4.6, 16.5, -6.1);
+          ctx.quadraticCurveTo(18.5, 0, 16.5, 6.1);
+          ctx.quadraticCurveTo(21, 4.6, 26, 0);
+          ctx.fill();
+          ctx.fillStyle = '#22d3ee';
+          ctx.fillRect(-14, 2.8, 24, 2);
+          ctx.fillStyle = '#ff3d81';
+          ctx.fillRect(-10.5, -8, 2.6, 15.8);
+          // Cockpit, with its pilot
+          ctx.fillStyle = '#39407a';
+          ctx.beginPath();
+          ctx.arc(7, -2, 5.9, 0, 6.29);
+          ctx.fill();
+          const pane = ctx.createRadialGradient(5.5, -4, 0.5, 7, -2, 5);
+          pane.addColorStop(0, '#ecfeff');
+          pane.addColorStop(1, '#0891b2');
+          ctx.fillStyle = pane;
+          ctx.beginPath();
+          ctx.arc(7, -2, 4.6, 0, 6.29);
+          ctx.fill();
+          ctx.fillStyle = '#1b1450';
+          ctx.beginPath();
+          ctx.arc(7.6, -0.8, 2.6, 0, 6.29);
+          ctx.fill();
+          ctx.fillStyle = '#ffb020';
+          ctx.fillRect(6.6, -2, 3.2, 1.6);
+          ctx.globalAlpha = alpha * (0.55 + 0.45 * Math.sin(idle * 0.2));
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(-17, -15.8, 1.6, 0, 6.29);
+          ctx.arc(-17, 15.8, 1.6, 0, 6.29);
+          ctx.fill();
+          ctx.globalAlpha = alpha;
+        }
+
+        /** A helper robot hovering on its jet, centred on (x, y). `phase` also picks its colour. */
+        function paintRobot(x, y, phase, alpha, tilt) {
+          const bob = Math.sin(idle * 0.15 + phase);
+          const [shell, dark, eye] = [
+            ['#22d3ee', '#0e7490', '#ecfeff'],
+            ['#f472ff', '#a21caf', '#fdf4ff'],
+            ['#ffc233', '#b45309', '#fffbeb'],
+          ][Math.round(phase / 1.7) % 3];
+          ctx.save();
+          ctx.translate(x, y + bob * 1.4);
+          ctx.rotate(tilt * 0.6);
+          ctx.globalAlpha = alpha;
+          // Jet
+          const jet = 8 + Math.sin(idle * 0.8 + phase) * 2;
+          fillPoly(ctx, 'rgba(165,243,252,0.85)', [-3.6, 7, 3.6, 7, -1, 7 + jet]);
+          fillPoly(ctx, '#ffffff', [-1.8, 7, 1.8, 7, -0.4, 7 + jet * 0.55]);
+          // Arms
+          ctx.strokeStyle = '#dfe4ff';
+          ctx.lineWidth = 2.2;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-8, 2.5);
+          ctx.lineTo(-11.5, 5.5 + bob * 1.5);
+          ctx.moveTo(8, 2.5);
+          ctx.lineTo(12, 4.5 - bob * 1.5);
+          ctx.stroke();
+          // Round shell
+          ctx.fillStyle = '#ffffff';
+          roundRect(-10, -9.5, 20, 18, 7.5);
+          ctx.fill();
+          ctx.fillStyle = shell;
+          roundRect(-8.7, -8.2, 17.4, 15.4, 6.4);
+          ctx.fill();
+          ctx.fillStyle = dark;
+          roundRect(-8.7, 3, 17.4, 4.2, 3);
+          ctx.fill();
+          // Visor with two bright eyes
+          ctx.fillStyle = '#150b45';
+          roundRect(-5.8, -5.6, 14, 7.8, 3.6);
+          ctx.fill();
+          const blink = (idle + Math.round(phase * 40)) % 170 < 7 ? 0.8 : 3.8;
+          ctx.fillStyle = eye;
+          ctx.fillRect(-2.2, -1.7 - blink / 2, 2.8, blink);
+          ctx.fillRect(3.4, -1.7 - blink / 2, 2.8, blink);
+          // Antenna
+          ctx.strokeStyle = '#dfe4ff';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(-2, -9);
+          ctx.lineTo(-4, -14);
+          ctx.stroke();
+          ctx.fillStyle = bob > 0 ? '#ff3d81' : '#ffffff';
+          ctx.beginPath();
+          ctx.arc(-4, -14.5, 1.9, 0, 6.29);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        /** Tethers of light from the rocket back through its robots, with pulses running along them. */
+        function paintTethers(hx, hy, pts) {
+          const line = [[hx + 6, hy - 1], ...pts];
+          neon(ctx, '#22d3ee', 1.7, (p) => {
+            for (const [x, y] of line) p.lineTo(x, y);
+          });
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          for (let i = 1; i < line.length; i++) {
+            const t = (idle * 0.035 + i * 0.3) % 1;
+            const x = line[i - 1][0] + (line[i][0] - line[i - 1][0]) * t;
+            const y = line[i - 1][1] + (line[i][1] - line[i - 1][1]) * t;
+            ctx.moveTo(x, y);
+            ctx.arc(x, y, 2.2, 0, 6.29);
+          }
+          ctx.fill();
+        }
+
+        /** Path of a five-pointed star. */
+        function starPath(g, x, y, r, turn) {
+          g.beginPath();
+          for (let i = 0; i < 10; i++) {
+            const a = turn - 1.5708 + i * 0.6283;
+            const rr = i % 2 ? r * 0.5 : r;
+            g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+          }
+          g.closePath();
+        }
+
+        /** A golden star in an orbit of light, leaning by `swing` radians. */
+        function paintStarToken(x, y, swing, alpha, dull) {
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.translate(x, y);
+          ctx.lineJoin = 'round';
+          starPath(ctx, 0, 0, 12.5, swing);
+          ctx.strokeStyle = dull ? '#475569' : '#fffbe0';
+          ctx.lineWidth = 4;
+          ctx.stroke();
+          ctx.fillStyle = dull ? '#94a3b8' : '#ffb800';
+          ctx.fill();
+          starPath(ctx, -0.8, -1, 7, swing);
+          ctx.fillStyle = dull ? '#cbd5e1' : '#ffe875';
+          ctx.fill();
+          ctx.rotate(-0.4 + swing);
+          ctx.strokeStyle = dull ? '#64748b' : '#22d3ee';
+          ctx.lineWidth = 1.7;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 16, 5, 0, -0.3, 3.44);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        /** A lightning bolt, 2 * r tall. */
+        function boltShape(g, color, x, y, r) {
+          fillPoly(g, color, [x + r * 0.3, y - r, x - r * 0.62, y + r * 0.16, x - r * 0.06, y + r * 0.16, x - r * 0.3, y + r, x + r * 0.62, y - r * 0.2, x + r * 0.08, y - r * 0.2]);
+        }
+
+        /** Power pickup: a glowing energy cell. */
+        function paintEnergyCell(x, y) {
+          const pulse = 0.5 + 0.5 * Math.sin(idle * 0.16);
+          ctx.fillStyle = '#ffffff';
+          roundRect(x - 10.5, y - 15, 21, 30, 5);
+          ctx.fill();
+          ctx.fillStyle = '#39407a';
+          roundRect(x - 9, y - 13.5, 18, 27, 4);
+          ctx.fill();
+          const juice = ctx.createLinearGradient(x - 7, 0, x + 7, 0);
+          juice.addColorStop(0, '#0891b2');
+          juice.addColorStop(0.5, '#67e8f9');
+          juice.addColorStop(1, '#0e7490');
+          ctx.fillStyle = juice;
+          ctx.fillRect(x - 7, y - 9, 14, 18);
+          ctx.fillStyle = '#c9d0f5';
+          ctx.fillRect(x - 9, y - 11, 18, 2.2);
+          ctx.fillRect(x - 9, y + 8.8, 18, 2.2);
+          ctx.fillRect(x - 4, y - 17, 8, 3.5);
+          ctx.fillStyle = `rgba(165,243,252,${0.3 + pulse * 0.4})`;
+          ctx.beginPath();
+          ctx.arc(x, y, 7, 0, 6.29);
+          ctx.fill();
+          boltShape(ctx, '#ffffff', x, y, 8);
+        }
+
+        /** A floating cargo cube with lit edges. */
+        function paintCargoCube(x, y, color, edge) {
+          const top = [x, y - 13, x + 11.5, y - 7, x, y - 1, x - 11.5, y - 7];
+          fillPoly(ctx, color, [x - 11.5, y - 7, x, y - 1, x, y + 12.5, x - 11.5, y + 6.5]);
+          fillPoly(ctx, color, [x + 11.5, y - 7, x, y - 1, x, y + 12.5, x + 11.5, y + 6.5]);
+          fillPoly(ctx, 'rgba(10,0,50,0.4)', [x + 11.5, y - 7, x, y - 1, x, y + 12.5, x + 11.5, y + 6.5]);
+          fillPoly(ctx, color, top);
+          fillPoly(ctx, 'rgba(255,255,255,0.5)', top);
+          ctx.strokeStyle = edge;
+          ctx.lineWidth = 1.5;
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(x, y - 13);
+          for (const [dx, dy] of [[11.5, -7], [11.5, 6.5], [0, 12.5], [-11.5, 6.5], [-11.5, -7], [0, -13]]) ctx.lineTo(x + dx, y + dy);
+          ctx.moveTo(x - 11.5, y - 7);
+          ctx.lineTo(x, y - 1);
+          ctx.lineTo(x + 11.5, y - 7);
+          ctx.moveTo(x, y - 1);
+          ctx.lineTo(x, y + 12.5);
+          ctx.stroke();
+          starPath(ctx, x - 5.8, y + 3, 3.6, 0.2);
+          ctx.fillStyle = edge;
+          ctx.fill();
+        }
+
+        /** A falling supply pod, braking on its own little jet. */
+        function paintSupplyPod(x, y, r) {
+          fillPoly(ctx, '#67e8f9', [x - r * 0.5, y + r * 0.9, x + r * 0.5, y + r * 0.9, x, y + r * 2.1]);
+          ctx.fillStyle = '#ffffff';
+          roundRect(x - r * 0.95, y - r * 1.4, r * 1.9, r * 2.5, r * 0.9);
+          ctx.fill();
+          ctx.fillStyle = '#ff3d81';
+          ctx.fillRect(x - r * 0.95, y - r * 0.1, r * 1.9, r * 0.5);
+          ctx.fillStyle = '#0891b2';
+          ctx.beginPath();
+          ctx.arc(x, y - r * 0.6, r * 0.42, 0, 6.29);
+          ctx.fill();
+        }
+
+        /** A force field: nested hexagons of light. */
+        function paintForceField(x, y) {
+          ctx.lineJoin = 'round';
+          cellPath(ctx, x, y, 12);
+          ctx.fillStyle = 'rgba(34,211,238,0.3)';
+          ctx.fill();
+          ctx.strokeStyle = '#67e8f9';
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+          cellPath(ctx, x, y, 7.5);
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          starPath(ctx, x, y, 4.6, 0);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+        }
+
+        /** A time warp: a clock sinking into a spiral. */
+        function paintTimeWarp(x, y) {
+          ctx.strokeStyle = '#c084fc';
+          ctx.lineWidth = 2.3;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          for (let i = 0; i <= 44; i++) {
+            const a = i * 0.34 - idle * 0.05;
+            const r = 2 + i * 0.25;
+            ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+          }
+          ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(x, y - 8);
+          ctx.lineTo(x, y);
+          ctx.lineTo(x + 5, y + 3);
+          ctx.stroke();
+        }
+
+        /** A hyperdrive: a bolt with atoms racing round it. */
+        function paintHyperdrive(x, y) {
+          ctx.strokeStyle = '#ff5cc0';
+          ctx.lineWidth = 1.6;
+          for (const turn of [0.5, -0.5]) {
+            ctx.beginPath();
+            ctx.ellipse(x, y, 13, 5, turn, 0, 6.29);
+            ctx.stroke();
+          }
+          boltShape(ctx, '#ffd633', x, y, 11);
+        }
+
+        /** Stardust, drifting and twinkling. `v` is its own fall speed: the very fastest are shooting stars. */
+        function stardustPath(x, y, r, v) {
+          if (v < 1.2) {
+            const sway = Math.sin(idle * 0.012 + v * 40) * 12;
+            const size = r * (0.75 + 0.45 * Math.sin(idle * 0.07 + v * 90));
+            ctx.fillStyle = v < 0.65 ? '#a5f3fc' : v < 0.95 ? '#f5d0fe' : '#ffffff';
+            // Four-pointed glint
+            for (let i = 0; i < 8; i++) {
+              const a = i * 0.7854;
+              const rr = i % 2 ? size * 0.5 : size * 2.3;
+              ctx.lineTo(x + sway + Math.cos(a) * rr, y + Math.sin(a) * rr);
+            }
+            return;
+          }
+          // Streaks across in the first part of each turn, somewhere new every time
+          const turn = idle / 190 + v * 97;
+          const n = Math.floor(turn);
+          const t = (turn - n) / 0.3;
+          if (t > 1) return;
+          const from = VW * (0.3 + ((n * 0.618) % 1) * 0.9);
+          const sx = from - t * 330;
+          const sy = 20 + ((n * 0.377) % 1) * 190 + t * 150;
+          const long = 95 * Math.sin(t * Math.PI);
+          ctx.fillStyle = '#e0faff';
+          ctx.moveTo(sx, sy - 1.5);
+          ctx.lineTo(sx + long * 0.91, sy - long * 0.414);
+          ctx.lineTo(sx + 0.8, sy + 1.5);
+          ctx.arc(sx, sy, 2, 0, 6.29);
+        }
+
+        /** Space: a battery tube. Plasma fills it, with pulses racing toward the end and sparks at its edge. */
+        function paintBatteryMeter(m) {
+          const fill = (m.end - m.x) * m.share;
+          const tip = m.x + fill;
+          meterLine(m, m.x, m.end);
+          m.outline();
+          if (fill > 0.5) {
+            const plasma = ctx.createLinearGradient(0, m.y - 8, 0, m.y + 8);
+            plasma.addColorStop(0, m.alarm ? '#be123c' : '#0369a1');
+            plasma.addColorStop(0.5, m.alarm ? '#fda4af' : '#3fe8ff');
+            plasma.addColorStop(1, m.alarm ? '#be123c' : '#1e40af');
+            meterLine(m, m.x, tip);
+            ctx.lineCap = 'round';
+            ctx.lineWidth = 14;
+            ctx.strokeStyle = plasma;
+            ctx.stroke();
+            // Twin strands of current
+            for (const d of [1, -1]) {
+              ctx.beginPath();
+              for (let at = 0; at <= fill; at += 4) ctx.lineTo(m.x + at, m.y + Math.sin(at * 0.085 - idle * 0.16) * 4.4 * d);
+              ctx.lineWidth = 1.5;
+              ctx.strokeStyle = d > 0 ? 'rgba(255,255,255,0.9)' : 'rgba(245,170,255,0.9)';
+              ctx.stroke();
+            }
+            // Pulses
+            ctx.fillStyle = 'rgba(255,255,255,0.5)';
+            for (let at = (idle * 2.4) % 90; at < fill - 12; at += 90) {
+              fillPoly(ctx, 'rgba(255,255,255,0.5)', [m.x + at, m.y - 6.5, m.x + at + 7, m.y - 6.5, m.x + at + 12, m.y, m.x + at + 7, m.y + 6.5, m.x + at, m.y + 6.5, m.x + at + 5, m.y]);
+            }
+            // White-hot front edge
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.ellipse(tip + 2, m.y, 3.2, 6.3, 0, 0, 6.29);
+            ctx.fill();
+          }
+          // Glass shine, with a mark at every tenth
+          ctx.fillStyle = 'rgba(255,255,255,0.3)';
+          ctx.fillRect(m.x, m.y - 6, m.end - m.x, 1.8);
+          ctx.fillStyle = 'rgba(10,6,50,0.5)';
+          for (let i = 1; i < 10; i++) ctx.fillRect(m.x + ((m.end - m.x) * i) / 10 - 0.7, m.y - 7, 1.4, 14);
+          // Metal caps, a terminal and a bolt
+          for (const [x, w] of [
+            [m.x - 20, 20],
+            [m.end, 9],
+          ]) {
+            const steel = ctx.createLinearGradient(0, m.y - 11, 0, m.y + 11);
+            steel.addColorStop(0, '#8b94c9');
+            steel.addColorStop(0.35, '#ffffff');
+            steel.addColorStop(1, '#4a5290');
+            ctx.fillStyle = '#1e1b4b';
+            roundRect(x - 1.5, m.y - 11.5, w + 3, 23, 5);
+            ctx.fill();
+            ctx.fillStyle = steel;
+            roundRect(x, m.y - 10, w, 20, 4);
+            ctx.fill();
+          }
+          boltShape(ctx, m.low ? '#e11d48' : '#0369a1', m.x - 10, m.y, 8.5);
+        }
+
         function drawBackground(scroll) {
           ctx.drawImage(art.sky.img, 0, 0, VW, H);
 
@@ -7507,12 +8934,13 @@
           }
 
           // Aurora (or clouds): drifts and breathes on real time, so it is slow on any screen
-          ctx.globalAlpha = 0.34 + 0.1 * Math.sin(lastT * 0.0004);
+          ctx.globalAlpha = scene.haze + 0.1 * Math.sin(lastT * 0.0004);
           stampLayer(art.glow, AURORA_W, lastT * 0.006);
           ctx.globalAlpha = 1;
           if (theme.fireworks) drawFireworks();
           stamp(art.orb, VW * 0.78, scene.orb.y);
           if (art.drift) stampLayer(art.drift, AURORA_W, scroll * 0.06 + lastT * 0.004);
+          if (scene.live) scene.live();
 
           // The peak slides a little to the left over a run but never leaves the screen
           stamp(art.peak, VW * (0.62 - 0.24 * Math.min(1, scroll / 15000)), 0);
@@ -7765,7 +9193,7 @@
           });
           ctx.restore();
           const name = meter.name.toUpperCase();
-          const label = out ? `${name}: EMPTY` : low ? `${name} LOW! Grab a ${theme.treat.one}` : name;
+          const label = out ? `${name}: EMPTY` : low ? `${name} LOW! Grab ${theme.treat.a || 'a'} ${theme.treat.one}` : name;
           const size = (out ? 17 : 13) * big;
           let left = x + 22;
           if (out) {
