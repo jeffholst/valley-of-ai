@@ -981,7 +981,7 @@
 
         // Tunes, one note per step (frequencies in Hz, 0 = rest), with a bass note every
         // `beat` steps (4 unless given) and a sleigh-bell tick unless tick is false
-        const N = { C3: 130.8, F2: 87.3, G2: 98, A2: 110, E3: 164.8, G3: 196, A3: 220, B3: 246.9, C4: 261.6, D4: 293.7, E4: 329.6, F4: 349.2, G4: 392, A4: 440, C5: 523.3, D5: 587.3, E5: 659.3, F5: 698.5, G5: 784, A5: 880, B5: 987.8, C6: 1046.5, D6: 1174.7, E6: 1318.5 };
+        const N = { C3: 130.8, F2: 87.3, G2: 98, A2: 110, E3: 164.8, G3: 196, Gs3: 207.7, A3: 220, B3: 246.9, C4: 261.6, D4: 293.7, E4: 329.6, F4: 349.2, G4: 392, Gs4: 415.3, A4: 440, B4: 493.9, C5: 523.3, D5: 587.3, Ds5: 622.3, E5: 659.3, F5: 698.5, G5: 784, Gs5: 830.6, A5: 880, B5: 987.8, C6: 1046.5, D6: 1174.7, E6: 1318.5 };
         // Original sleigh-bell loop
         const TUNE_SLEIGH = {
           melody: [
@@ -1105,6 +1105,24 @@
             N.G5, 0, N.E5, N.G5, N.C6, 0, N.E6, N.C6, N.D6, N.B5, N.G5, N.D5, N.B5, 0, N.E5, 0,
           ],
           bass: [RUN_AM, RUN_F, RUN_C, RUN_G, RUN_AM, RUN_F, RUN_C, RUN_G].flat(),
+        };
+
+        // Original tiptoe tune: a sneaking minor melody over a plucked bass
+        const TIP_AM = [N.A2, N.E3, N.C4, N.E3];
+        const TIP_E = [N.E3, N.B3, N.Gs3, N.B3];
+        const TIP_F = [N.F2, N.C4, N.A3, N.C4];
+        const TUNE_WITCH = {
+          beat: 2,
+          tick: false,
+          low: ['triangle', 0.13],
+          drums: 'd...c..cd.d.c...',
+          melody: [
+            N.A4, 0, N.C5, 0, N.E5, 0, 0, N.Ds5, N.E5, 0, N.C5, 0, N.A4, 0, 0, 0,
+            N.Gs4, 0, N.B4, 0, N.E5, 0, 0, N.Ds5, N.E5, 0, N.B4, 0, N.Gs4, 0, 0, 0,
+            N.A4, N.C5, N.E5, N.A5, 0, N.Gs5, N.A5, 0, N.F5, 0, N.A5, 0, N.C6, 0, N.A5, N.F5,
+            N.E5, 0, N.Ds5, N.E5, 0, N.F5, N.E5, 0, N.D5, N.C5, N.B4, N.Gs4, N.A4, 0, 0, 0,
+          ],
+          bass: [TIP_AM, TIP_AM, TIP_E, TIP_E, TIP_AM, TIP_F, TIP_E, TIP_AM].flat(),
         };
 
         /* ---------------- Calendar themes ---------------- */
@@ -1683,6 +1701,107 @@
             sleigh: { top: '#2dd4bf', bottom: '#115e59', metal: '#fbbf24' },
             rider: { coat: '#ea580c', hat: 'bobble', hatColor: '#2563eb', trim: '#f8fafc', beard: false },
             tune: TUNE_WINTER,
+          },
+          {
+            id: 'witch',
+            from: 1015,
+            to: 1031,
+            greeting: "Witch's Night Flight! ",
+            fireworks: null,
+            star: false,
+            lights: null,
+            wreath: false,
+            folkHat: 'none',
+            gifts: ['#22c55e', '#d946ef', '#f97316', '#0ea5e9', '#f5f0ff'],
+            treat: { one: 'candy corn', many: 'candy corn', a: 'some', paint: paintCandyCorn },
+            meter: { name: 'Magic', paint: paintBroomMeter },
+            tune: TUNE_WITCH,
+            words: {
+              cargo: 'candy',
+              gates: 'hanging vines and crooked trees',
+              mate: 'cat',
+              mates: 'cats',
+              team: 'Cats',
+              teamIcon: '\u{1F431}',
+              lost: (left) => (left ? `A cat ran off! ${left} left` : 'Last cat ran off!'),
+              back: 'Your cat is back',
+              stray: 'A stray cat joins you',
+              collect: 'Catch',
+              tokens: 'moons',
+              token: 'Moon',
+              gift: 'potion',
+              gifts: 'potions',
+            },
+            crash: {
+              ground: 'You flew into the leaves',
+              over: 'You hit a hanging vine',
+              under: 'You hit a crooked tree',
+              drone: 'You hit a bat',
+              ball: 'A flying pumpkin hit you',
+              roof: 'You hit a haunted cottage',
+            },
+            tiers: ['Trick or Treat', 'Pumpkin Alley', 'Bat Patrol', 'Howling Winds', 'Witching Hour'],
+            scene: {
+              edge: '#0d0620',
+              sky: ['#0d0620', '#37125f', '#c2552f'],
+              stars: 0.8,
+              orb: { paint: paintHarvestMoon, y: 150 },
+              glow: paintNightMist,
+              haze: 0.6,
+              live: drawFarBats,
+              mountain: paintCastlePeak,
+              peak: ['#2c1457', '#4d2a86', '', '#ffad5c'], // rock, lit rock, unused, moonlight on the ridges
+              far: '#3a1b66',
+              farLine: spookyFar,
+              farCover: paintFarMist,
+              village: ['#1f0d3d', '#150829'],
+              cottage: paintFarHaunt,
+              lamp: ['#ffc247', '255,150,40'],
+              near: ['#4a2379', '#2a1150'],
+              nearLine: spookyNear,
+              nearCover: paintPumpkinPatch,
+              tree: paintBareTree,
+              ground: ['#4b2c6b', '#1f0e38'],
+              groundCover: paintLeafyTurf,
+              wind: ['rgba(190,242,100,0.09)', 'rgba(217,249,157,0.6)'],
+              slow: 'rgba(168,85,247,0.15)',
+              flake: '#ff8a1f',
+              flakePath: leafPath,
+            },
+            house: {
+              paint: paintHauntedCottage,
+              // Walls, their shaded ends, lit and dark roof, then the windows' glow and panes
+              looks: [
+                ['#8f6bb0', '#523672', '#4fb39a', '#1d5a5c', '255,180,50', '#ffc94d'],
+                ['#6f8f8a', '#3b5560', '#b065e0', '#5b2a8c', '150,255,70', '#c4ff6b'],
+                ['#a8795c', '#62403c', '#f0803c', '#8a2f2a', '230,110,255', '#f3b0ff'],
+              ],
+            },
+            person: paintTricker,
+            folk: [
+              { kind: 'vampire', coat: '#312e81', skin: '#f5dcc8', hair: '#1c1009', size: 0.98 },
+              { kind: 'skeleton', coat: '#1e1b2e', skin: '#8d5524', hair: '#1c1009', size: 0.96 },
+              { kind: 'ghost', coat: '#ffffff', size: 0.78 },
+              { kind: 'pumpkin', coat: '#ff8a1f', skin: '#c68642', hair: '#2b1a0b', size: 0.76 },
+            ],
+            flyer: paintWitch,
+            trail: '#bef264',
+            smoke: '#c084fc',
+            mate: paintBroomCat,
+            body: paintMagicWake,
+            fluff: '#d8b4fe',
+            over: paintVines,
+            under: paintCrookedTree,
+            drone: { box: [-24, -24, 48, 48], paint: paintBat, moving: drawBatWings },
+            ball: { box: [-20, -20, 66, 40], paint: paintFlyingPumpkin, moving: drawPumpkinWings },
+            gift: paintPotion,
+            drop: paintSweet,
+            powers: [
+              { text: 'Ghost shield!', paint: paintGuardianGhost },
+              { text: 'Crystal ball slow-mo!', paint: paintCrystalBall },
+              { text: "Witch's brew 2x!", paint: paintCauldron },
+            ],
+            token: { icon: '\u{1F319}', paint: paintMoonCharm },
           },
           {
             id: 'star',
@@ -8920,6 +9039,1379 @@
             ctx.fill();
           }
           boltShape(ctx, m.low ? '#e11d48' : '#0369a1', m.x - 10, m.y, 8.5);
+        }
+
+        /* ---------------- Witch's Night Flight (Halloween) art ---------------- */
+        /** Height at x of lumpy, leaning hills that repeat every `width`. */
+        function spookyLine(x, width, floor, tall, lumps) {
+          const k = (x / width) * 6.2832;
+          const lean = Math.sin(k * lumps) * 0.45; // pushes each crest to one side
+          return floor - Math.sin(k * lumps + lean) * tall - Math.sin(k * (lumps * 2 + 1) + 2) * tall * 0.3;
+        }
+
+        function spookyFar(x) {
+          return spookyLine(x, FAR_W, 446, 24, 3);
+        }
+
+        function spookyNear(x) {
+          return spookyLine(x, NEAR_W, 496, 17, 5);
+        }
+
+        /** The harvest moon: huge, orange and close, filling its sprite. */
+        function paintHarvestMoon(g) {
+          paintGlow(g, 0, 0, 90, '255,140,40', 1);
+          const face = g.createRadialGradient(-18, -20, 6, 0, 0, 64);
+          face.addColorStop(0, '#fff0b8');
+          face.addColorStop(0.45, '#ffc052');
+          face.addColorStop(1, '#f27a1a');
+          g.fillStyle = face;
+          g.beginPath();
+          g.arc(0, 0, 62, 0, 6.29);
+          g.fill();
+          for (const [x, y, size] of [[-26, -14, 12], [12, -32, 8], [24, 10, 14], [-12, 26, 10], [-40, 14, 5], [2, -4, 5], [36, -18, 5], [14, 42, 6]]) {
+            g.fillStyle = 'rgba(200,84,10,0.32)';
+            g.beginPath();
+            g.ellipse(x, y, size, size * 0.86, 0.3, 0, 6.29);
+            g.fill();
+            g.strokeStyle = 'rgba(255,244,200,0.35)';
+            g.lineWidth = 1.2;
+            g.beginPath();
+            g.ellipse(x, y, size, size * 0.86, 0.3, 0.2, 2.2);
+            g.stroke();
+          }
+        }
+
+        /** Long banks of purple mist across the sky. They thin out before both ends, so the layer repeats. */
+        function paintNightMist(g) {
+          const r = mulberry32(1031);
+          for (let i = 0; i < 34; i++) {
+            const y = 90 + r() * 110;
+            const size = Math.min(70 + r() * 80, (y - 32) / 0.28, (243 - y) / 0.28);
+            const x = size + r() * (AURORA_W - size * 2);
+            const rgb = ['168,85,247', '126,58,200', '214,110,235'][i % 3];
+            g.save();
+            g.translate(x, y);
+            g.scale(1, 0.28);
+            paintGlow(g, 0, 0, size, rgb, 0.3 + r() * 0.3);
+            g.restore();
+          }
+        }
+
+        /** A bat's outline, `s` wide each side. `lift` is how high its wing tips are. */
+        function batPath(g, x, y, s, lift) {
+          const tip = y - lift;
+          g.moveTo(x, y - s * 0.16);
+          for (const d of [1, -1]) {
+            g.moveTo(x, y - s * 0.16);
+            g.quadraticCurveTo(x + d * s * 0.45, tip - s * 0.3, x + d * s, tip);
+            g.quadraticCurveTo(x + d * s * 0.76, tip * 0.6 + y * 0.4, x + d * s * 0.6, y + s * 0.2 - lift * 0.3);
+            g.quadraticCurveTo(x + d * s * 0.36, y + s * 0.02, x, y + s * 0.36);
+          }
+          g.moveTo(x + s * 0.2, y);
+          g.arc(x, y, s * 0.2, 0, 6.29);
+        }
+
+        /** A few small bats looping across the far sky and the moon, on real time. */
+        function drawFarBats() {
+          ctx.fillStyle = '#1c0b33';
+          ctx.beginPath();
+          for (let i = 0; i < 7; i++) {
+            const t = lastT * 0.00022 + i * 0.9;
+            const x = VW * 0.78 + Math.sin(t) * (60 + i * 22) - (i % 3) * 14;
+            const y = scene.orb.y + Math.sin(t * 2 + i) * 34 - 6 + (i % 4) * 9;
+            const s = 6 + (i % 3) * 2;
+            batPath(ctx, x, y, s, Math.sin(lastT * 0.014 + i * 2) * s * 0.55);
+          }
+          ctx.fill();
+        }
+
+        /** The valley's twin peaks as crooked crags. A far-off castle stands on the taller one. */
+        function paintCastlePeak(g) {
+          const [rock, lit, , rim] = scene.peak;
+          paintGlow(g, 82, 262, 52, '255,150,60', 0.45);
+          // Castle: [left, width, top of the wall, height of its roof]
+          const towers = [[46, 12, 272, 20], [102, 12, 266, 20], [60, 42, 276, 0], [62, 11, 258, 18], [88, 12, 250, 20], [74, 14, 240, 27]];
+          for (const [x, w, top, roof] of towers) {
+            const wall = g.createLinearGradient(x, 0, x + w, 0);
+            wall.addColorStop(0, '#2a1450');
+            wall.addColorStop(1, '#5a3592');
+            g.fillStyle = wall;
+            g.fillRect(x, top, w, 330 - top);
+            if (roof) {
+              fillPoly(g, '#1a0b36', [x - 3, top, x + w / 2 + 1.5, top - roof, x + w + 3, top]);
+              fillPoly(g, '#ff9d45', [x + w + 3, top, x + w / 2 + 1.5, top - roof, x + w + 0.8, top]);
+            } else {
+              for (let at = x; at < x + w; at += 6) g.fillRect(at, top - 4, 3.4, 5); // battlements
+            }
+          }
+          g.fillStyle = '#ffd257';
+          for (const [x, y] of [[50, 280], [107, 274], [66, 266], [93, 258], [79, 248], [79, 262], [68, 288], [91, 286]]) {
+            g.beginPath();
+            g.arc(x + 1.6, y, 1.6, Math.PI, 0);
+            g.lineTo(x + 3.2, y + 4);
+            g.lineTo(x, y + 4);
+            g.fill();
+          }
+          fillPoly(g, rock, [-240, GROUND, -176, 440, -160, 444, -118, 340, -104, 344, -74, 262, -62, 290, -48, 318, -40, 350, -10, 402, 14, 356, 24, 352, 38, 304, 46, 296, 114, 292, 126, 318, 140, 326, 162, 392, 180, 404, 260, GROUND]);
+          for (const [color, pts] of [
+            [lit, [-74, 262, -62, 290, -48, 318, -40, 350, -10, 402, -36, 452, -52, 392, -62, 340]],
+            [lit, [114, 292, 126, 318, 140, 326, 162, 392, 180, 404, 260, GROUND, 176, GROUND, 138, 420, 116, 350]],
+            ['rgba(14,4,34,0.35)', [-240, GROUND, -176, 440, -160, 444, -118, 340, -104, 344, -130, 440, -140, GROUND]],
+            ['rgba(14,4,34,0.35)', [-10, 402, 14, 356, 24, 352, 38, 304, 46, 296, 50, 372, 22, 450, -6, GROUND, -36, 452]],
+          ]) fillPoly(g, color, pts);
+          // A path winding up to the gate
+          g.strokeStyle = 'rgba(255,190,110,0.5)';
+          g.lineCap = 'round';
+          for (const [width, from, c, to] of [
+            [2, [80, 294], [104, 308], [84, 322]],
+            [2.8, [84, 322], [52, 340], [82, 362]],
+            [3.8, [82, 362], [122, 390], [84, 420]],
+            [5, [84, 420], [46, 452], [90, 490]],
+          ]) {
+            g.lineWidth = width;
+            g.beginPath();
+            g.moveTo(...from);
+            g.quadraticCurveTo(...c, ...to);
+            g.stroke();
+          }
+          // Moonlight along the right-hand ridges
+          g.strokeStyle = rim;
+          g.lineWidth = 2;
+          for (const ridge of [
+            [-74, 262, -62, 290, -48, 318, -40, 350, -10, 402],
+            [114, 292, 126, 318, 140, 326, 162, 392, 180, 404, 260, GROUND],
+          ]) {
+            g.beginPath();
+            for (let i = 0; i < ridge.length; i += 2) g.lineTo(ridge[i], ridge[i + 1]);
+            g.stroke();
+          }
+        }
+
+        /** Light along a line of hills, which fades with depth, on top of what is already painted. */
+        function paintRidge(g, width, lineAt, color, size) {
+          g.strokeStyle = color;
+          g.lineWidth = size;
+          g.beginPath();
+          for (let x = 0; x <= width + 8; x += 8) g.lineTo(x, lineAt(x) + size / 2);
+          g.stroke();
+        }
+
+        /** Mist pooling behind and between hills that are already painted. */
+        function paintMistBank(g, width, lineAt, seed, rgb) {
+          const r = mulberry32(seed);
+          for (let i = 0; i < 26; i++) {
+            const x = (i / 26) * width + r() * 30;
+            const size = 70 + r() * 70;
+            const y = lineAt(x) + 26 + r() * 30;
+            for (const at of [x - width, x, x + width]) {
+              g.save();
+              g.translate(at, y);
+              g.scale(1, 0.24);
+              paintGlow(g, 0, 0, size, rgb, 0.5);
+              g.restore();
+            }
+          }
+        }
+
+        function paintFarMist(g) {
+          paintRidge(g, FAR_W, scene.farLine, 'rgba(205,150,255,0.55)', 2);
+          g.save();
+          g.globalCompositeOperation = 'source-atop';
+          paintMistBank(g, FAR_W, scene.farLine, 13, '190,110,245');
+          g.restore();
+        }
+
+        /** A distant crooked house, or the village's leaning bell tower, without the lit windows. */
+        function paintFarHaunt(g, x, y, w, h, tall) {
+          const lean = Math.round(x) % 2 ? 2.5 : -2.5;
+          const top = y - h;
+          const peak = top - (tall ? 22 : 10);
+          fillPoly(g, scene.village[0], [x + 1, y, x, top, x + w, top, x + w - 1, y]);
+          fillPoly(g, scene.village[1], [x - 2.5, top + 1, x + w * 0.35, top - 4, x + w / 2 + lean, peak, x + w * 0.66, top - 4, x + w + 2.5, top + 1]);
+          if (!tall) g.fillRect(x + w * 0.72, top - 8, 2.4, 6);
+        }
+
+        /** A pumpkin of half-width r resting on (x, y). lit: it has a glowing face. */
+        function paintPumpkin(g, x, y, r, lit) {
+          const cy = y - r * 0.78;
+          if (lit) paintGlow(g, x, cy, r * 1.5, '255,160,40', 0.9);
+          g.fillStyle = '#4d7c0f';
+          fillPoly(g, '#4d7c0f', [x - r * 0.14, cy - r * 0.6, x + r * 0.06, cy - r * 1.18, x + r * 0.34, cy - r * 1.1, x + r * 0.16, cy - r * 0.6]);
+          for (const [dx, half, color] of [
+            [-0.55, 0.45, '#d9580b'],
+            [0.55, 0.45, '#c94a08'],
+            [-0.28, 0.42, '#f27a16'],
+            [0.28, 0.42, '#e8690f'],
+            [0, 0.36, '#ff9429'],
+          ]) {
+            g.fillStyle = color;
+            g.beginPath();
+            g.ellipse(x + dx * r, cy, half * r, r * 0.78, 0, 0, 6.29);
+            g.fill();
+          }
+          if (!lit) return;
+          g.fillStyle = '#fff3a3';
+          fillPoly(g, '#fff3a3', [x - r * 0.56, cy - r * 0.06, x - r * 0.34, cy - r * 0.44, x - r * 0.12, cy - r * 0.06]);
+          fillPoly(g, '#fff3a3', [x + r * 0.56, cy - r * 0.06, x + r * 0.34, cy - r * 0.44, x + r * 0.12, cy - r * 0.06]);
+          fillPoly(g, '#fff3a3', [x - r * 0.62, cy + r * 0.12, x - r * 0.24, cy + r * 0.24, x - r * 0.14, cy + r * 0.16, x, cy + r * 0.28, x + r * 0.24, cy + r * 0.24, x + r * 0.62, cy + r * 0.12, x + r * 0.34, cy + r * 0.5, x + r * 0.08, cy + r * 0.56, x - r * 0.06, cy + r * 0.44, x - r * 0.34, cy + r * 0.5]);
+        }
+
+        /** Near hills: mist behind and over them, a pumpkin patch and a crooked picket fence. */
+        function paintPumpkinPatch(g) {
+          paintRidge(g, NEAR_W, scene.nearLine, 'rgba(222,160,255,0.7)', 1.8);
+          const r = mulberry32(31);
+          for (let i = 0; i < 30; i++) {
+            const x = 20 + i * 46 + r() * 22;
+            const size = 3.5 + r() * 4;
+            paintPumpkin(g, x, scene.nearLine(x) + 16 + r() * 26, size, i % 4 === 1);
+          }
+          for (const from of [190, 760, 1120]) {
+            g.fillStyle = '#2a1248';
+            for (let x = from; x < from + 120; x += 10) {
+              const y = scene.nearLine(x);
+              const lean = (r() - 0.5) * 4;
+              fillPoly(g, '#2a1248', [x - 1.8, y + 5, x - 1.8 + lean, y - 9, x + lean, y - 12, x + 1.8 + lean, y - 9, x + 1.8, y + 5]);
+            }
+            g.strokeStyle = '#2a1248';
+            g.lineWidth = 1.8;
+            g.beginPath();
+            for (let x = from - 4; x <= from + 114; x += 6) g.lineTo(x, scene.nearLine(x) - 4);
+            g.stroke();
+          }
+          g.save();
+          g.globalCompositeOperation = 'source-atop';
+          paintMistBank(g, NEAR_W, (x) => scene.nearLine(x) + 22, 5, '176,96,235');
+          g.restore();
+        }
+
+        /** A distant bare tree. */
+        function paintBareTree(g, x, y, h) {
+          const d = Math.round(x) % 2 ? 1 : -1;
+          g.strokeStyle = '#1d0c36';
+          g.lineCap = 'round';
+          const limb = (width, x0, y0, cx, cy, x1, y1) => {
+            g.lineWidth = width;
+            g.beginPath();
+            g.moveTo(x + d * x0 * h, y - y0 * h);
+            g.quadraticCurveTo(x + d * cx * h, y - cy * h, x + d * x1 * h, y - y1 * h);
+            g.stroke();
+          };
+          limb(h * 0.13, 0, 0, 0.1, 0.25, -0.02, 0.5);
+          limb(h * 0.07, -0.02, 0.48, 0.04, 0.8, 0.2, 1);
+          limb(h * 0.06, 0, 0.45, -0.24, 0.55, -0.28, 0.86);
+          limb(h * 0.05, 0.03, 0.38, 0.3, 0.45, 0.38, 0.72);
+          limb(h * 0.035, -0.19, 0.58, -0.4, 0.6, -0.46, 0.74);
+          limb(h * 0.035, 0.05, 0.78, -0.08, 0.88, -0.08, 1.02);
+          limb(h * 0.035, 0.27, 0.5, 0.42, 0.5, 0.52, 0.6);
+        }
+
+        /** The ground: mossy purple turf, strewn with leaves. Nothing crosses the ends, so the layer repeats. */
+        function paintLeafyTurf(g) {
+          const surface = (x) => GROUND - 2 + Math.sin((x / SNOW_W) * 25.1327) * 3;
+          const r = mulberry32(310);
+          g.strokeStyle = '#a3d65c';
+          g.lineWidth = 3;
+          g.beginPath();
+          for (let x = 0; x <= SNOW_W + 8; x += 8) g.lineTo(x, surface(x) + 1);
+          g.stroke();
+          g.lineCap = 'round';
+          g.lineWidth = 1.6;
+          for (let x = 6; x < SNOW_W - 4; x += 5 + r() * 9) {
+            g.strokeStyle = r() < 0.5 ? '#7fb83e' : '#b9e86f';
+            g.beginPath();
+            g.moveTo(x, surface(x) + 2);
+            g.lineTo(x + (r() - 0.5) * 5, surface(x) - 2 - r() * 3);
+            g.stroke();
+          }
+          for (let i = 0; i < 60; i++) {
+            const x = 12 + r() * (SNOW_W - 24);
+            paintMapleLeaf(g, x, surface(x) + 8 + r() * 34, 2.6 + r() * 2.6, r() * 6.28, ['#f97316', '#eab308', '#dc4a1c', '#a855f7'][i % 4]);
+          }
+        }
+
+        /** Add a five-pointed autumn leaf to the current path. */
+        function mapleLeaf(g, x, y, r, turn, squash = 1) {
+          const c = Math.cos(turn);
+          const s = Math.sin(turn);
+          [[0, -1.5], [0.35, -0.7], [1.2, -0.8], [0.75, 0], [1, 0.65], [0.22, 0.5], [0.12, 1.5], [-0.12, 1.5], [-0.22, 0.5], [-1, 0.65], [-0.75, 0], [-1.2, -0.8], [-0.35, -0.7]].forEach(([px, py], i) => {
+            const u = px * r * squash;
+            const v = py * r;
+            g[i ? 'lineTo' : 'moveTo'](x + u * c - v * s, y + u * s + v * c);
+          });
+          g.closePath();
+        }
+
+        function paintMapleLeaf(g, x, y, r, turn, color) {
+          g.fillStyle = color;
+          g.beginPath();
+          mapleLeaf(g, x, y, r, turn);
+          g.fill();
+        }
+
+        /** A tangle of hanging vines: x 0 to GATE_W, with y 0 at the gap. The tips stop at the hit line, y -4. */
+        function paintVines(g, seed) {
+          const r = mulberry32(seed * 53);
+          const flower = ['#ff8a2b', '#d58bff', '#ffd83d'][seed - 1];
+          g.save();
+          g.beginPath();
+          g.rect(0, -ICE_H, GATE_W, ICE_H - 4);
+          g.clip();
+          // Deep shade behind, ragged at the foot
+          const shade = g.createLinearGradient(0, 0, GATE_W, 0);
+          shade.addColorStop(0, '#1d4a2c');
+          shade.addColorStop(0.5, '#0d2a20');
+          shade.addColorStop(1, '#173f2a');
+          fillPoly(g, shade, [3, -ICE_H, GATE_W - 3, -ICE_H, GATE_W - 3, -22, 54, -10, 46, -24, 34, -8, 24, -22, 12, -9, 3, -24]);
+          const leaf = (x, y, size, turn) => {
+            g.save();
+            g.translate(x, y);
+            g.rotate(turn);
+            g.fillStyle = '#d4ff8a';
+            g.beginPath();
+            g.moveTo(0, 0);
+            g.quadraticCurveTo(size * 0.75, size * 0.35, 0, size * 1.55);
+            g.quadraticCurveTo(-size * 0.75, size * 0.35, 0, 0);
+            g.fill();
+            g.fillStyle = r() < 0.5 ? '#4f9e35' : '#367f39';
+            g.beginPath();
+            g.moveTo(0, 1);
+            g.quadraticCurveTo(size * 0.55, size * 0.38, 0, size * 1.3);
+            g.quadraticCurveTo(-size * 0.55, size * 0.38, 0, 1);
+            g.fill();
+            g.restore();
+          };
+          // Ropes of vine, back to front: [x, sway, width, foot, lit colour, dark colour]
+          for (const [x, sway, width, foot, lit, dark] of [
+            [19, 7, 7, -14, '#4b8a3a', '#17391f'],
+            [46, -7, 7, -12, '#4b8a3a', '#17391f'],
+            [8, 4, 8, -8, '#7cc24a', '#245a2b'],
+            [56, 4, 8, -8, '#6fb545', '#21532a'],
+            [32, 11, 9, -8, '#94d957', '#2b6a30'],
+          ]) {
+            const phase = r() * 6.28;
+            const at = (y) => x + Math.sin(y * 0.045 + phase) * sway;
+            for (const [grow, color, dx] of [
+              [3, '#0a2118', 0],
+              [0, dark, 0],
+              [-width * 0.55, lit, -1.2],
+            ]) {
+              g.strokeStyle = color;
+              g.lineWidth = width + grow;
+              g.lineCap = 'round';
+              g.beginPath();
+              for (let y = -ICE_H - 6; y <= foot; y += 6) g.lineTo(clamp(at(y), 5, GATE_W - 5) + dx, y);
+              g.stroke();
+            }
+            for (let y = -ICE_H + r() * 20; y < foot - 12; y += 17 + r() * 15) {
+              const side = r() < 0.5 ? 1 : -1;
+              leaf(clamp(at(y), 9, GATE_W - 9), y, 7.5 + r() * 3.5, side * (-0.6 - r() * 0.9));
+            }
+          }
+          // Night flowers
+          for (let y = -ICE_H + 20; y < -40; y += 44 + r() * 26) paintBloom(g, 12 + r() * 40, y, 7.5, 5, flower, '#fffbe0');
+          // A cobweb slung between two vines, at a different height each time
+          const wy = -96 - seed * 26;
+          g.strokeStyle = 'rgba(240,232,255,0.8)';
+          g.lineWidth = 1;
+          g.beginPath();
+          for (let i = 0; i < 8; i++) {
+            const a = i * 0.7854 + 0.2;
+            g.moveTo(32, wy);
+            g.lineTo(32 + Math.cos(a) * 21, wy + Math.sin(a) * 21);
+            for (const d of [7, 13, 19]) {
+              g.moveTo(32 + Math.cos(a) * d, wy + Math.sin(a) * d);
+              g.quadraticCurveTo(32 + Math.cos(a + 0.393) * d * 0.8, wy + Math.sin(a + 0.393) * d * 0.8, 32 + Math.cos(a + 0.7854) * d, wy + Math.sin(a + 0.7854) * d);
+            }
+          }
+          g.stroke();
+          // Leaves along the foot, right down to the hit line
+          for (const [x, turn] of [[9, 0.25], [55, -0.25], [20, -0.1], [44, 0.15], [32, 0]]) leaf(x, -19, 9.5, turn);
+          g.restore();
+        }
+
+        /** A crooked bare tree of height ht: y 0 is its tip, widening to PINE_HW at the ground. */
+        function paintCrookedTree(g, ht) {
+          const hw = (y) => (PINE_HW * y) / ht;
+          const size = clamp(ht / 150, 0.6, 1.35);
+          // The trunk wanders but stays well inside the hit box
+          const mid = (y) => Math.sin((y / ht) * 9 + 0.6) * hw(y) * 0.2;
+          const half = (y) => 1 + hw(y) * (0.3 + 0.34 * Math.max(0, (y / ht - 0.72) / 0.28) ** 2);
+          const trunk = (grow) => {
+            g.beginPath();
+            g.moveTo(0, 0);
+            for (let y = 6; y <= ht; y += 4) g.lineTo(mid(y) + half(y) + grow, y);
+            g.lineTo(PINE_HW - 2, ht + 2);
+            g.lineTo(2 - PINE_HW, ht + 2);
+            for (let y = ht; y >= 6; y -= 4) g.lineTo(mid(y) - half(y) - grow, y);
+            g.closePath();
+          };
+          // Boughs, each reaching the side of the hit box: [side, height of its tip]
+          const boughs = [];
+          for (let y = Math.max(20, ht * 0.17), side = 1; y < ht * 0.8; y += clamp(ht * 0.082, 13, 24), side = -side) boughs.push([side, y]);
+          const limbs = (grow) => {
+            for (const [side, y] of boughs) {
+              const tx = side * (hw(y) - 1.5);
+              const from = Math.min(ht * 0.9, y + 12 + hw(y) * 0.8);
+              g.lineWidth = Math.max(2, hw(from) * 0.17) + grow;
+              g.beginPath();
+              g.moveTo(mid(from), from);
+              g.quadraticCurveTo(tx * 1.02, from - 3, tx, y);
+              g.stroke();
+              if (hw(y) < 9) continue;
+              // Twigs
+              g.lineWidth = Math.max(1.4, hw(from) * 0.08) + grow;
+              const by = (from + y) / 2;
+              g.beginPath();
+              g.moveTo(tx * 0.84, by + 2);
+              g.quadraticCurveTo(tx * 0.5, by - 6, tx * 0.52, y - 5);
+              g.stroke();
+            }
+          };
+          g.lineCap = 'round';
+          g.lineJoin = 'round';
+          // A pale moonlit edge first, so the tree stands out from the hills
+          g.strokeStyle = '#ffd9a8';
+          limbs(2.6);
+          g.fillStyle = '#ffd9a8';
+          trunk(1.3);
+          g.fill();
+          g.strokeStyle = '#6b3d33';
+          limbs(0);
+          const bark = g.createLinearGradient(-PINE_HW * 0.6, 0, PINE_HW * 0.6, 0);
+          bark.addColorStop(0, '#3d1d2b');
+          bark.addColorStop(0.55, '#7d4a36');
+          bark.addColorStop(1, '#b87a48');
+          g.fillStyle = bark;
+          trunk(0);
+          g.fill();
+          g.save();
+          g.clip();
+          // Grain
+          g.strokeStyle = 'rgba(45,14,20,0.5)';
+          g.lineWidth = 1.3;
+          for (const k of [-0.55, -0.1, 0.4]) {
+            g.beginPath();
+            for (let y = ht * 0.2; y <= ht; y += 5) g.lineTo(mid(y) + half(y) * k + Math.sin(y * 0.11 + k * 9) * 1.2, y);
+            g.stroke();
+          }
+          // Roots
+          g.strokeStyle = '#35151f';
+          g.lineWidth = 2;
+          for (const k of [-1, -0.4, 0.45, 1]) {
+            g.beginPath();
+            g.moveTo(k * 12, ht - 18 * size);
+            g.quadraticCurveTo(k * 16, ht - 6, k * 34, ht + 2);
+            g.stroke();
+          }
+          g.restore();
+          // A sleepy, friendly face
+          const fy = ht - 27 * size - 5;
+          const fx = mid(fy);
+          const s = half(fy) * 0.085;
+          paintGlow(g, fx, fy, 15 * s + 6, '255,190,60', 0.55);
+          g.fillStyle = '#ffe27a';
+          for (const d of [-1, 1]) {
+            g.beginPath();
+            g.ellipse(fx + d * 4.4 * s, fy - 2 * s, 2.5 * s, 3.3 * s, d * 0.25, 0, 6.29);
+            g.fill();
+          }
+          g.beginPath();
+          g.moveTo(fx - 5.6 * s, fy + 4.2 * s);
+          g.quadraticCurveTo(fx, fy + 7 * s, fx + 5.6 * s, fy + 4.2 * s);
+          g.quadraticCurveTo(fx, fy + 13 * s, fx - 5.6 * s, fy + 4.2 * s);
+          g.fill();
+          g.fillStyle = '#35151f';
+          for (const d of [-1, 1]) {
+            g.beginPath();
+            g.arc(fx + d * 4.1 * s, fy - 1.4 * s, 1.2 * s, 0, 6.29);
+            g.fill();
+          }
+          // The last few leaves, and toadstools at the foot
+          boughs.forEach(([side, y], i) => {
+            if (i % 2 === 0 && hw(y) > 8) paintMapleLeaf(g, side * (hw(y) - 5), y + 5, 3.6, side * 2.6, i % 4 ? '#ffb02e' : '#ff7a1f');
+          });
+          for (const [x, h] of [[-33, 7], [-27, 5], [32, 6]]) {
+            g.fillStyle = '#fff3d6';
+            g.fillRect(x - 1.1, ht - h, 2.2, h + 1);
+            g.fillStyle = '#ff5b4d';
+            g.beginPath();
+            g.ellipse(x, ht - h, h * 0.66, h * 0.55, 0, Math.PI, 0);
+            g.fill();
+          }
+        }
+
+        /**
+         * A crooked haunted cottage with a bent chimney, cobwebs and jack-o'-lanterns. It fills the
+         * same space as paintHouse, because both share one hit box.
+         */
+        function paintHauntedCottage(g, hue, ok, phase) {
+          const w = 92;
+          const mid = w / 2;
+          const stack = w * 0.68 + 7;
+          const [wall, wallDark, roofLit, roofDark, rgb, pane] = theme.house.looks[hue];
+
+          // Chimney, kinked in the middle. It puffs green magic once the candy has landed
+          if (ok) paintGlow(g, stack, -107, 15, '150,255,90', 1);
+          fillPoly(g, '#6b5480', [stack - 7, -62, stack - 7, -84, stack - 5, -106, stack + 7, -106, stack + 6, -84, stack + 7, -62]);
+          fillPoly(g, '#9a80b3', [stack + 2, -62, stack + 1, -84, stack + 3, -106, stack + 7, -106, stack + 6, -84, stack + 7, -62]);
+          g.fillStyle = 'rgba(40,18,62,0.65)';
+          for (let y = -102, i = 0; y < -64; y += 6, i++) {
+            g.fillRect(stack - 6.5, y, 13, 1.2);
+            g.fillRect(stack + (i % 2 ? -2 : 2), y, 1.2, 6);
+          }
+          g.fillStyle = '#4a3560';
+          roundRect(stack - 9, -111, 18, 6, 2, g);
+          g.fill();
+          g.fillStyle = ok ? '#c8ff8f' : '#1c0b33';
+          g.fillRect(stack - 5.5, -111.5, 11, 2.4);
+
+          // Leaning plank walls
+          const planks = g.createLinearGradient(4, 0, w - 4, 0);
+          planks.addColorStop(0, wallDark);
+          planks.addColorStop(0.5, wall);
+          planks.addColorStop(1, wallDark);
+          fillPoly(g, planks, [2, -60, w - 2, -60, w - 6, 2, 6, 2]);
+          g.strokeStyle = 'rgba(20,8,36,0.45)';
+          g.lineWidth = 1.1;
+          g.beginPath();
+          for (let i = 1; i < 9; i++) {
+            g.moveTo(2 + i * 9.8, -58);
+            g.lineTo(6 + i * 8.9 + (i % 2), 2);
+          }
+          g.stroke();
+          const eaves = g.createLinearGradient(0, -58, 0, -36);
+          eaves.addColorStop(0, 'rgba(16,5,32,0.65)');
+          eaves.addColorStop(1, 'rgba(16,5,32,0)');
+          fillPoly(g, eaves, [2, -58, w - 2, -58, w - 4, -36, 4, -36]);
+
+          // Sagging shingle roof, its point bent over
+          const roof = () => {
+            g.beginPath();
+            g.moveTo(-5, -53);
+            g.quadraticCurveTo(22, -68, mid - 5, -95);
+            g.quadraticCurveTo(mid + 2, -101, mid + 9, -95);
+            g.quadraticCurveTo(mid + 4, -92, mid + 7, -87);
+            g.quadraticCurveTo(70, -66, w + 5, -53);
+            g.quadraticCurveTo(mid, -60, -5, -53);
+            g.closePath();
+          };
+          const tiles = g.createLinearGradient(0, 0, w, 0);
+          tiles.addColorStop(0, roofDark);
+          tiles.addColorStop(1, roofLit);
+          g.fillStyle = tiles;
+          roof();
+          g.fill();
+          g.save();
+          g.clip();
+          g.strokeStyle = 'rgba(18,6,34,0.5)';
+          g.lineWidth = 1.3;
+          g.beginPath();
+          for (let row = 0; row < 7; row++) {
+            for (let x = (row % 2) * 5 - 6; x < w + 6; x += 10) {
+              g.moveTo(x + 10, -55 - row * 6.5);
+              g.arc(x + 5, -55 - row * 6.5, 5, 0, Math.PI);
+            }
+          }
+          g.stroke();
+          g.restore();
+          g.strokeStyle = roofLit;
+          g.lineWidth = 2;
+          g.lineJoin = 'round';
+          roof();
+          g.stroke();
+
+          // Round attic window with a pair of eyes, which close on the other beat
+          paintGlow(g, mid + 1, -73, 13, rgb, 0.8);
+          g.fillStyle = '#1c0b33';
+          g.beginPath();
+          g.arc(mid + 1, -73, 6.4, 0, 6.29);
+          g.fill();
+          g.fillStyle = pane;
+          const wide = ok || phase ? 1.9 : 0.5;
+          g.beginPath();
+          g.ellipse(mid - 1.6, -73, 1.6, wide, 0, 0, 6.29);
+          g.ellipse(mid + 3.6, -73, 1.6, wide, 0, 0, 6.29);
+          g.fill();
+
+          // Crooked windows
+          for (const [x, lean] of [
+            [20, -0.1],
+            [w - 20, 0.1],
+          ]) {
+            paintGlow(g, x, -36, 21, rgb, ok ? 1 : 0.6);
+            g.save();
+            g.translate(x, -36);
+            g.rotate(lean);
+            g.fillStyle = '#25103f';
+            g.beginPath();
+            g.moveTo(-8.5, 9.5);
+            g.lineTo(-8.5, -4);
+            g.quadraticCurveTo(-6, -11, 0, -13);
+            g.quadraticCurveTo(6, -11, 8.5, -4);
+            g.lineTo(8.5, 9.5);
+            g.fill();
+            g.fillStyle = ok ? '#fffbd0' : pane;
+            g.beginPath();
+            g.moveTo(-6.3, 7.3);
+            g.lineTo(-6.3, -3.5);
+            g.quadraticCurveTo(-4, -8.6, 0, -10.2);
+            g.quadraticCurveTo(4, -8.6, 6.3, -3.5);
+            g.lineTo(6.3, 7.3);
+            g.fill();
+            g.fillStyle = '#25103f';
+            g.fillRect(-0.8, -10, 1.6, 18);
+            g.fillRect(-6.3, -2, 12.6, 1.5);
+            g.restore();
+          }
+
+          // Arched door, ajar and bright once the candy is in
+          g.fillStyle = '#25103f';
+          g.beginPath();
+          g.moveTo(mid - 11, 3);
+          g.lineTo(mid - 11, -24);
+          g.quadraticCurveTo(mid - 8, -37, mid + 1, -39);
+          g.quadraticCurveTo(mid + 9, -36, mid + 11, -24);
+          g.lineTo(mid + 11, 3);
+          g.fill();
+          g.fillStyle = ok ? '#ffe48a' : '#7a3f1d';
+          g.beginPath();
+          g.moveTo(mid - 8.5, 3);
+          g.lineTo(mid - 8.5, -23);
+          g.quadraticCurveTo(mid - 6, -34, mid + 1, -36);
+          g.quadraticCurveTo(mid + 7, -33, mid + 8.5, -23);
+          g.lineTo(mid + 8.5, 3);
+          g.fill();
+          if (ok) {
+            fillPoly(g, '#7a3f1d', [mid - 8.5, 3, mid - 8.5, -23, mid - 5, -32, mid - 3, -28, mid - 3, 5]);
+          } else {
+            g.fillStyle = 'rgba(30,10,20,0.5)';
+            for (const dx of [-3.5, 2]) g.fillRect(mid + dx, -33, 1.1, 36);
+            g.fillStyle = '#ffc64d';
+            g.beginPath();
+            g.arc(mid + 5, -14, 1.5, 0, 6.29);
+            g.fill();
+          }
+
+          // Cobwebs in the corners under the eaves
+          g.strokeStyle = 'rgba(245,238,255,0.85)';
+          g.lineWidth = 0.9;
+          for (const [x, d] of [
+            [3, 1],
+            [w - 3, -1],
+          ]) {
+            g.beginPath();
+            for (const a of [0.05, 0.55, 1.05, 1.5]) {
+              g.moveTo(x, -56);
+              g.lineTo(x + d * Math.cos(a) * 17, -56 + Math.sin(a) * 17);
+            }
+            for (const reach of [6, 11, 15.5]) {
+              for (const [a, b] of [[0.05, 0.55], [0.55, 1.05], [1.05, 1.5]]) {
+                g.moveTo(x + d * Math.cos(a) * reach, -56 + Math.sin(a) * reach);
+                g.quadraticCurveTo(x + d * Math.cos((a + b) / 2) * reach * 0.8, -56 + Math.sin((a + b) / 2) * reach * 0.8, x + d * Math.cos(b) * reach, -56 + Math.sin(b) * reach);
+              }
+            }
+            g.stroke();
+          }
+
+          // Jack-o'-lanterns by the walls, taking turns to flicker
+          paintPumpkin(g, 5, 3, 7.5, ok || phase === 0);
+          paintPumpkin(g, w - 6, 3, 8.5, ok || phase === 1);
+          if (ok) {
+            // A heap of candy on the step
+            [['#ff5cc0', -5], ['#7cf04f', 0], ['#ffb020', 5], ['#c084fc', -2.5], ['#4be1ff', 2.5]].forEach(([color, dx], i) => {
+              g.fillStyle = color;
+              g.beginPath();
+              g.arc(mid + dx, i < 3 ? 0 : -4, 2.8, 0, 6.29);
+              g.fill();
+            });
+          }
+        }
+
+        /** A trick-or-treater in costume, feet at (0, 0), with a candy bucket. cheer: both arms are up. */
+        function paintTricker(g, p, tilt, cheer) {
+          g.scale(p.size, p.size);
+          const ghost = p.kind === 'ghost';
+          const arm = (side, up) => {
+            g.save();
+            g.translate(side * 5.2, -17);
+            g.rotate(up ? side * (0.45 + tilt) : side * 2.75);
+            g.fillStyle = p.coat;
+            roundRect(-2, -10.5, 4, 11.5, 2, g);
+            g.fill();
+            g.fillStyle = ghost ? p.coat : p.skin;
+            g.beginPath();
+            g.arc(0, -11, 2.3, 0, 6.29);
+            g.fill();
+            if (side < 0 && !up) {
+              // Pumpkin bucket in the lower hand, kept upright
+              g.translate(0, -11);
+              g.rotate(2.75);
+              g.fillStyle = '#ff8a1f';
+              g.beginPath();
+              g.ellipse(0, 4, 3.8, 3.3, 0, 0, 6.29);
+              g.fill();
+              g.fillStyle = '#3b1400';
+              g.fillRect(-2, 2.6, 1.3, 1.3);
+              g.fillRect(0.7, 2.6, 1.3, 1.3);
+              g.fillRect(-1.8, 5, 3.6, 1);
+            }
+            g.restore();
+          };
+          const face = (y) => {
+            g.fillStyle = '#1e1b18';
+            g.fillRect(-2.4, y - 1, 1.3, 1.6);
+            g.fillRect(1.1, y - 1, 1.3, 1.6);
+            g.strokeStyle = '#1e1b18';
+            g.lineWidth = 0.9;
+            g.beginPath();
+            g.arc(0, y + 0.8, 2.1, 0.4, 2.74);
+            g.stroke();
+          };
+          g.fillStyle = '#25103f'; // shoes
+          roundRect(-5, -4, 4.4, 5, 1.5, g);
+          g.fill();
+          roundRect(0.6, -4, 4.4, 5, 1.5, g);
+          g.fill();
+          if (ghost) {
+            // One bedsheet, with holes for the eyes
+            arm(-1, cheer);
+            arm(1, true);
+            g.fillStyle = p.coat;
+            g.beginPath();
+            g.moveTo(-7.5, -2);
+            g.lineTo(-6, -22);
+            g.bezierCurveTo(-6, -31, 6, -31, 6, -22);
+            g.lineTo(7.5, -2);
+            g.quadraticCurveTo(5, -5, 2.6, -2);
+            g.quadraticCurveTo(0, -5, -2.6, -2);
+            g.quadraticCurveTo(-5, -5, -7.5, -2);
+            g.fill();
+            g.fillStyle = '#25103f';
+            g.beginPath();
+            g.ellipse(-2.2, -22, 1.3, 1.9, 0, 0, 6.29);
+            g.ellipse(2.2, -22, 1.3, 1.9, 0, 0, 6.29);
+            g.ellipse(0, -18, 1.3, 1.6, 0, 0, 6.29);
+            g.fill();
+            return;
+          }
+          if (p.kind === 'vampire') fillPoly(g, '#e11d48', [-5, -20, 5, -20, 9.5, -3, -9.5, -3]); // cape
+          arm(-1, cheer);
+          g.fillStyle = p.coat;
+          if (p.kind === 'pumpkin') {
+            g.beginPath();
+            g.ellipse(0, -11, 8.8, 8, 0, 0, 6.29);
+            g.fill();
+            g.fillStyle = '#3b1400';
+            fillPoly(g, '#3b1400', [-5, -12, -3.2, -15.5, -1.4, -12]);
+            fillPoly(g, '#3b1400', [5, -12, 3.2, -15.5, 1.4, -12]);
+            fillPoly(g, '#3b1400', [-5, -9.5, 5, -9.5, 2.4, -6.2, -2.4, -6.2]);
+          } else {
+            roundRect(-6, -19, 12, 16, 4, g);
+            g.fill();
+            if (p.kind === 'skeleton') {
+              // Ribs
+              g.fillStyle = '#f8fafc';
+              g.fillRect(-0.8, -17.5, 1.6, 12);
+              for (const y of [-16, -13, -10]) g.fillRect(-3.8, y, 7.6, 1.4);
+            } else {
+              fillPoly(g, '#ffffff', [-2.6, -19, 2.6, -19, 0, -11]);
+              fillPoly(g, '#e11d48', [-2.4, -18.5, 2.4, -18.5, 1.6, -16, -1.6, -16]);
+            }
+          }
+          arm(1, true);
+          g.fillStyle = p.hair;
+          g.beginPath();
+          g.arc(0, -24.2, 5.4, 0, 6.29);
+          g.fill();
+          g.fillStyle = p.kind === 'skeleton' ? '#f8fafc' : p.skin;
+          g.beginPath();
+          g.arc(0, -23, 4.7, 0, 6.29);
+          g.fill();
+          if (p.kind === 'vampire') {
+            fillPoly(g, p.hair, [-5, -26, 0, -23.4, 5, -26, 3, -29, -3, -29]); // widow's peak
+            face(-23);
+            fillPoly(g, '#ffffff', [-1.6, -20.6, -0.6, -20.6, -1.1, -18.9]);
+            fillPoly(g, '#ffffff', [1.6, -20.6, 0.6, -20.6, 1.1, -18.9]);
+          } else if (p.kind === 'pumpkin') {
+            face(-23);
+            g.fillStyle = '#4d9a1e';
+            g.beginPath();
+            g.arc(0, -25.5, 5.2, Math.PI, 0);
+            g.fill();
+            fillPoly(g, '#4d9a1e', [-1, -30, 0.6, -34, 2.6, -33.2, 1.4, -30]);
+          } else {
+            // Painted skull
+            g.fillStyle = '#1e1b18';
+            g.beginPath();
+            g.arc(-1.9, -23.4, 1.5, 0, 6.29);
+            g.arc(1.9, -23.4, 1.5, 0, 6.29);
+            g.fill();
+            g.fillRect(-2.6, -20.6, 5.2, 0.8);
+            for (const x of [-1.8, -0.4, 1]) g.fillRect(x, -21.4, 0.8, 2.4);
+          }
+        }
+
+        /** Bat, about as long as its hit circle (radius 15) is wide. Its wings are drawn live. */
+        function paintBat(g) {
+          paintGlow(g, 0, 0, 23, '255,120,220', 0.4);
+          for (const [grow, color] of [
+            [1.5, '#ffd0f3'],
+            [0, '#5b2a8c'],
+          ]) {
+            g.fillStyle = color;
+            g.beginPath();
+            g.ellipse(0, 1.5, 8 + grow, 9 + grow, 0, 0, 6.29);
+            g.fill();
+            for (const d of [-1, 1]) fillPoly(g, color, [d * (1.5 - grow), -6, d * (6 + grow * 0.6), -14 - grow * 1.4, d * (8 + grow), -3]);
+          }
+          g.fillStyle = '#9a5fd0'; // furry chest
+          g.beginPath();
+          g.ellipse(-0.6, 6, 4.6, 4, 0, 0, 6.29);
+          g.fill();
+          fillPoly(g, '#ff9ddf', [3.2, -7, 5.4, -11, 6.4, -5.5]);
+          fillPoly(g, '#ff9ddf', [-3.2, -7, -5.4, -11, -6.4, -5.5]);
+          for (const d of [-1, 1]) {
+            g.fillStyle = '#fff27a';
+            g.beginPath();
+            g.arc(d * 3.3 - 0.8, -1.5, 2.9, 0, 6.29);
+            g.fill();
+            g.fillStyle = '#1c0b33';
+            g.beginPath();
+            g.arc(d * 3.3 - 1.6, -1.2, 1.4, 0, 6.29);
+            g.fill();
+          }
+          g.fillStyle = '#1c0b33';
+          g.fillRect(-4, 2.6, 6.4, 1.1);
+          fillPoly(g, '#ffffff', [-3.6, 3.6, -1.8, 3.6, -2.7, 6.2]);
+          fillPoly(g, '#ffffff', [2, 3.6, 0.2, 3.6, 1.1, 6.2]);
+        }
+
+        /** The bat's two scalloped wings. */
+        function drawBatWings(sx, y) {
+          const beat = Math.sin(idle * 0.28 + sx * 0.004);
+          ctx.lineJoin = 'round';
+          ctx.fillStyle = '#7d3fb8';
+          ctx.strokeStyle = '#ffd0f3';
+          ctx.lineWidth = 1.4;
+          for (const d of [-1, 1]) {
+            const tip = y - 4 - beat * 9;
+            ctx.beginPath();
+            ctx.moveTo(sx + d * 6.5, y - 3);
+            ctx.quadraticCurveTo(sx + d * 12, tip - 7, sx + d * 21, tip);
+            ctx.quadraticCurveTo(sx + d * 17, tip + 3, sx + d * 16.5, tip * 0.5 + y * 0.5 + 6);
+            ctx.quadraticCurveTo(sx + d * 13, y + 1, sx + d * 11, y + 7);
+            ctx.quadraticCurveTo(sx + d * 9, y + 3, sx + d * 6.5, y + 5);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+        }
+
+        /** A flying jack-o'-lantern, grinning, with its flame streaming behind. Its wings are drawn live. */
+        function paintFlyingPumpkin(g) {
+          const tail = g.createLinearGradient(0, 0, 44, 0);
+          tail.addColorStop(0, 'rgba(255,170,40,0.9)');
+          tail.addColorStop(0.5, 'rgba(168,240,80,0.5)');
+          tail.addColorStop(1, 'rgba(150,80,255,0)');
+          g.fillStyle = tail;
+          g.beginPath();
+          g.moveTo(0, -10);
+          g.quadraticCurveTo(22, -8, 44, -1);
+          g.quadraticCurveTo(22, 9, 0, 10);
+          g.fill();
+          g.fillStyle = '#fff0b8';
+          g.beginPath();
+          g.ellipse(0, 0, 13.6, 12, 0, 0, 6.29);
+          g.fill();
+          paintPumpkin(g, 0, 9.8, 12.4, true);
+        }
+
+        /** Little green wings that carry the pumpkin. */
+        function drawPumpkinWings(sx, y) {
+          const beat = Math.sin(idle * 0.4 + sx * 0.01) * 5;
+          ctx.lineJoin = 'round';
+          ctx.fillStyle = '#8bdc3f';
+          ctx.strokeStyle = '#f4ffdc';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(sx + 5, y - 4);
+          ctx.quadraticCurveTo(sx + 8, y - 13 - beat, sx + 20, y - 11 - beat);
+          ctx.quadraticCurveTo(sx + 16, y - 8 - beat * 0.6, sx + 17, y - 4 - beat * 0.4);
+          ctx.quadraticCurveTo(sx + 12, y - 4, sx + 7, y + 1);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        /** A broomstick along the x axis, from its brush at x0 to the end of its handle at x1. */
+        function paintBroom(x0, x1, y, size) {
+          ctx.lineCap = 'round';
+          for (const [grow, color] of [
+            [1.6, '#ffe2b0'],
+            [0, '#a85f24'],
+          ]) {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = size * 0.36 + grow;
+            ctx.beginPath();
+            ctx.moveTo(x0 + size * 2, y);
+            ctx.lineTo(x1, y - size * 0.15);
+            ctx.stroke();
+          }
+          const sweep = Math.sin(idle * 0.3) * size * 0.14;
+          ctx.fillStyle = '#ffc64d';
+          ctx.beginPath();
+          ctx.moveTo(x0 + size * 2.3, y - size * 0.3);
+          ctx.quadraticCurveTo(x0 + size, y - size * 1.05, x0, y - size * 0.75 + sweep);
+          ctx.lineTo(x0 + size * 0.35, y - size * 0.3);
+          ctx.lineTo(x0 - size * 0.25, y + sweep);
+          ctx.lineTo(x0 + size * 0.35, y + size * 0.3);
+          ctx.lineTo(x0, y + size * 0.75 + sweep);
+          ctx.quadraticCurveTo(x0 + size, y + size * 1.05, x0 + size * 2.3, y + size * 0.3);
+          ctx.fill();
+          ctx.strokeStyle = '#b8741a';
+          ctx.lineWidth = Math.max(0.8, size * 0.14);
+          ctx.beginPath();
+          for (const d of [-0.4, 0, 0.4]) {
+            ctx.moveTo(x0 + size * 1.9, y + d * size * 0.5);
+            ctx.lineTo(x0 + size * 0.5, y + d * size * 1.3 + sweep);
+          }
+          ctx.stroke();
+          ctx.fillStyle = '#9333ea';
+          ctx.fillRect(x0 + size * 1.95, y - size * 0.48, size * 0.5, size * 0.96);
+        }
+
+        /** The witch on her broom, facing right. */
+        function paintWitch() {
+          const sway = Math.sin(idle * 0.16);
+          // Cape and hair streaming behind
+          ctx.fillStyle = '#d8b4fe';
+          ctx.beginPath();
+          ctx.moveTo(2, -10.5);
+          ctx.quadraticCurveTo(-11, -12, -22.5, -5.5 + sway * 2.5);
+          ctx.quadraticCurveTo(-17, -1, -18.5, 4.5 + sway * 2);
+          ctx.quadraticCurveTo(-9, 3, 0, 7);
+          ctx.fill();
+          ctx.fillStyle = '#9333ea';
+          ctx.beginPath();
+          ctx.moveTo(2, -9.5);
+          ctx.quadraticCurveTo(-10, -10.5, -20.5, -5 + sway * 2.5);
+          ctx.quadraticCurveTo(-15.5, -1, -16.8, 3 + sway * 2);
+          ctx.quadraticCurveTo(-8, 1.8, 0, 6);
+          ctx.fill();
+          paintBroom(-26, 25, 9, 7);
+          // Dress, leg in a striped stocking, and a pointed boot
+          ctx.fillStyle = '#5b21b6';
+          ctx.beginPath();
+          ctx.moveTo(-2, -9);
+          ctx.lineTo(5, -9);
+          ctx.quadraticCurveTo(8, 1, 11, 6);
+          ctx.quadraticCurveTo(2, 11, -8, 7.5);
+          ctx.quadraticCurveTo(-5, -1, -2, -9);
+          ctx.fill();
+          ctx.lineCap = 'butt';
+          ctx.lineWidth = 3.4;
+          for (let i = 0; i < 4; i++) {
+            ctx.strokeStyle = i % 2 ? '#ffffff' : '#84cc16';
+            ctx.beginPath();
+            ctx.moveTo(6 - i * 0.6, 7 + i * 2);
+            ctx.lineTo(5.4 - i * 0.6, 9 + i * 2);
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#e879f9';
+          ctx.beginPath();
+          ctx.moveTo(1.4, 14);
+          ctx.lineTo(5.6, 14);
+          ctx.quadraticCurveTo(7, 15.6, 11, 15);
+          ctx.quadraticCurveTo(10, 18, 6, 18);
+          ctx.lineTo(1.6, 18);
+          ctx.fill();
+          // Arm reaching for the handle
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = '#7c3aed';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(3, -5);
+          ctx.quadraticCurveTo(7, 2, 12, 5.5);
+          ctx.stroke();
+          ctx.fillStyle = '#ffd9b8';
+          ctx.beginPath();
+          ctx.arc(13.3, 6.8, 2.3, 0, 6.29);
+          ctx.fill();
+          // Hair, then her face
+          ctx.fillStyle = '#ff8a2b';
+          ctx.beginPath();
+          ctx.moveTo(5, -18);
+          ctx.quadraticCurveTo(-5, -20, -10, -11 + sway * 1.5);
+          ctx.quadraticCurveTo(-7, -11.5, -8, -7 + sway);
+          ctx.quadraticCurveTo(-1, -6.5, 4, -9);
+          ctx.fill();
+          ctx.fillStyle = '#ffd9b8';
+          ctx.beginPath();
+          ctx.arc(5, -13.5, 5.6, 0, 6.29);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(10.7, -12.6, 1.9, 1.3, 0.2, 0, 6.29);
+          ctx.fill();
+          ctx.fillStyle = '#25103f';
+          ctx.beginPath();
+          ctx.ellipse(7.2, -14.6, 0.95, 1.4, 0, 0, 6.29);
+          ctx.fill();
+          ctx.strokeStyle = '#9f1239';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.arc(6.8, -12, 2.5, 0.3, 1.9);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(244,63,94,0.4)';
+          ctx.beginPath();
+          ctx.arc(4, -11.7, 1.5, 0, 6.29);
+          ctx.fill();
+          // Hat: a lilac edge, then the felt, its point flopping back
+          for (const [grow, color] of [
+            [1.2, '#d8b4fe'],
+            [0, '#3b1670'],
+          ]) {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.ellipse(4, -17.8, 11.5 + grow, 2.5 + grow, -0.1, 0, 6.29);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(-2.6 - grow, -17.5);
+            ctx.quadraticCurveTo(-1, -27, -8 - grow, -32 - grow + sway * 1.2);
+            ctx.quadraticCurveTo(5 + grow, -32 - grow, 10.4 + grow, -18.5);
+            ctx.fill();
+          }
+          fillPoly(ctx, '#84cc16', [-2.3, -18.3, -1.7, -21.4, 9.5, -22.2, 10.4, -19]);
+          ctx.fillStyle = '#ffd83d';
+          ctx.fillRect(4, -22.6, 4, 3.9);
+          ctx.fillStyle = '#3b1670';
+          ctx.fillRect(5.2, -21.5, 1.6, 1.7);
+        }
+
+        /** A black cat riding its own little broom, centred on (x, y). `phase` also picks its eyes and scarf. */
+        function paintBroomCat(x, y, phase, alpha, tilt) {
+          const beat = Math.sin(idle * 0.15 + phase);
+          const [eyes, scarf] = [
+            ['#b6ff4a', '#a855f7'],
+            ['#ffe14d', '#f97316'],
+            ['#7df3ff', '#ec4899'],
+          ][Math.round(phase / 1.7) % 3];
+          ctx.save();
+          ctx.translate(x, y + beat * 1.3);
+          ctx.rotate(tilt * 0.8);
+          ctx.globalAlpha = alpha;
+          paintBroom(-16, 15, 8, 4.4);
+          // Painted twice: a lilac edge that shows against the night, then the black fur
+          for (const [grow, color] of [
+            [1.3, '#e0c3ff'],
+            [0, '#1d1230'],
+          ]) {
+            ctx.strokeStyle = color;
+            ctx.lineCap = 'round';
+            ctx.lineWidth = 2.6 + grow * 2;
+            ctx.beginPath();
+            ctx.moveTo(-6, 3);
+            ctx.bezierCurveTo(-14, 2, -9, -8 + beat * 2, -14, -10 + beat * 2);
+            ctx.stroke();
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.ellipse(-1.5, 2, 6.6 + grow, 5.2 + grow, -0.35, 0, 6.29);
+            ctx.fill();
+            ctx.lineWidth = 2.6 + grow * 2;
+            ctx.beginPath();
+            ctx.moveTo(3, 3);
+            ctx.lineTo(6.5, 6.5);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.ellipse(5, -5, 6 + grow, 5.2 + grow, 0, 0, 6.29);
+            ctx.fill();
+            for (const d of [-1, 1]) fillPoly(ctx, color, [5 + d * (0.8 - grow * 0.5), -9, 5 + d * (4.6 + grow * 0.5), -14 - grow * 1.3, 5 + d * (6 + grow), -6]);
+          }
+          ctx.fillStyle = scarf;
+          ctx.beginPath();
+          ctx.ellipse(2.8, 0, 4.4, 1.7, 0.15, 0, 6.29);
+          ctx.fill();
+          fillPoly(ctx, scarf, [-0.6, -1, -8, -2.6 + beat, -7, 1 + beat, -0.5, 1]);
+          const blink = (idle + Math.round(phase * 40)) % 190 < 7 ? 0.4 : 2.1;
+          ctx.fillStyle = eyes;
+          ctx.beginPath();
+          ctx.ellipse(3.4, -5.6, 1.7, blink, 0, 0, 6.29);
+          ctx.ellipse(7.9, -5.6, 1.7, blink, 0, 0, 6.29);
+          ctx.fill();
+          ctx.fillStyle = '#1d1230';
+          ctx.fillRect(3.3, -5.6 - blink * 0.7, 0.9, blink * 1.4);
+          ctx.fillRect(7.8, -5.6 - blink * 0.7, 0.9, blink * 1.4);
+          fillPoly(ctx, '#ff9ddf', [5, -3, 6.6, -3, 5.8, -1.9]);
+          ctx.restore();
+        }
+
+        /** A wake of green and purple magic from the witch's broom back through her cats. */
+        function paintMagicWake(hx, hy, pts) {
+          const line = [[hx - 4, hy], ...pts];
+          for (const [color, d] of [
+            ['rgba(168,85,247,0.75)', 1],
+            ['rgba(163,230,53,0.75)', -1],
+          ]) {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            for (let i = 1; i < line.length; i++) {
+              const [x0, y0] = line[i - 1];
+              const [x1, y1] = line[i];
+              for (let t = 0; t <= 1; t += 0.125) ctx.lineTo(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + 5 + Math.sin((i + t) * 6.2832 + idle * 0.12) * 3.4 * d);
+            }
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#fff7c2';
+          for (let i = 1; i < line.length; i++) {
+            const t = (idle * 0.02 + i * 0.37) % 1;
+            starPath(ctx, line[i - 1][0] + (line[i][0] - line[i - 1][0]) * t, line[i - 1][1] + (line[i][1] - line[i - 1][1]) * t + 5, 3.4, idle * 0.05 + i);
+            ctx.fill();
+          }
+        }
+
+        /** A golden crescent moon charm with a tiny star, leaning by `swing` radians. */
+        function paintMoonCharm(x, y, swing, alpha, dull) {
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.translate(x, y);
+          ctx.rotate(swing - 0.25);
+          const crescent = () => {
+            ctx.beginPath();
+            ctx.arc(0, 0, 12, 0.75, 5.53);
+            ctx.arc(5.2, 0, 8.9, 5.0, 1.28, true);
+            ctx.closePath();
+          };
+          ctx.lineJoin = 'round';
+          crescent();
+          ctx.strokeStyle = dull ? '#475569' : '#fffbe0';
+          ctx.lineWidth = 3.6;
+          ctx.stroke();
+          const gold = ctx.createLinearGradient(-12, -10, 6, 10);
+          gold.addColorStop(0, dull ? '#cbd5e1' : '#ffe875');
+          gold.addColorStop(1, dull ? '#64748b' : '#f59e0b');
+          ctx.fillStyle = gold;
+          ctx.fill();
+          starPath(ctx, 6, 0, 5.4, 0.2);
+          ctx.fillStyle = dull ? '#94a3b8' : '#ffd83d';
+          ctx.fill();
+          ctx.restore();
+        }
+
+        /** Magic pickup: a piece of candy corn. */
+        function paintCandyCorn(x, y) {
+          const body = (grow) => {
+            ctx.beginPath();
+            ctx.moveTo(x - 3 - grow, y - 13);
+            ctx.quadraticCurveTo(x, y - 18 - grow, x + 3 + grow, y - 13);
+            ctx.lineTo(x + 11.5 + grow, y + 8);
+            ctx.quadraticCurveTo(x + 12 + grow, y + 14 + grow, x + 6, y + 14 + grow);
+            ctx.lineTo(x - 6, y + 14 + grow);
+            ctx.quadraticCurveTo(x - 12 - grow, y + 14 + grow, x - 11.5 - grow, y + 8);
+            ctx.closePath();
+          };
+          ctx.fillStyle = '#5b1f6e';
+          body(2);
+          ctx.fill();
+          ctx.save();
+          body(0);
+          ctx.clip();
+          ctx.fillStyle = '#fffdf0';
+          ctx.fillRect(x - 15, y - 18, 30, 34);
+          ctx.fillStyle = '#ff8a1f';
+          ctx.fillRect(x - 15, y - 6, 30, 22);
+          ctx.fillStyle = '#ffd52e';
+          ctx.fillRect(x - 15, y + 5, 30, 12);
+          ctx.fillStyle = 'rgba(255,255,255,0.55)';
+          fillPoly(ctx, 'rgba(255,255,255,0.55)', [x - 1.5, y - 13, x + 0.5, y - 13, x - 4.5, y + 11, x - 7.5, y + 11]);
+          ctx.restore();
+        }
+
+        /** A corked potion, bubbling. */
+        function paintPotion(x, y, color, glass) {
+          ctx.fillStyle = glass;
+          ctx.beginPath();
+          ctx.arc(x, y + 3, 10.6, 0, 6.29);
+          ctx.fill();
+          roundRect(x - 4.4, y - 12, 8.8, 9, 1.5);
+          ctx.fill();
+          ctx.fillStyle = '#a8692e';
+          roundRect(x - 3.4, y - 15.5, 6.8, 5, 1.5);
+          ctx.fill();
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(x, y + 3, 8.8, -0.35, 3.49);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.85)';
+          ctx.beginPath();
+          for (let i = 0; i < 3; i++) {
+            const t = (idle * 0.014 + i * 0.36) % 1;
+            const bx = x + (i - 1) * 4;
+            ctx.moveTo(bx, y + 9 - t * 9);
+            ctx.arc(bx, y + 9 - t * 9, 1 + t * 0.8, 0, 6.29);
+          }
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(x, y + 3, 7.6, 3.5, 4.4);
+          ctx.stroke();
+        }
+
+        /** A falling wrapped sweet. */
+        function paintSweet(x, y, r) {
+          fillPoly(ctx, '#ffb020', [x, y, x - r * 2, y - r * 1.1, x - r * 2, y + r * 1.1]);
+          fillPoly(ctx, '#ffb020', [x, y, x + r * 2, y - r * 1.1, x + r * 2, y + r * 1.1]);
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(x, y, r * 1.15, 0, 6.29);
+          ctx.fill();
+          ctx.fillStyle = '#a855f7';
+          ctx.beginPath();
+          ctx.arc(x, y, r * 1.15, 0.5, 3.64);
+          ctx.fill();
+        }
+
+        /** A friendly ghost, arms out, to keep you safe. */
+        function paintGuardianGhost(x, y) {
+          ctx.fillStyle = '#f5f0ff';
+          ctx.beginPath();
+          ctx.moveTo(x - 8, y + 10);
+          ctx.lineTo(x - 7.5, y - 2);
+          ctx.bezierCurveTo(x - 7.5, y - 15, x + 7.5, y - 15, x + 7.5, y - 2);
+          ctx.lineTo(x + 8, y + 10);
+          ctx.quadraticCurveTo(x + 5.3, y + 6, x + 2.7, y + 10);
+          ctx.quadraticCurveTo(x, y + 6, x - 2.7, y + 10);
+          ctx.quadraticCurveTo(x - 5.3, y + 6, x - 8, y + 10);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(x - 9.5, y, 3.8, 2.2, 0.6, 0, 6.29);
+          ctx.ellipse(x + 9.5, y, 3.8, 2.2, -0.6, 0, 6.29);
+          ctx.fill();
+          ctx.fillStyle = '#3b1670';
+          ctx.beginPath();
+          ctx.ellipse(x - 2.9, y - 4, 1.5, 2.2, 0, 0, 6.29);
+          ctx.ellipse(x + 2.9, y - 4, 1.5, 2.2, 0, 0, 6.29);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(x, y, 2.5, 0, Math.PI);
+          ctx.fill();
+        }
+
+        /** A crystal ball with something swirling inside. */
+        function paintCrystalBall(x, y) {
+          fillPoly(ctx, '#f59e0b', [x - 8, y + 12, x - 5, y + 5, x + 5, y + 5, x + 8, y + 12]);
+          const ball = ctx.createRadialGradient(x - 3, y - 6, 1, x, y - 2, 10);
+          ball.addColorStop(0, '#ffffff');
+          ball.addColorStop(0.4, '#c084fc');
+          ball.addColorStop(1, '#5b21b6');
+          ctx.fillStyle = ball;
+          ctx.beginPath();
+          ctx.arc(x, y - 2.5, 9.5, 0, 6.29);
+          ctx.fill();
+          ctx.strokeStyle = '#d9ff9a';
+          ctx.lineWidth = 1.6;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          for (let i = 0; i <= 20; i++) {
+            const a = i * 0.42 + idle * 0.05;
+            ctx.lineTo(x + Math.cos(a) * i * 0.32, y - 2.5 + Math.sin(a) * i * 0.32);
+          }
+          ctx.stroke();
+        }
+
+        /** A cauldron bubbling over with green brew. */
+        function paintCauldron(x, y) {
+          ctx.fillStyle = '#a3e635';
+          ctx.beginPath();
+          for (const [dx, dy, r, speed] of [[-4, -6, 3.2, 0.12], [1.5, -8, 4, 0.1], [5.5, -5.5, 2.6, 0.15]]) {
+            ctx.moveTo(x + dx, y + dy);
+            ctx.arc(x + dx, y + dy + Math.sin(idle * speed) * 1.2, r, 0, 6.29);
+          }
+          ctx.fill();
+          ctx.fillStyle = '#8b76ad';
+          ctx.beginPath();
+          ctx.ellipse(x, y + 3, 10.5, 8.5, 0, 0, 6.29);
+          ctx.fill();
+          ctx.fillRect(x - 7, y + 9, 3, 4);
+          ctx.fillRect(x + 4, y + 9, 3, 4);
+          ctx.fillStyle = '#c9b6e6';
+          roundRect(x - 11, y - 5, 22, 4, 2);
+          ctx.fill();
+          ctx.fillStyle = '#a3e635';
+          roundRect(x - 6, y - 3, 3.6, 8, 1.8);
+          ctx.fill();
+        }
+
+        /** An autumn leaf tumbling down, or a tiny ember. `v` is its own fall speed: the slow ones are embers. */
+        function leafPath(x, y, r, v) {
+          if (v < 0.7) {
+            ctx.fillStyle = Math.sin(idle * 0.11 + v * 90) > 0 ? '#ffb347' : '#ff7a2b';
+            ctx.arc(x + Math.sin(idle * 0.03 + v * 60) * 7, y, r * 0.95, 0, 6.29);
+            return;
+          }
+          ctx.fillStyle = v < 0.9 ? '#ff8a1f' : v < 1.1 ? '#ffc72e' : '#e8502a';
+          const turn = idle * 0.02 * (v - 0.2) + v * 30;
+          mapleLeaf(ctx, x + Math.sin(idle * 0.018 + v * 40) * 16, y, r * 2.1, turn, 0.35 + 0.65 * Math.abs(Math.cos(turn * 1.7)));
+        }
+
+        /** Halloween: a broomstick. Green and purple magic winds along its handle, away from the brush. */
+        function paintBroomMeter(m) {
+          const fill = (m.end - m.x) * m.share;
+          const tip = m.x + fill;
+          meterLine(m, m.x, m.end);
+          m.outline();
+          // Bare wood, with its grain
+          meterLine(m, m.x, m.end);
+          ctx.lineCap = 'round';
+          ctx.lineWidth = 9;
+          ctx.strokeStyle = m.low ? '#7a3b33' : '#8a5a34';
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(40,16,8,0.45)';
+          for (let at = m.x + 18, i = 0; at < m.end - 10; at += 27, i++) ctx.fillRect(at, m.y - 2 + (i % 3) * 1.8, 15, 1.2);
+          if (fill > 0.5) {
+            const magic = ctx.createLinearGradient(0, m.y - 8, 0, m.y + 8);
+            magic.addColorStop(0, m.alarm ? '#fda4af' : '#d08bff');
+            magic.addColorStop(0.5, m.alarm ? '#fb7185' : '#9333ea');
+            magic.addColorStop(1, m.alarm ? '#9f1239' : '#5b189a');
+            meterLine(m, m.x, tip);
+            ctx.lineWidth = 15;
+            ctx.strokeStyle = magic;
+            ctx.stroke();
+            // A green swirl curling along it, with little stars riding the crests
+            ctx.beginPath();
+            for (let at = 0; at <= fill; at += 3) ctx.lineTo(m.x + at, m.y + Math.sin(at * 0.11 - idle * 0.1) * 4.2);
+            ctx.lineWidth = 3.4;
+            ctx.strokeStyle = m.alarm ? '#fecdd3' : '#a3f03c';
+            ctx.stroke();
+            ctx.fillStyle = '#fff7c2';
+            for (let at = 24 + ((idle * 0.45) % 57); at < fill - 8; at += 57) {
+              starPath(ctx, m.x + at, m.y - Math.sin(at * 0.11 - idle * 0.1) * 3.4, 3.6, idle * 0.03);
+              ctx.fill();
+            }
+            ctx.fillStyle = 'rgba(255,255,255,0.45)';
+            ctx.fillRect(m.x, m.y - 5, fill, 1.8);
+            // Sparks where the magic ends
+            ctx.fillStyle = m.alarm ? '#fff1f2' : '#fff7c2';
+            for (let i = 0; i < 3; i++) {
+              const t = (idle * 0.03 + i / 3) % 1;
+              starPath(ctx, tip + 2 + t * 9, m.y + (i - 1) * 5 * (0.5 + t), 4.2 * (1 - t * 0.6), idle * 0.06 + i);
+              ctx.fill();
+            }
+          }
+          // Brush, bound with cord
+          ctx.fillStyle = '#1e293b';
+          fillPoly(ctx, '#1e293b', [m.x + 5, m.y - 7.5, m.x - 5, m.y - 12, m.x - 22.5, m.y - 13.5, m.x - 20, m.y, m.x - 22.5, m.y + 13.5, m.x - 5, m.y + 12, m.x + 5, m.y + 7.5]);
+          fillPoly(ctx, '#ffc64d', [m.x + 3, m.y - 6, m.x - 6, m.y - 10.3, m.x - 20.5, m.y - 11.5, m.x - 17, m.y - 6, m.x - 20.5, m.y - 3, m.x - 17, m.y, m.x - 20.5, m.y + 3, m.x - 17, m.y + 6, m.x - 20.5, m.y + 11.5, m.x - 6, m.y + 10.3, m.x + 3, m.y + 6]);
+          ctx.strokeStyle = '#b8741a';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          for (const d of [-1, -0.4, 0.4, 1]) {
+            ctx.moveTo(m.x - 2, m.y + d * 4.5);
+            ctx.lineTo(m.x - 15, m.y + d * 8.5);
+          }
+          ctx.stroke();
+          ctx.fillStyle = '#9333ea';
+          ctx.fillRect(m.x - 3.5, m.y - 9.5, 4, 19);
         }
 
         function drawBackground(scroll) {
