@@ -963,6 +963,7 @@
         let musicTimer = null;
         let nextNoteAt = 0;
         let noteIdx = 0;
+        let bandLevel = 0; // how much of the band is playing (see playStep)
 
         /** Create/resume the audio context. Must be called from a user gesture. */
         function wakeAudio() {
@@ -985,8 +986,9 @@
           const want = state === 'play' && save.music;
           if (want && !musicBus && ac) {
             musicBus = ac.createGain();
-            musicBus.gain.value = 0.5;
+            musicBus.gain.value = 0.28; // under the sound effects
             musicBus.connect(ac.destination);
+            band = makeBand(musicBus, theme.tune);
             nextNoteAt = ac.currentTime + 0.05;
             scheduleMusic();
             musicTimer = setInterval(scheduleMusic, 120);
@@ -1000,8 +1002,8 @@
           }
         }
 
-        /** Play one enveloped oscillator note, as a sound effect unless given another bus. */
-        function tone(freq, at, dur, type, vol, slideTo, bus = sfxBus) {
+        /** Play one enveloped oscillator note as a sound effect. */
+        function tone(freq, at, dur, type, vol, slideTo) {
           if (!ac || !freq || quiet) return;
           const o = ac.createOscillator();
           const g = ac.createGain();
@@ -1011,13 +1013,13 @@
           g.gain.setValueAtTime(0.0001, at);
           g.gain.exponentialRampToValueAtTime(vol, at + 0.012);
           g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-          o.connect(g).connect(bus);
+          o.connect(g).connect(sfxBus);
           o.start(at);
           o.stop(at + dur + 0.02);
         }
 
-        /** Short filtered noise burst (crash / snow puff), now and as a sound effect unless told otherwise. */
-        function noise(dur, vol, at = 0, bus = sfxBus) {
+        /** Short filtered noise burst (crash / snow puff). */
+        function noise(dur, vol) {
           if (!ac || quiet) return;
           const buf = ac.createBuffer(1, Math.floor(ac.sampleRate * dur), ac.sampleRate);
           const data = buf.getChannelData(0);
@@ -1026,178 +1028,555 @@
           const g = ac.createGain();
           g.gain.value = vol;
           src.buffer = buf;
-          src.connect(g).connect(bus);
-          src.start(at);
+          src.connect(g).connect(sfxBus);
+          src.start();
         }
 
-        /** One step of a drum pattern: D a deep beat, d a lighter one, c a cymbal, . nothing. */
-        function drum(hit, at) {
-          if (hit === 'D') tone(150, at, 0.3, 'sine', 0.34, 52, musicBus);
-          if (hit === 'd') tone(230, at, 0.14, 'sine', 0.2, 95, musicBus);
-          if (hit === 'c') noise(0.14, 0.05, at, musicBus);
+        /* ---- The band: voices, drums and the scores they play ---- */
+
+        /** Frequency in Hz of a note such as 'C5' or 'Gs4' (s = sharp). */
+        const SEMIS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+        const midiHz = (m) => 440 * 2 ** ((m - 69) / 12);
+        const midiOf = (name) => SEMIS[name[0]] + (name[1] === 's' ? 1 : 0) + 12 * (+name.at(-1) + 1);
+
+        /**
+         * Instruments. osc: [waveform, pitch ratio, level, detune in cents] for each layer.
+         * cut: the low-pass filter's start and end in Hz. a: attack. ring: seconds a struck or
+         * plucked note takes to die away (without it the note holds for its full length, then
+         * takes r to fade). vib: vibrato depth in cents, on longer notes.
+         */
+        const VOICES = {
+          bell: { osc: [['sine', 1, 1, 0], ['sine', 3, 0.22, 0], ['sine', 4.2, 0.08, 0]], a: 0.004, ring: 0.9 },
+          musicbox: { osc: [['triangle', 1, 1.5, 0], ['sine', 4, 0.3, 0]], a: 0.003, ring: 0.9 },
+          flute: { osc: [['triangle', 1, 1, 0], ['sine', 2, 0.18, 0]], a: 0.035, r: 0.12, vib: 14 },
+          brass: { osc: [['sawtooth', 1, 0.55, -6], ['sawtooth', 1, 0.55, 6]], cut: [900, 2800], a: 0.03, r: 0.1, vib: 8 },
+          strings: { osc: [['sawtooth', 1, 0.5, -9], ['sawtooth', 1, 0.5, 9]], cut: [900, 1700], a: 0.16, r: 0.3 },
+          synth: { osc: [['sawtooth', 1, 0.5, -11], ['sawtooth', 1, 0.5, 11], ['square', 0.5, 0.2, 0]], cut: [4800, 2200], a: 0.01, r: 0.12, vib: 10 },
+          fiddle: { osc: [['sawtooth', 1, 0.8, 0], ['triangle', 2, 0.15, 4]], cut: [2200, 3600], a: 0.018, r: 0.06, vib: 16 },
+          accordion: { osc: [['square', 1, 0.4, -8], ['sawtooth', 1, 0.45, 8]], cut: [2000, 2400], a: 0.025, r: 0.06 },
+          clarinet: { osc: [['square', 1, 0.7, 0]], cut: [1100, 1700], a: 0.02, r: 0.07, vib: 8 },
+          theremin: { osc: [['sine', 1, 1, 0], ['triangle', 1, 0.25, 0]], a: 0.07, r: 0.16, vib: 38 },
+          pluck: { osc: [['triangle', 1, 0.8, 0], ['sawtooth', 1, 0.28, 3]], cut: [4200, 700], a: 0.004, ring: 0.42 },
+          zither: { osc: [['sawtooth', 1, 1.5, 0], ['triangle', 2, 0.9, 5]], cut: [5200, 1400], a: 0.003, ring: 0.9, vib: 12 },
+          bass: { osc: [['triangle', 1, 1, 0], ['sine', 1, 0.5, 0]], a: 0.01, ring: 0.55 },
+          synthbass: { osc: [['sawtooth', 1, 0.6, 0], ['sine', 1, 0.8, 0]], cut: [1300, 260], a: 0.006, ring: 0.3 },
+        };
+
+        /**
+         * Drums. A tone falls from one pitch to another; a puff of noise goes through a filter.
+         * tone: [from Hz, to Hz, seconds, level]; puff: [filter, Hz, seconds, level].
+         */
+        const DRUMS = {
+          kick: { tone: [140, 46, 0.24, 0.95] },
+          taiko: { tone: [120, 52, 0.42, 1], puff: ['lowpass', 700, 0.06, 0.3] },
+          tom: { tone: [230, 95, 0.2, 0.55] },
+          snare: { tone: [210, 150, 0.1, 0.25], puff: ['highpass', 1500, 0.16, 0.34] },
+          brush: { puff: ['highpass', 3200, 0.12, 0.13] },
+          clap: { puff: ['bandpass', 1500, 0.15, 0.6] },
+          hat: { puff: ['highpass', 7500, 0.045, 0.16] },
+          open: { puff: ['highpass', 6500, 0.2, 0.13] },
+          jingle: { puff: ['bandpass', 8200, 0.09, 0.42] },
+          block: { tone: [980, 820, 0.05, 0.22] },
+          crash: { puff: ['highpass', 4200, 1.3, 0.2] },
+        };
+
+        let band = null; // the mixer behind musicBus while music is playing
+        let hiss = null; // one second of white noise, shared by every drum
+        let hall = null; // the echo of a large room, made once
+
+        /** Build the mixer: lead, backing and drums, with a hall reverb and an echo, into `out`. */
+        function makeBand(out, tune) {
+          const rate = ac.sampleRate;
+          if (!hiss || hiss.sampleRate !== rate) {
+            hiss = ac.createBuffer(1, rate * 1.5, rate);
+            const d = hiss.getChannelData(0);
+            for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+            hall = ac.createBuffer(2, Math.floor(rate * 1.7), rate);
+            for (let ch = 0; ch < 2; ch++) {
+              const h = hall.getChannelData(ch);
+              let soft = 0; // rolls the top off, as a real room does
+              for (let i = 0; i < h.length; i++) {
+                soft += ((Math.random() * 2 - 1) * (1 - i / h.length) ** 3 - soft) * 0.45;
+                h[i] = soft;
+              }
+            }
+          }
+          const gain = (v, to) => {
+            const g = ac.createGain();
+            g.gain.value = v;
+            g.connect(to);
+            return g;
+          };
+          // A gentle limiter keeps the full band from distorting on a phone speaker
+          const glue = ac.createDynamicsCompressor();
+          glue.threshold.value = -11;
+          glue.ratio.value = 5;
+          glue.attack.value = 0.004;
+          glue.release.value = 0.16;
+          glue.connect(out);
+          const room = ac.createConvolver();
+          room.buffer = hall;
+          room.connect(gain(0.55, glue));
+          const echo = ac.createDelay(1);
+          echo.delayTime.value = tune.step * 3;
+          echo.connect(gain(0.3, echo));
+          echo.connect(gain(0.5, glue));
+          const channel = (pan, wet, late) => {
+            const g = ac.createGain();
+            let end = g;
+            if (ac.createStereoPanner) {
+              end = ac.createStereoPanner();
+              end.pan.value = pan;
+              g.connect(end);
+            }
+            end.connect(glue);
+            end.connect(gain(wet, room));
+            if (late) end.connect(gain(late, echo));
+            return g;
+          };
+          return {
+            lead: channel(0, 0.3, tune.echo ?? 0.2),
+            second: channel(0.35, 0.35, 0),
+            arp: channel(-0.45, 0.3, 0.25),
+            comp: channel(0.3, 0.2, 0),
+            pad: channel(-0.1, 0.4, 0),
+            bass: channel(0, 0.03, 0),
+            drums: channel(0, 0.1, 0),
+          };
         }
 
-        // Tunes, one note per step (frequencies in Hz, 0 = rest), with a bass note every
-        // `beat` steps (4 unless given) and a sleigh-bell tick unless tick is false
-        const N = { C3: 130.8, F2: 87.3, G2: 98, A2: 110, E3: 164.8, G3: 196, Gs3: 207.7, A3: 220, B3: 246.9, C4: 261.6, D4: 293.7, E4: 329.6, F4: 349.2, G4: 392, Gs4: 415.3, A4: 440, B4: 493.9, C5: 523.3, D5: 587.3, Ds5: 622.3, E5: 659.3, F5: 698.5, G5: 784, Gs5: 830.6, A5: 880, B5: 987.8, C6: 1046.5, D6: 1174.7, E6: 1318.5 };
-        // Original sleigh-bell loop
+        /** Play one note on an instrument. */
+        function play(voice, freq, at, dur, vol, out) {
+          const v = VOICES[voice];
+          const g = ac.createGain();
+          const end = v.ring ? at + v.ring : at + dur + v.r;
+          g.gain.setValueAtTime(0.0001, at);
+          g.gain.linearRampToValueAtTime(vol, at + v.a);
+          if (!v.ring) g.gain.setValueAtTime(vol, Math.max(at + v.a, at + dur));
+          g.gain.exponentialRampToValueAtTime(0.0001, Math.max(end, at + v.a + 0.03));
+          g.connect(out);
+          let into = g;
+          if (v.cut) {
+            into = ac.createBiquadFilter();
+            into.type = 'lowpass';
+            into.frequency.setValueAtTime(v.cut[0], at);
+            into.frequency.exponentialRampToValueAtTime(v.cut[1], at + Math.min(0.3, end - at));
+            into.connect(g);
+          }
+          let wobble = null;
+          if (v.vib && dur > 0.3) {
+            const lfo = ac.createOscillator();
+            wobble = ac.createGain();
+            lfo.frequency.value = 5.4;
+            wobble.gain.setValueAtTime(0, at);
+            wobble.gain.linearRampToValueAtTime(v.vib, at + 0.3);
+            lfo.connect(wobble);
+            lfo.start(at);
+            lfo.stop(end + 0.03);
+          }
+          for (const [type, ratio, level, cents] of v.osc) {
+            const o = ac.createOscillator();
+            const l = ac.createGain();
+            o.type = type;
+            o.frequency.value = freq * ratio;
+            o.detune.value = cents;
+            if (wobble) wobble.connect(o.detune);
+            l.gain.value = level;
+            o.connect(l).connect(into);
+            o.start(at);
+            o.stop(end + 0.03);
+            o.onended = () => g.disconnect(); // finished notes cost nothing
+          }
+        }
+
+        /** Strike one drum. */
+        function strike(name, at, vol, out) {
+          const { tone: t, puff } = DRUMS[name];
+          const hit = (src, dur, level) => {
+            const g = ac.createGain();
+            g.gain.setValueAtTime(level * vol, at);
+            g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+            src.connect(g).connect(out);
+          };
+          if (t) {
+            const o = ac.createOscillator();
+            o.frequency.setValueAtTime(t[0], at);
+            o.frequency.exponentialRampToValueAtTime(t[1], at + t[2] * 0.6);
+            hit(o, t[2], t[3]);
+            o.onended = () => o.disconnect();
+            o.start(at);
+            o.stop(at + t[2] + 0.02);
+          }
+          if (puff) {
+            const src = ac.createBufferSource();
+            const f = ac.createBiquadFilter();
+            src.buffer = hiss;
+            f.type = puff[0];
+            f.frequency.value = puff[1];
+            src.connect(f);
+            hit(f, puff[2], puff[3]);
+            src.onended = () => f.disconnect();
+            src.start(at, Math.random() * 0.15);
+            src.stop(at + puff[2] + 0.02);
+          }
+        }
+
+        /**
+         * Scores. Each is a few sections played in the order of `form`, and the band grows as the
+         * run goes on (see playStep).
+         *   step      seconds per step. swing delays every other step by that share of one
+         *   bar       steps in a bar (8 unless given)
+         *   sections  tune: a note, - to hold it, . for silence, one per step (| is only for reading);
+         *             chords: one for every `every` steps (4 unless given); lead: its instrument
+         *   bass      per step of a bar: R root, 5 fifth, 8 octave, . nothing; bassVoice plays it
+         *   comp      x where the backing chord is struck, on compVoice
+         *   arp       chord notes, 0 the lowest, rippling above the band on arpVoice
+         *   drums     [drum, pattern, level it joins at, loudness]
+         *   pump      the backing ducks under each kick
+         */
+        // Original sleigh-bell tune
         const TUNE_SLEIGH = {
-          melody: [
-            N.E5, N.G5, N.C6, N.G5, N.A5, N.G5, N.E5, 0,
-            N.D5, N.F5, N.A5, N.F5, N.G5, N.E5, N.C5, 0,
-            N.E5, N.G5, N.C6, N.E6, N.D6, N.C6, N.A5, 0,
-            N.G5, N.A5, N.G5, N.F5, N.E5, N.D5, N.C5, 0,
-          ],
-          bass: [N.C3, N.A2, N.F2, N.G2, N.C3, N.A2, N.F2, N.G2],
+          step: 0.175,
+          form: 'AABA',
+          sections: {
+            A: {
+              lead: 'bell',
+              tune: 'E5 G5 C6 G5 | A5 G5 E5 . | D5 F5 A5 F5 | G5 E5 C5 . | E5 G5 C6 E6 | D6 C6 A5 . | G5 A5 G5 F5 | E5 D5 C5 . | E5 G5 C6 G5 | A5 G5 E5 . | D5 F5 A5 F5 | G5 E5 C5 . | E5 G5 C6 E6 | D6 C6 A5 C6 | B5 - D6 - | C6 - - .',
+              chords: 'C Am Dm C C F G C C Am Dm C C F G C',
+            },
+            B: {
+              lead: 'brass',
+              tune: 'A5 - C6 A5 | B5 - D6 B5 | G5 - B5 G5 | C6 - B5 A5 | A5 B5 C6 D6 | D6 C6 B5 G5 | E6 - D6 - | C6 - - . | A5 - C6 A5 | B5 - D6 B5 | G5 - B5 G5 | C6 - B5 A5 | F5 G5 A5 C6 | B5 A5 G5 B5 | D6 - B5 - | G5 - - .',
+              chords: 'F G Em Am F G C C F G Em Am F G G G',
+            },
+          },
+          bass: 'R...5...',
+          comp: '..x...x.',
+          compVoice: 'pluck',
+          arp: '0.2.1.3.',
+          arpVoice: 'musicbox',
+          drums: [['jingle', 'x.x.x.x.', 0, 0.8], ['kick', 'x...x...', 1, 0.7], ['brush', '..x...x.', 1, 1], ['snare', '..x...x.', 3, 0.6], ['hat', 'xxxxxxxx', 4, 0.7]],
         };
-        // Auld Lang Syne (traditional)
+        // Auld Lang Syne (traditional), verse then chorus
         const TUNE_AULD = {
-          melody: [
-            N.C5, 0, 0, N.C5, N.C5, 0, N.E5, 0,
-            N.D5, 0, 0, N.C5, N.D5, 0, N.E5, 0,
-            N.C5, 0, 0, N.C5, N.E5, 0, N.G5, 0,
-            N.A5, 0, 0, 0, 0, 0, N.A5, 0,
-            N.G5, 0, 0, N.E5, N.E5, 0, N.C5, 0,
-            N.D5, 0, 0, N.C5, N.D5, 0, N.E5, 0,
-            N.C5, 0, 0, N.A4, N.A4, 0, N.G4, 0,
-            N.C5, 0, 0, 0, 0, 0, N.G4, 0,
-          ],
-          bass: [N.C3, N.C3, N.G2, N.G2, N.C3, N.C3, N.F2, N.F2, N.C3, N.C3, N.G2, N.G2, N.A2, N.F2, N.C3, N.C3],
+          step: 0.18,
+          form: 'AB',
+          sections: {
+            A: {
+              lead: 'brass',
+              tune: 'C5 - - C5 C5 - E5 - | D5 - - C5 D5 - E5 - | C5 - - C5 E5 - G5 - | A5 - - - - - A5 - | G5 - - E5 E5 - C5 - | D5 - - C5 D5 - E5 - | C5 - - A4 A4 - G4 - | C5 - - - - - A5 -',
+              chords: 'C C G G C C F F C C G G F F C C',
+            },
+            B: {
+              lead: 'bell',
+              tune: 'G5 - - E5 E5 - C5 - | D5 - - C5 D5 - A5 - | G5 - - E5 E5 - G5 - | A5 - - - - - C6 - | G5 - - E5 E5 - C5 - | D5 - - C5 D5 - E5 - | C5 - - A4 A4 - G4 - | C5 - - - - - G4 -',
+              chords: 'C C G G C C F F C C G G F F C C',
+            },
+          },
+          bass: 'R...5...',
+          comp: '..x...x.',
+          compVoice: 'accordion',
+          arp: '01230123',
+          arpVoice: 'musicbox',
+          drums: [['kick', 'x...x...', 0, 0.7], ['jingle', '..x...x.', 0, 0.7], ['snare', '..x...x.', 1, 0.6], ['hat', 'x.x.x.xx', 2, 0.9], ['clap', '..x...x.', 4, 0.5]],
         };
-        // Original, calmer loop for the rest of the year
+        // Original, calmer tune for the quiet part of winter
         const TUNE_WINTER = {
-          melody: [
-            N.A4, N.C5, N.E5, 0, N.G5, 0, N.E5, 0,
-            N.F5, N.E5, N.C5, 0, N.D5, 0, N.C5, 0,
-            N.A4, N.C5, N.E5, 0, N.A5, 0, N.G5, 0,
-            N.E5, N.D5, N.C5, 0, N.D5, 0, N.G4, 0,
-          ],
-          bass: [N.A2, N.C3, N.F2, N.G2, N.A2, N.F2, N.C3, N.G2],
+          step: 0.2,
+          form: 'AABA',
+          echo: 0.35,
+          sections: {
+            A: {
+              lead: 'musicbox',
+              tune: 'A4 C5 E5 - | G5 - E5 . | F5 E5 C5 - | D5 - C5 . | A4 C5 E5 - | A5 - G5 . | E5 D5 C5 - | D5 - G4 . | A4 C5 E5 - | G5 - E5 . | F5 E5 C5 - | D5 - G5 . | A5 - C6 - | A5 - G5 . | E5 - D5 B4 | A4 - - .',
+              chords: 'Am C F G Am F C G Am C F G Am F E Am',
+            },
+            B: {
+              lead: 'flute',
+              tune: 'C6 - A5 - | G5 - E5 - | D5 - G5 B5 | C6 - - A5 | A5 - C6 - | G5 - E5 C5 | D5 - F5 - | E5 - Gs4 . | C6 - A5 - | G5 - E5 - | D5 - G5 B5 | C6 - - A5 | F5 - A5 - | G5 - C6 - | B5 - A5 Gs5 | E5 - - .',
+              chords: 'F C G Am F C Dm E F C G Am F C E E',
+            },
+          },
+          bass: 'R.....5.',
+          comp: '....x...',
+          compVoice: 'pluck',
+          arp: '0123.123',
+          arpVoice: 'bell',
+          drums: [['jingle', '....x...', 1, 0.5], ['kick', 'x.......', 1, 0.6], ['brush', '....x...', 2, 1], ['hat', '..x...x.', 3, 0.8], ['kick', '.....x..', 4, 0.5]],
         };
         // Original waltz: two steps to a beat, three beats to a bar
-        const WALTZ_C = [N.C3, N.E4, N.G4];
-        const WALTZ_AM = [N.A2, N.C4, N.E4];
-        const WALTZ_F = [N.F2, N.A3, N.C4];
-        const WALTZ_G = [N.G2, N.B3, N.D4];
         const TUNE_WALTZ = {
-          beat: 2,
-          tick: false,
-          melody: [
-            N.E5, 0, N.G5, 0, N.C6, 0, N.B5, 0, N.A5, 0, N.G5, 0,
-            N.A5, 0, 0, 0, N.E5, 0, N.A5, 0, 0, 0, 0, 0,
-            N.F5, 0, N.A5, 0, N.C6, 0, N.D6, 0, N.C6, 0, N.A5, 0,
-            N.B5, 0, 0, 0, N.G5, 0, N.B5, 0, 0, 0, 0, 0,
-            N.E5, N.G5, N.C6, 0, N.G5, 0, N.A5, N.C6, N.E6, 0, N.C6, 0,
-            N.D6, 0, N.C6, 0, N.A5, 0, N.G5, 0, N.B5, 0, N.D6, 0,
-            N.E6, 0, 0, N.D6, N.C6, 0, N.A5, 0, N.B5, 0, N.D6, 0,
-            N.C6, 0, 0, 0, N.G5, 0, N.C6, 0, 0, 0, 0, 0,
-          ],
-          bass: [
-            WALTZ_C, WALTZ_C, WALTZ_AM, WALTZ_AM, WALTZ_F, WALTZ_F, WALTZ_G, WALTZ_G,
-            WALTZ_C, WALTZ_AM, WALTZ_F, WALTZ_G, WALTZ_C, WALTZ_G, WALTZ_C, WALTZ_C,
-          ].flat(),
+          step: 0.185,
+          bar: 6,
+          form: 'ABCB',
+          sections: {
+            A: {
+              lead: 'flute',
+              every: 6,
+              tune: 'E5 - G5 - C6 - | B5 - A5 - G5 - | A5 - - - E5 - | A5 - - - - . | F5 - A5 - C6 - | D6 - C6 - A5 - | B5 - - - G5 - | B5 - - - - .',
+              chords: 'C C Am Am F F G G',
+            },
+            B: {
+              lead: 'flute',
+              every: 6,
+              tune: 'E5 G5 C6 - G5 - | A5 C6 E6 - C6 - | D6 - C6 - A5 - | G5 - B5 - D6 - | E6 - - D6 C6 - | A5 - B5 - D6 - | C6 - - - G5 - | C6 - - - - .',
+              chords: 'C Am F G C G C C',
+            },
+            C: {
+              lead: 'fiddle',
+              every: 6,
+              tune: 'C6 - - - B5 A5 | B5 - - - G5 - | A5 - - - G5 F5 | G5 - - - E5 - | F5 - A5 - D6 - | B5 - D6 - F6 - | E6 - - - C6 - | D6 - B5 - G5 -',
+              chords: 'Am Em F C Dm G C G',
+            },
+          },
+          bass: 'R.....',
+          comp: '..x.x.',
+          compVoice: 'pluck',
+          arp: '012321',
+          arpVoice: 'pluck',
+          drums: [['brush', '..x.x.', 1, 1], ['kick', 'x.....', 1, 0.6], ['hat', 'x.x.xx', 3, 0.8], ['jingle', 'x.....', 4, 0.7]],
         };
-
-        // Original five-note tune over a parade drum and cymbal pattern
+        // Original five-note tune over parade drums
         const TUNE_DRAGON = {
-          tick: false,
-          drums: 'D..dD.ddD.dcDdDc',
-          melody: [
-            N.G5, 0, N.A5, N.G5, N.E5, 0, N.G5, 0, N.D5, N.E5, N.G5, N.E5, N.D5, 0, N.C5, 0,
-            N.D5, 0, N.E5, N.G5, N.A5, 0, N.G5, N.E5, N.G5, 0, 0, N.A5, N.G5, 0, 0, 0,
-            N.C6, 0, N.D6, N.C6, N.A5, 0, N.G5, N.A5, N.C6, N.A5, N.G5, N.E5, N.G5, 0, N.E5, 0,
-            N.D5, N.E5, N.G5, 0, N.A5, N.G5, N.E5, N.D5, N.C5, 0, N.G5, 0, N.C6, 0, 0, 0,
-          ],
-          bass: [N.C3, N.A2, N.G2, N.C3, N.G2, N.A2, N.C3, N.G2, N.F2, N.A2, N.C3, N.A2, N.G2, N.A2, N.C3, N.C3],
+          step: 0.165,
+          form: 'AABA',
+          sections: {
+            A: {
+              lead: 'zither',
+              tune: 'G5 - A5 G5 | E5 - G5 - | D5 E5 G5 E5 | D5 - C5 - | D5 - E5 G5 | A5 - G5 E5 | G5 - - A5 | G5 - - . | C6 - D6 C6 | A5 - G5 A5 | C6 A5 G5 E5 | G5 - E5 - | D5 E5 G5 - | A5 G5 E5 D5 | C5 - G5 - | C6 - - .',
+              chords: 'C C G C G Am C G F Am C C G Am C C',
+            },
+            B: {
+              lead: 'brass',
+              tune: 'A5 - C6 D6 | C6 - A5 - | G5 - A5 G5 | E5 - - - | D5 - E5 G5 | D5 - G5 - | C6 - A5 - | A5 - - E5 | C6 - D6 C6 | D6 C6 A5 - | G5 A5 C6 - | G5 - E5 - | D5 E5 G5 A5 | D6 - C6 A5 | G5 - E5 D5 | C5 - - .',
+              chords: 'F F C C G G Am Am F F C C G G C C',
+            },
+          },
+          bass: 'R..R5.R.',
+          comp: 'x..x..x.',
+          compVoice: 'pluck',
+          arp: '0213.213',
+          arpVoice: 'zither',
+          drums: [['taiko', 'x..x..x.x..xx.x.', 0, 0.75], ['block', '..x.x.xx', 0, 0.8], ['tom', '....x.xx', 1, 0.7], ['crash', 'x...............', 2, 0.5], ['open', '..x...x.', 3, 0.9], ['taiko', '.x..x..x', 4, 0.45]],
         };
-
-        // Original skipping tune over an oom-pah bass: a low note, then the chord above it
-        const OOM_C = [N.C3, N.G3, N.E3, N.G3];
-        const OOM_F = [N.F2, N.C4, N.A3, N.C4];
-        const OOM_G = [N.G2, N.D4, N.B3, N.D4];
-        const OOM_AM = [N.A2, N.C4, N.E3, N.C4];
+        // Original skipping tune over an oom-pah band
         const TUNE_BEE = {
-          beat: 2,
-          tick: false,
-          drums: '..c...c.',
-          melody: [
-            N.E5, 0, N.G5, N.E5, N.C5, 0, N.G5, 0, N.A5, N.G5, N.E5, 0, N.G5, 0, 0, 0,
-            N.F5, 0, N.A5, N.F5, N.D5, 0, N.A5, 0, N.B5, N.A5, N.G5, 0, N.D5, 0, 0, 0,
-            N.C6, 0, N.B5, N.A5, N.E5, 0, N.A5, 0, N.A5, N.G5, N.F5, 0, N.A5, 0, N.C6, 0,
-            N.B5, 0, N.G5, N.A5, N.B5, 0, N.D6, 0, N.C6, N.G5, N.E5, N.G5, N.C6, 0, 0, 0,
-          ],
-          bass: [OOM_C, OOM_C, OOM_F, OOM_G, OOM_AM, OOM_F, OOM_G, OOM_C].flat(),
+          step: 0.165,
+          swing: 0.16,
+          form: 'AABA',
+          sections: {
+            A: {
+              lead: 'clarinet',
+              tune: 'E5 . G5 E5 C5 . G5 . | A5 G5 E5 . G5 - - . | F5 . A5 F5 D5 . A5 . | B5 A5 G5 . D5 - - . | C6 . B5 A5 E5 . A5 . | A5 G5 F5 . A5 . C6 . | B5 . G5 A5 B5 . D6 . | C6 G5 E5 G5 C6 - - .',
+              chords: 'C C C C F F G G Am Am F F G G C C',
+            },
+            B: {
+              lead: 'accordion',
+              tune: 'C6 - B5 C6 A5 - E5 - | A5 B5 C6 D6 E6 - C6 - | B5 - A5 B5 G5 - E5 - | G5 A5 B5 C6 B5 - - . | A5 - G5 A5 F5 - C5 - | F5 G5 A5 B5 C6 - A5 - | B5 - A5 B5 G5 - D5 - | G5 A5 B5 D6 G6 - - .',
+              chords: 'Am Am Am Am Em Em Em Em F F F F G G G G',
+            },
+          },
+          bass: 'R...5...',
+          comp: '..x...x.',
+          compVoice: 'accordion',
+          arp: '.1.2.3.2',
+          arpVoice: 'pluck',
+          drums: [['block', 'x.x.x.xx', 0, 0.6], ['kick', 'x...x...', 1, 0.7], ['brush', '..x...x.', 1, 1.1], ['snare', '..x...x.', 3, 0.5], ['hat', 'xxxxxxxx', 3, 0.6], ['clap', '......x.', 4, 0.5]],
         };
-
-        // Original easy-going tune: long notes over a gently picked bass
-        const PICK_C = [N.C3, N.G3, N.C4, N.G3];
-        const PICK_F = [N.F2, N.A3, N.C4, N.A3];
-        const PICK_AM = [N.A2, N.E3, N.A3, N.E3];
+        // Original easy-going tune: long notes over a picked guitar
         const TUNE_BALLOON = {
-          beat: 2,
-          tick: false,
-          melody: [
-            N.E5, 0, 0, N.G5, 0, 0, N.A5, 0, N.G5, 0, 0, 0, N.E5, 0, N.D5, 0,
-            N.C5, 0, 0, N.F5, 0, 0, N.A5, 0, N.G5, 0, 0, 0, 0, 0, N.E5, N.G5,
-            N.C6, 0, 0, N.B5, 0, 0, N.A5, 0, N.E5, 0, 0, N.G5, 0, 0, 0, 0,
-            N.F5, 0, N.A5, 0, N.G5, 0, N.D5, 0, N.C5, 0, 0, 0, 0, 0, 0, 0,
-          ],
-          bass: [PICK_C, PICK_C, PICK_F, PICK_C, PICK_AM, PICK_AM, [N.F2, N.A3, N.G2, N.B3], PICK_C].flat(),
+          step: 0.19,
+          form: 'AABA',
+          echo: 0.3,
+          sections: {
+            A: {
+              lead: 'flute',
+              tune: 'E5 - - G5 - - A5 - | G5 - - - E5 - D5 - | C5 - - F5 - - A5 - | G5 - - - - - E5 G5 | C6 - - B5 - - A5 - | E5 - - G5 - - - . | F5 - A5 - G5 - D5 - | C5 - - - - - - .',
+              chords: 'C C C C F F C C Am Am Am Am F G C C',
+            },
+            B: {
+              lead: 'strings',
+              tune: 'A5 - - C6 - - A5 - | B5 - - D6 - - B5 - | G5 - - B5 - - G5 - | A5 - - - E5 - A5 - | F5 - - A5 - - D6 - | B5 - A5 - G5 - D5 - | E6 - - D6 - - C6 - | C6 - - - - - - .',
+              chords: 'F F G G Em Em Am Am Dm Dm G G C C C C',
+            },
+          },
+          bass: 'R..5..8.',
+          comp: '..x..x.x',
+          compVoice: 'pluck',
+          arp: '02131213',
+          arpVoice: 'pluck',
+          drums: [['brush', '..x...x.', 0, 0.8], ['kick', 'x..x..x.', 1, 0.6], ['clap', '....x...', 2, 0.4], ['hat', 'x.xxx.xx', 3, 0.8], ['open', '......x.', 4, 0.8]],
         };
-
-        // Original synth tune: a running bass under a bright arpeggio
-        const RUN_AM = [N.A2, N.A2, N.A3, N.A2, N.A2, N.A3, N.A2, N.G3];
-        const RUN_F = [N.F2, N.F2, N.F4, N.F2, N.F2, N.C4, N.F2, N.A3];
-        const RUN_C = [N.C3, N.C3, N.C4, N.C3, N.C3, N.G3, N.C3, N.E3];
-        const RUN_G = [N.G2, N.G2, N.G3, N.G2, N.G2, N.D4, N.G2, N.B3];
+        // Original space flight: a running synth bass, a bright arpeggio, then a soaring lead
         const TUNE_STAR = {
-          beat: 1,
-          tick: false,
-          lead: ['sawtooth', 0.04],
-          low: ['triangle', 0.1],
-          drums: 'D.c.d.cc',
-          melody: [
-            N.A4, N.C5, N.E5, N.A5, N.E5, N.C5, N.B5, N.A5, N.A4, N.C5, N.F5, N.A5, N.C6, N.A5, N.F5, N.C5,
-            N.G4, N.C5, N.E5, N.G5, N.C6, N.G5, N.E5, N.D5, N.G4, N.D5, N.G5, N.B5, N.D6, 0, N.B5, N.G5,
-            N.E6, 0, N.C6, N.A5, N.E5, N.A5, N.C6, N.D6, N.C6, 0, N.A5, N.F5, N.C5, N.F5, N.A5, N.C6,
-            N.G5, 0, N.E5, N.G5, N.C6, 0, N.E6, N.C6, N.D6, N.B5, N.G5, N.D5, N.B5, 0, N.E5, 0,
-          ],
-          bass: [RUN_AM, RUN_F, RUN_C, RUN_G, RUN_AM, RUN_F, RUN_C, RUN_G].flat(),
+          step: 0.14,
+          form: 'AABB',
+          echo: 0.38,
+          pump: true,
+          sections: {
+            A: {
+              lead: 'synth',
+              tune: 'A4 C5 E5 A5 E5 C5 B5 A5 | A4 C5 F5 A5 C6 A5 F5 C5 | G4 C5 E5 G5 C6 G5 E5 D5 | G4 D5 G5 B5 D6 - B5 G5 | E6 - C6 A5 E5 A5 C6 D6 | C6 - A5 F5 C5 F5 A5 C6 | G5 - E5 G5 C6 - E6 C6 | D6 B5 G5 D5 B5 - E5 .',
+              chords: 'Am Am F F C C G G Am Am F F C C G G',
+            },
+            B: {
+              lead: 'synth',
+              tune: 'A5 - - C6 - - F6 - | D6 - - B5 D6 - G6 - | E6 - - - - - C6 A5 | E5 A5 C6 E6 A6 - - - | F6 - - E6 D6 - C6 - | D6 - - C6 B5 - G5 - | C6 - - - E6 - G6 - | Gs6 - - E6 B5 - E6 -',
+              chords: 'F F G G Am Am Am Am F F G G C C E E',
+            },
+          },
+          bass: 'RR8RR8R8',
+          bassVoice: 'synthbass',
+          comp: '........',
+          compVoice: 'synth',
+          arp: '01230213',
+          arpVoice: 'pluck',
+          drums: [['hat', '..x...x.', 0, 1], ['kick', 'x...x...', 0, 0.85], ['clap', '....x...', 1, 0.6], ['snare', '....x...', 2, 0.6], ['hat', 'xx.xxx.x', 3, 0.7], ['tom', '..........x.x.xx', 4, 0.6]],
         };
-
-        // Original tiptoe tune: a sneaking minor melody over a plucked bass
-        const TIP_AM = [N.A2, N.E3, N.C4, N.E3];
-        const TIP_E = [N.E3, N.B3, N.Gs3, N.B3];
-        const TIP_F = [N.F2, N.C4, N.A3, N.C4];
+        // Original tiptoe tune: a sneaking minor melody, answered by a theremin
         const TUNE_WITCH = {
-          beat: 2,
-          tick: false,
-          low: ['triangle', 0.13],
-          drums: 'd...c..cd.d.c...',
-          melody: [
-            N.A4, 0, N.C5, 0, N.E5, 0, 0, N.Ds5, N.E5, 0, N.C5, 0, N.A4, 0, 0, 0,
-            N.Gs4, 0, N.B4, 0, N.E5, 0, 0, N.Ds5, N.E5, 0, N.B4, 0, N.Gs4, 0, 0, 0,
-            N.A4, N.C5, N.E5, N.A5, 0, N.Gs5, N.A5, 0, N.F5, 0, N.A5, 0, N.C6, 0, N.A5, N.F5,
-            N.E5, 0, N.Ds5, N.E5, 0, N.F5, N.E5, 0, N.D5, N.C5, N.B4, N.Gs4, N.A4, 0, 0, 0,
-          ],
-          bass: [TIP_AM, TIP_AM, TIP_E, TIP_E, TIP_AM, TIP_F, TIP_E, TIP_AM].flat(),
+          step: 0.175,
+          swing: 0.2,
+          form: 'AABA',
+          echo: 0.35,
+          sections: {
+            A: {
+              lead: 'clarinet',
+              tune: 'A4 . C5 . E5 . . Ds5 | E5 . C5 . A4 - - . | Gs4 . B4 . E5 . . Ds5 | E5 . B4 . Gs4 - - . | A4 C5 E5 A5 . Gs5 A5 . | F5 . A5 . C6 . A5 F5 | E5 . Ds5 E5 . F5 E5 . | D5 C5 B4 Gs4 A4 - - .',
+              chords: 'Am Am Am Am E E E E Am Am F F E E E Am',
+            },
+            B: {
+              lead: 'theremin',
+              tune: 'D6 - - - A5 - F5 - | D5 - F5 - A5 - D6 - | C6 - - - A5 - E5 - | C5 - E5 - A5 - C6 - | B5 - - - Gs5 - E5 - | F5 - E5 - Ds5 - E5 - | A5 - - C6 - - E6 - | A5 - - - - - - .',
+              chords: 'Dm Dm Dm Dm Am Am Am Am E E E E Am Am Am Am',
+            },
+          },
+          bass: 'R...5...',
+          comp: '..x...x.',
+          compVoice: 'pluck',
+          arp: '3.2.1.2.',
+          arpVoice: 'musicbox',
+          drums: [['block', 'x...x.x.', 0, 0.7], ['tom', 'x......xx...x...', 1, 0.7], ['brush', '..x...x.', 1, 1], ['kick', 'x...x...', 2, 0.7], ['snare', '..x...x.', 3, 0.45], ['hat', 'x.xxx.xx', 4, 0.8]],
         };
-
         // Original barn dance: a fiddle reel over stomps, claps and an oom-pah bass
         const TUNE_BARN = {
-          beat: 2,
-          tick: false,
-          lead: ['sawtooth', 0.045],
-          low: ['triangle', 0.13],
-          drums: 'D.c.D.cc',
-          melody: [
-            N.E5, N.G5, N.E5, N.D5, N.C5, N.D5, N.E5, N.G5, N.A5, N.G5, N.E5, N.G5, N.A5, 0, N.C6, 0,
-            N.F5, N.A5, N.F5, N.E5, N.D5, N.E5, N.F5, N.A5, N.G5, N.E5, N.D5, N.B4, N.C5, 0, N.G4, 0,
-            N.C6, 0, N.C6, N.B5, N.A5, N.G5, N.E5, N.G5, N.A5, N.B5, N.C6, N.A5, N.G5, 0, N.E5, 0,
-            N.F5, N.G5, N.A5, N.F5, N.G5, N.E5, N.C5, N.E5, N.D5, N.E5, N.D5, N.B4, N.C5, 0, N.C5, 0,
-          ],
-          bass: [OOM_C, OOM_AM, OOM_F, [N.G2, N.D4, N.C3, N.G3], OOM_C, OOM_F, [N.F2, N.A3, N.C3, N.G3], [N.G2, N.D4, N.C3, N.G3]].flat(),
+          step: 0.155,
+          form: 'AABA',
+          echo: 0.08,
+          sections: {
+            A: {
+              lead: 'fiddle',
+              tune: 'E5 G5 E5 D5 C5 D5 E5 G5 | A5 G5 E5 G5 A5 - C6 - | F5 A5 F5 E5 D5 E5 F5 A5 | G5 E5 D5 B4 C5 - G4 - | C6 - C6 B5 A5 G5 E5 G5 | A5 B5 C6 A5 G5 - E5 - | F5 G5 A5 F5 G5 E5 C5 E5 | D5 E5 D5 B4 C5 - C5 .',
+              chords: 'C C Am Am F Dm G C C C F C F C G C',
+            },
+            B: {
+              lead: 'accordion',
+              tune: 'A5 - A5 C6 A5 G5 F5 A5 | C6 - A5 - F5 - - . | G5 - G5 C6 G5 E5 C5 E5 | G5 - E5 - C5 - - . | A5 B5 C6 A5 F5 A5 C6 D6 | C6 A5 F5 A5 C6 - - . | D6 - B5 - G5 A5 B5 C6 | D6 B5 G5 B5 D6 - - .',
+              chords: 'F F F F C C C C F F F F G G G G',
+            },
+          },
+          bass: 'R...5...',
+          comp: '..x...x.',
+          compVoice: 'pluck',
+          arp: '0.12.312',
+          arpVoice: 'pluck',
+          drums: [['kick', 'x...x...', 0, 0.85], ['clap', '..x...x.', 0, 0.5], ['brush', '.x.x.x.x', 1, 0.8], ['snare', '..x...xx', 3, 0.5], ['hat', 'xxxxxxxx', 4, 0.7]],
         };
+
+        /** Notes of a chord such as 'Am', as semitones within an octave, root first. */
+        const chordOf = (name) => {
+          const root = SEMIS[name[0]];
+          return [root, root + (name.endsWith('m') ? 3 : 4), root + 7].map((s) => s % 12);
+        };
+
+        /** Turn a score's text into notes, once: per section { lead, len, notes: step -> [midi, steps], chords }. */
+        function readScore(tune) {
+          if (tune.parts) return tune.parts;
+          const read = {};
+          for (const [id, { lead, tune: text, chords, every = 4 }] of Object.entries(tune.sections)) {
+            const cells = text.split(/[\s|]+/);
+            const notes = cells.map((cell, i) => {
+              if (cell === '-' || cell === '.') return null;
+              let n = 1;
+              while (cells[i + n] === '-') n++;
+              return [midiOf(cell), n];
+            });
+            read[id] = { lead, every, len: cells.length, notes, chords: chords.split(' ').map(chordOf) };
+          }
+          tune.parts = [...tune.form].map((id) => read[id]);
+          return tune.parts;
+        }
+
+        /**
+         * Play everything that falls on step `n` of a score. The band grows with `level`: bass and
+         * chords from the start, drums from 1, a rippling arpeggio from 2, a second voice under the
+         * tune from 3, and the tune doubled an octave up from 4. Every section ends on a drum fill.
+         */
+        function playStep(tune, n, at, level) {
+          const parts = readScore(tune);
+          const total = parts.reduce((sum, p) => sum + p.len, 0);
+          let i = n % total;
+          let k = 0;
+          while (i >= parts[k].len) i -= parts[k++].len;
+          const part = parts[k];
+          const { step, bar = 8, bassVoice = 'bass' } = tune;
+          const inBar = i % bar;
+          const chord = part.chords[Math.floor(i / part.every) % part.chords.length];
+          const [root, , fifth] = chord;
+          // Chord notes within one octave from G3 up, lowest first
+          const close = chord.map((s) => 55 + ((s - 7 + 12) % 12)).sort((a, b) => a - b);
+          const vary = 0.9 + Math.random() * 0.2; // so repeated notes do not sound mechanical
+
+          const note = part.notes[i];
+          if (note) {
+            const [m, len] = note;
+            const dur = len * step * 0.92;
+            const vol = 0.2 * (inBar === 0 ? 1.1 : 1);
+            play(part.lead, midiHz(m), at, dur, vol, band.lead);
+            if (level >= 3) {
+              // The nearest chord note at least a third below
+              let low = m - 3;
+              while (!chord.includes(low % 12)) low--;
+              play(part.lead, midiHz(low), at, dur, vol * 0.45, band.second);
+            }
+            if (level >= 4) play('musicbox', midiHz(m < 84 ? m + 12 : m), at, dur, vol * 0.3, band.second);
+          }
+
+          // Strings hold each chord until it changes or the bar ends
+          const same = (k) => String(part.chords[k]) === String(chord);
+          const spot = i / part.every;
+          if (i % part.every === 0 && (inBar === 0 || !same(spot - 1))) {
+            let held = part.every;
+            while (inBar + held < bar && same(spot + held / part.every)) held += part.every;
+            for (const m of close) play('strings', midiHz(m), at, held * step, 0.032 + Math.min(level, 3) * 0.006, band.pad);
+          }
+
+          const b = tune.bass[inBar];
+          if (b !== '.') {
+            const low = 40 + ((root + 8) % 12); // the root between E2 and Eb3
+            const up = (fifth - root + 12) % 12;
+            const m = b === '8' ? low + 12 : b === '5' ? low + (low + up > 52 ? up - 12 : up) : low;
+            play(bassVoice, midiHz(m), at, step, 0.3 * vary, band.bass);
+          }
+
+          if (tune.comp[inBar] === 'x') for (const m of close) play(tune.compVoice, midiHz(m), at, step * 0.8, 0.1 * vary, band.comp);
+
+          const a = tune.arp[i % tune.arp.length];
+          if (level >= 2 && a !== '.') play(tune.arpVoice, midiHz((a === '3' ? close[0] + 12 : close[a]) + 12), at, step, 0.11 * vary, band.arp);
+
+          const filling = level >= 1 && i >= part.len - bar / 2;
+          for (const [name, pattern, from, vol] of tune.drums) {
+            if (level < from || pattern[i % pattern.length] !== 'x') continue;
+            if (filling && from > 0 && name !== 'kick') continue;
+            strike(name, at, vol * vary * 0.5, band.drums);
+            if (tune.pump && name === 'kick') {
+              band.pad.gain.setValueAtTime(0.35, at);
+              band.pad.gain.linearRampToValueAtTime(1, at + step * 3);
+            }
+          }
+          if (filling) strike(i % 2 ? 'tom' : 'snare', at, 0.2 + (0.25 * (i - part.len + bar / 2)) / (bar / 2), band.drums);
+          if (i === 0 && n > 0 && level >= 1) strike('crash', at, 0.45, band.drums);
+        }
 
         /* ---------------- Calendar themes ---------------- */
         /**
@@ -1218,8 +1597,7 @@
          *              drawMeter). Without a name it is called Cheer; without a paint it is a plain bar
          *   sleigh     body (top, bottom) and metalwork
          *   rider      coat, hat ('santa', 'party' or 'bobble'), hat colours and beard
-         *   tune       the music in flight, perhaps with drums (see drum) and its own voices: lead and low are
-         *              each a waveform and its loudness
+         *   tune       the music in flight (see Scores)
          *
          * Everything else comes from SNOWY, the sleigh in its snowy valley. A theme that is set
          * somewhere else gives its own version of any of these. Parts left out of words, crash and
@@ -2132,14 +2510,14 @@
           if (!ac || ac.state !== 'running') return;
           if (nextNoteAt < ac.currentTime) nextNoteAt = ac.currentTime + 0.05;
           while (nextNoteAt < ac.currentTime + 0.3) {
-            const { melody, bass, beat = 4, tick = true, drums, lead = ['triangle', 0.09], low = ['sine', 0.12] } = theme.tune;
-            const i = noteIdx % melody.length;
-            tone(melody[i], nextNoteAt, 0.22, lead[0], lead[1], 0, musicBus);
-            if (i % beat === 0) tone(bass[i / beat], nextNoteAt, beat === 1 ? 0.2 : 0.5, low[0], low[1], 0, musicBus);
-            if (tick && i % 2 === 0) tone(6200, nextNoteAt, 0.04, 'square', 0.012, 0, musicBus); // sleigh-bell tick
-            if (drums) drum(drums[i % drums.length], nextNoteAt);
+            const { tune } = theme;
+            // The band grows with the tier, and once more when the opening section has been heard.
+            // It changes on a bar line, and the tempo creeps up with it.
+            if (noteIdx % (tune.bar || 8) === 0) bandLevel = run.tier + (noteIdx >= readScore(tune)[0].len ? 1 : 0);
+            const step = tune.step * (1 - 0.015 * bandLevel);
+            playStep(tune, noteIdx, nextNoteAt + (noteIdx % 2) * (tune.swing || 0) * step, bandLevel);
             noteIdx++;
-            nextNoteAt += 0.19;
+            nextNoteAt += step;
           }
         }
 
