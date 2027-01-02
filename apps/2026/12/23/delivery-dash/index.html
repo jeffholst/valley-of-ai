@@ -948,8 +948,8 @@
           o.stop(at + dur + 0.02);
         }
 
-        /** Short filtered noise burst (crash / snow puff). */
-        function noise(dur, vol) {
+        /** Short filtered noise burst (crash / snow puff), now and as a sound effect unless told otherwise. */
+        function noise(dur, vol, at = 0, bus = sfxBus) {
           if (!ac || quiet) return;
           const buf = ac.createBuffer(1, Math.floor(ac.sampleRate * dur), ac.sampleRate);
           const data = buf.getChannelData(0);
@@ -958,8 +958,15 @@
           const g = ac.createGain();
           g.gain.value = vol;
           src.buffer = buf;
-          src.connect(g).connect(sfxBus);
-          src.start();
+          src.connect(g).connect(bus);
+          src.start(at);
+        }
+
+        /** One step of a drum pattern: D a deep beat, d a lighter one, c a cymbal, . nothing. */
+        function drum(hit, at) {
+          if (hit === 'D') tone(150, at, 0.3, 'sine', 0.34, 52, musicBus);
+          if (hit === 'd') tone(230, at, 0.14, 'sine', 0.2, 95, musicBus);
+          if (hit === 'c') noise(0.14, 0.05, at, musicBus);
         }
 
         // Tunes, one note per step (frequencies in Hz, 0 = rest), with a bass note every
@@ -1023,11 +1030,25 @@
           ].flat(),
         };
 
+        // Original five-note tune over a parade drum and cymbal pattern
+        const TUNE_DRAGON = {
+          tick: false,
+          drums: 'D..dD.ddD.dcDdDc',
+          melody: [
+            N.G5, 0, N.A5, N.G5, N.E5, 0, N.G5, 0, N.D5, N.E5, N.G5, N.E5, N.D5, 0, N.C5, 0,
+            N.D5, 0, N.E5, N.G5, N.A5, 0, N.G5, N.E5, N.G5, 0, 0, N.A5, N.G5, 0, 0, 0,
+            N.C6, 0, N.D6, N.C6, N.A5, 0, N.G5, N.A5, N.C6, N.A5, N.G5, N.E5, N.G5, 0, N.E5, 0,
+            N.D5, N.E5, N.G5, 0, N.A5, N.G5, N.E5, N.D5, N.C5, 0, N.G5, 0, N.C6, 0, 0, 0,
+          ],
+          bass: [N.C3, N.A2, N.G2, N.C3, N.G2, N.A2, N.C3, N.G2, N.F2, N.A2, N.C3, N.A2, N.G2, N.A2, N.C3, N.C3],
+        };
+
         /* ---------------- Calendar themes ---------------- */
         /**
          * To add a theme, add an entry here. from and to are inclusive month * 100 + day, and a
          * range may cross the new year. The first match wins; the last entry has no dates and
-         * covers every other day.
+         * covers every other day. A holiday that moves gives years instead: { year: [from, to] },
+         * within one calendar year, and skip can leave one date in it to another theme.
          *   greeting   opens the menu's tagline
          *   fireworks  colours of the bursts behind the peaks, if any
          *   star       the guiding star shines over the valley
@@ -1040,7 +1061,7 @@
          *              drawMeter). Without a name it is called Cheer; without a paint it is a plain bar
          *   sleigh     body (top, bottom) and metalwork
          *   rider      coat, hat ('santa', 'party' or 'bobble'), hat colours and beard
-         *   tune       the music in flight
+         *   tune       the music in flight, perhaps with drums (see drum)
          *
          * Everything else comes from SNOWY, the sleigh in its snowy valley. A theme that is set
          * somewhere else gives its own version of any of these, each one complete:
@@ -1048,11 +1069,13 @@
          *   crash      why the run ended. Keep "You" or "you" at the start or end (see showWatchEnd)
          *   tiers      names of the five tiers
          *   scene      colours and painters of the backdrop, and what drifts through the air
-         *   house      walls, doors, what covers the roof, and extras painted on top
+         *   house      walls, doors, what covers the roof, and extras painted on top; or paint, which
+         *              draws the whole home instead of paintHouse and must match its hit box
          *   folk       who waves outside (two grown-ups, then their two possible companions), and folkAt,
          *              how far along the house the pair stands
          *   flyer      paints the player at (0, 0), facing right
-         *   mate       paints one of the team: (x, y, phase, alpha, tilt), with rope and fluff colours
+         *   mate       paints one of the team: (x, y, phase, alpha, tilt), with rope and fluff colours.
+         *              body paints something in place of the rope, from the hitch through the team
          *   over       paints the obstacle above a gap (see paintIce), and under the one below (see
          *              paintPine). Both must match the hit boxes
          *   drone      moving hazard: its box, painter and any moving parts. ball is the flying one
@@ -1173,6 +1196,105 @@
             tune: TUNE_SLEIGH,
           },
           {
+            id: 'dragon',
+            // Lunar New Year's Eve to day 7. It moves each year, so add more years before 2037.
+            years: {
+              2027: [205, 212],
+              2028: [125, 201],
+              2029: [212, 219],
+              2030: [202, 209],
+              2031: [122, 129],
+              2032: [210, 217],
+              2033: [130, 206],
+              2034: [218, 225],
+              2035: [207, 214],
+              2036: [127, 203],
+            },
+            skip: 214, // Valentine's Day stays with Cupid
+            greeting: 'Dragon Parade! ',
+            fireworks: ['#fcd34d', '#fca5a5', '#6ee7b7', '#fdba74'],
+            star: false,
+            lights: null,
+            wreath: false,
+            folkHat: 'none',
+            gifts: ['#dc2626', '#0d9488', '#7c3aed', '#c2410c', '#fcd34d'],
+            treat: { one: 'mandarin', many: 'mandarin oranges', paint: paintMandarin },
+            meter: { name: 'Luck', paint: paintCoinMeter },
+            tune: TUNE_DRAGON,
+            words: {
+              cargo: 'red envelopes',
+              gates: 'lanterns and pagodas',
+              mate: 'dancer',
+              mates: 'dancers',
+              team: 'Dancers',
+              teamIcon: '\u{1F409}',
+              lost: (left) => (left ? `A dancer slipped away! ${left} left` : 'Last dancer slipped away!'),
+              back: 'Your dancer is back',
+              stray: 'A stray dancer joins the parade',
+              collect: 'Catch',
+              tokens: 'pearls',
+              token: 'Pearl',
+            },
+            crash: {
+              ground: 'You flew into the street',
+              over: 'You hit a lantern',
+              under: 'You hit a pagoda',
+              drone: 'You hit a kite',
+              ball: 'A firecracker hit you',
+            },
+            tiers: ['First Drumbeat', 'Firecracker Alley', 'Kite Fight', 'Spring Winds', 'Dragon Dance'],
+            scene: {
+              edge: '#04121f',
+              sky: ['#04121f', '#0b3c4c', '#2c8374'],
+              stars: 0.8,
+              orb: { paint: paintCrescent, y: 92 },
+              glow: paintSkyLanterns,
+              peak: ['#14444f', '#1c5a63', '#9ccfc2', '#d5efe4'],
+              far: '#135560',
+              village: ['#3b1622', '#d19a45'],
+              near: ['#1f6f69', '#124b4d'],
+              tree: paintFarPlum,
+              ground: ['#dcbd90', '#94633f'],
+              groundCover: paintStreet,
+              wind: ['rgba(254,243,199,0.10)', 'rgba(254,249,195,0.6)'],
+              slow: 'rgba(110,231,183,0.12)',
+              flake: '#fcd34d',
+              flakePath: confettiPath,
+            },
+            house: {
+              paint: paintTileHome,
+              walls: ['#f3e3c3', '#8f97a3', '#d9a05b'],
+              doors: ['#b91c1c', '#991b1b', '#166534'],
+              cap: '#3aa79b',
+              capLow: '#17636a',
+            },
+            // A parent or grandparent, with a child
+            folk: [
+              { coat: '#b91c1c', scarf: '#fcd34d', skin: '#f0c49a', hand: '#f0c49a', hair: '#1c1009', long: true, size: 1 },
+              { coat: '#1e40af', scarf: '#fcd34d', skin: '#e0a878', hand: '#e0a878', hair: '#cbd5e1', size: 0.97 },
+              { coat: '#ea580c', scarf: '#fde68a', skin: '#f0c49a', hand: '#f0c49a', hair: '#1c1009', size: 0.72 },
+              { coat: '#db2777', scarf: '#fde68a', skin: '#e0a878', hand: '#e0a878', hair: '#292524', long: true, size: 0.7 },
+            ],
+            flyer: paintDragonHead,
+            trail: '#fbbf24',
+            smoke: '#fecaca',
+            mate: paintDancer,
+            body: paintDragonBody,
+            fluff: '#fbbf24',
+            over: paintLanternString,
+            under: paintPagoda,
+            drone: { box: [-19, -19, 38, 38], paint: paintKite, moving: drawKiteTail },
+            ball: { box: [-20, -14, 64, 28], paint: paintFirecracker },
+            gift: paintPouch,
+            drop: paintRedEnvelope,
+            powers: [
+              { text: 'Jade shield!', paint: paintJade },
+              { text: 'Tea slow-mo!', paint: paintTea },
+              { text: 'Dumplings 2x!', paint: paintDumpling },
+            ],
+            token: { icon: '\u{1F7E1}', paint: paintPearl },
+          },
+          {
             id: 'cupid',
             from: 201,
             to: 214,
@@ -1281,7 +1403,13 @@
         /** The theme for a local date. */
         function themeFor(date) {
           const md = (date.getMonth() + 1) * 100 + date.getDate();
-          return THEMES.find((t) => !t.from || (t.from <= t.to ? md >= t.from && md <= t.to : md >= t.from || md <= t.to));
+          return THEMES.find((t) => {
+            if (t.years) {
+              const [from, to] = t.years[date.getFullYear()] || [];
+              return md >= from && md <= to && md !== t.skip;
+            }
+            return !t.from || (t.from <= t.to ? md >= t.from && md <= t.to : md >= t.from || md <= t.to);
+          });
         }
 
         // Chosen once, as the page loads, so it never changes mid-run. ?theme=<id> plays one on any day.
@@ -1295,11 +1423,12 @@
           if (!ac || ac.state !== 'running') return;
           if (nextNoteAt < ac.currentTime) nextNoteAt = ac.currentTime + 0.05;
           while (nextNoteAt < ac.currentTime + 0.3) {
-            const { melody, bass, beat = 4, tick = true } = theme.tune;
+            const { melody, bass, beat = 4, tick = true, drums } = theme.tune;
             const i = noteIdx % melody.length;
             tone(melody[i], nextNoteAt, 0.22, 'triangle', 0.09, 0, musicBus);
             if (i % beat === 0) tone(bass[i / beat], nextNoteAt, 0.5, 'sine', 0.12, 0, musicBus);
             if (tick && i % 2 === 0) tone(6200, nextNoteAt, 0.04, 'square', 0.012, 0, musicBus); // sleigh-bell tick
+            if (drums) drum(drums[i % drums.length], nextNoteAt);
             noteIdx++;
             nextNoteAt += 0.19;
           }
@@ -3308,7 +3437,7 @@
             ice: [1, 2, 3].map((seed) => sprite(0, -ICE_H, GATE_W, ICE_H, scale, (g) => theme.over(g, seed))),
             pines,
             // houses[colour][present landed][lights], folk[person][present landed][pose]
-            houses: [0, 1, 2].map((hue) => [false, true].map((ok) => [0, 1].map((phase) => sprite(-5, -118, 102, 121, scale, (g) => paintHouse(g, hue, ok, phase))))),
+            houses: [0, 1, 2].map((hue) => [false, true].map((ok) => [0, 1].map((phase) => sprite(-5, -118, 102, 121, scale, (g) => (theme.house.paint || paintHouse)(g, hue, ok, phase))))),
             folk: theme.folk.map((who) => [false, true].map((cheer) => WAVES.map((tilt) => sprite(-16, -36, 32, 38, scale, (g) => paintPerson(g, who, tilt, cheer))))),
             drone: sprite(...theme.drone.box, scale, theme.drone.paint),
             ball: sprite(...theme.ball.box, scale, theme.ball.paint),
@@ -3999,6 +4128,927 @@
           ctx.restore();
         }
 
+        /* ---------------- Dragon Parade (Lunar New Year) art ---------------- */
+        /** A paper lantern 64 wide and 54 tall, hanging with its lower collar's foot at y. */
+        function paintBigLantern(g, y, gold) {
+          const top = y - 50;
+          const foot = y - 4;
+          const body = (k) => {
+            // k 1 is the full outline; smaller values are the ribs inside it
+            g.beginPath();
+            g.moveTo(32 - 14 * k, top);
+            g.bezierCurveTo(32 - 38 * k, top + 9, 32 - 38 * k, foot - 9, 32 - 14 * k, foot);
+            g.lineTo(32 + 14 * k, foot);
+            g.bezierCurveTo(32 + 38 * k, foot - 9, 32 + 38 * k, top + 9, 32 + 14 * k, top);
+            g.closePath();
+          };
+          const glow = g.createRadialGradient(32, y - 26, 3, 32, y - 26, 36);
+          glow.addColorStop(0, gold ? '#fff3b0' : '#ffc45c');
+          glow.addColorStop(0.45, gold ? '#fbbf24' : '#ef3b2d');
+          glow.addColorStop(1, gold ? '#c2570c' : '#a30f1e');
+          g.fillStyle = glow;
+          body(1);
+          g.fill();
+          g.strokeStyle = gold ? 'rgba(146,64,14,0.5)' : 'rgba(92,6,18,0.5)';
+          g.lineWidth = 1.3;
+          for (const k of [0.78, 0.45, 0.12]) {
+            body(k);
+            g.stroke();
+          }
+          g.fillStyle = gold ? '#b91c1c' : '#fcd34d';
+          g.fillRect(16, y - 54, 32, 5);
+          g.fillRect(16, y - 5, 32, 5);
+          g.fillStyle = 'rgba(69,10,10,0.35)';
+          g.fillRect(16, y - 51, 32, 2);
+          g.fillRect(16, y - 2, 32, 2);
+        }
+
+        /** Hanging lanterns: x 0 to GATE_W, with y 0 at the gap. The fringe stops at the hit line, y -4. */
+        function paintLanternString(g, seed) {
+          g.fillStyle = '#4a0d16';
+          g.fillRect(19, -ICE_H, 26, ICE_H - 22);
+          // Silk fringe across the whole width, under the lowest lantern
+          for (let i = 0; i < 15; i++) {
+            g.fillStyle = i % 2 ? '#dc2626' : '#fbbf24';
+            g.fillRect(3 + i * 4, -21, 2.6, i % 2 ? 14 : 17);
+          }
+          for (let y = -20, i = seed; y > -ICE_H; y -= 55, i++) paintBigLantern(g, y, i % 3 === 0);
+          g.fillStyle = '#92400e';
+          roundRect(1, -23, GATE_W - 2, 5, 2, g);
+          g.fill();
+          g.fillStyle = '#fcd34d';
+          g.fillRect(3, -22, GATE_W - 6, 1.8);
+        }
+
+        /** Pagoda of height ht: y 0 is the tip of its spire, and it widens to PINE_HW at the ground. */
+        function paintPagoda(g, ht) {
+          const hw = (y) => (PINE_HW * y) / ht;
+          const spire = Math.min(24, ht * 0.24);
+          const n = clamp(Math.round((ht - spire) / 42), 1, 8);
+          const tall = (ht - spire - 6) / n;
+          for (let i = n - 1; i >= 0; i--) {
+            const top = spire + i * tall;
+            const eave = top + tall * 0.48;
+            const base = top + tall;
+            const w = hw(eave) * 0.8;
+            // Red walls between dark posts, with lit lattice windows
+            const wall = g.createLinearGradient(-w, 0, w, 0);
+            wall.addColorStop(0, '#dc3a2c');
+            wall.addColorStop(1, '#8f1722');
+            g.fillStyle = wall;
+            g.fillRect(-w, eave - 3, w * 2, base - eave + 5);
+            const bays = Math.max(1, Math.round(w / 7));
+            const bay = (w * 2) / bays;
+            for (let b = 0; b < bays; b++) {
+              const x = -w + b * bay;
+              g.fillStyle = '#fcd34d';
+              g.fillRect(x + bay * 0.24, eave + 4, bay * 0.52, base - eave - 7);
+              g.fillStyle = '#7c1d12';
+              g.fillRect(x + bay / 2 - 0.5, eave + 4, 1, base - eave - 7);
+            }
+            g.fillStyle = '#5b1018';
+            for (let b = 0; b <= bays; b++) g.fillRect(-w + b * bay - 0.9, eave, 1.8, base - eave + 2);
+            g.fillStyle = 'rgba(15,5,20,0.45)';
+            g.fillRect(-w, eave - 1, w * 2, 4);
+            // Tiled roof, sweeping out to corners that turn up
+            const ridge = hw(top) * 0.72 + 2;
+            const tip = hw(eave) + 3;
+            const roof = () => {
+              g.beginPath();
+              g.moveTo(-ridge, top - 1);
+              g.quadraticCurveTo(-ridge - (tip - ridge) * 0.35, eave - 3, -tip, eave - 6);
+              g.quadraticCurveTo(-tip * 0.8, eave + 2, -tip * 0.55, eave + 2);
+              g.lineTo(tip * 0.55, eave + 2);
+              g.quadraticCurveTo(tip * 0.8, eave + 2, tip, eave - 6);
+              g.quadraticCurveTo(ridge + (tip - ridge) * 0.35, eave - 3, ridge, top - 1);
+              g.closePath();
+            };
+            const tiles = g.createLinearGradient(-tip, 0, tip, 0);
+            tiles.addColorStop(0, '#2fb98a');
+            tiles.addColorStop(1, '#0c5f52');
+            g.fillStyle = tiles;
+            roof();
+            g.fill();
+            g.save();
+            g.clip();
+            g.strokeStyle = 'rgba(4,47,46,0.45)';
+            g.lineWidth = 1.1;
+            g.beginPath();
+            for (let x = -5; x <= 5; x++) {
+              g.moveTo((x * ridge) / 5, top - 1);
+              g.lineTo((x * tip) / 5, eave + 3);
+            }
+            g.stroke();
+            g.restore();
+            g.strokeStyle = '#fcd34d';
+            g.lineWidth = 1.8;
+            g.lineCap = 'round';
+            g.beginPath();
+            g.moveTo(-tip, eave - 6);
+            g.quadraticCurveTo(-tip * 0.8, eave + 2, -tip * 0.55, eave + 2);
+            g.lineTo(tip * 0.55, eave + 2);
+            g.quadraticCurveTo(tip * 0.8, eave + 2, tip, eave - 6);
+            g.stroke();
+          }
+          // Stone plinth
+          g.fillStyle = '#a8a29e';
+          g.fillRect(-PINE_HW, ht - 7, PINE_HW * 2, 9);
+          g.fillStyle = '#e7e5e4';
+          g.fillRect(-PINE_HW, ht - 7, PINE_HW * 2, 2);
+          // Golden spire
+          fillPoly(g, '#fcd34d', [0, 0, 1.6, spire * 0.5, 3.4, spire, -3.4, spire, -1.6, spire * 0.5]);
+          g.fillStyle = '#f59e0b';
+          for (const [at, size] of [
+            [0.45, 2.8],
+            [0.78, 4],
+          ]) {
+            g.beginPath();
+            g.ellipse(0, spire * at, size, size * 0.62, 0, 0, 6.29);
+            g.fill();
+          }
+        }
+
+        /** The new year's first thin crescent moon. */
+        function paintCrescent(g) {
+          const glow = g.createRadialGradient(0, 0, 8, 0, 0, 80);
+          glow.addColorStop(0, 'rgba(254,240,190,0.22)');
+          glow.addColorStop(1, 'rgba(254,240,190,0)');
+          g.fillStyle = glow;
+          g.fillRect(-90, -90, 180, 180);
+          g.fillStyle = '#fef3c7';
+          g.beginPath();
+          g.arc(0, 0, 27, -0.9, 2.3);
+          g.quadraticCurveTo(13, 11, Math.cos(-0.9) * 27, Math.sin(-0.9) * 27);
+          g.fill();
+        }
+
+        /** Sky lanterns floating over the valley, wrapped so the layer repeats. */
+        function paintSkyLanterns(g) {
+          const r = mulberry32(88);
+          for (let i = 0; i < 26; i++) {
+            const x = i * (AURORA_W / 26) + r() * 20;
+            const y = 62 + r() * 150;
+            const s = 3.5 + r() * 5;
+            for (const at of [x - AURORA_W, x, x + AURORA_W]) {
+              const glow = g.createRadialGradient(at, y, 0, at, y, s * 3.2);
+              glow.addColorStop(0, 'rgba(255,160,50,0.9)');
+              glow.addColorStop(1, 'rgba(255,120,30,0)');
+              g.fillStyle = glow;
+              g.fillRect(at - s * 3.2, y - s * 3.2, s * 6.4, s * 6.4);
+              fillPoly(g, '#ff8a1f', [at - s * 0.7, y - s, at + s * 0.7, y - s, at + s, y + s * 0.5, at + s * 0.6, y + s, at - s * 0.6, y + s, at - s, y + s * 0.5]);
+              g.fillStyle = '#ffd21f';
+              g.fillRect(at - s * 0.55, y + s * 0.35, s * 1.1, s * 0.65);
+            }
+          }
+        }
+
+        /** A distant plum tree in flower. */
+        function paintFarPlum(g, x, y, h) {
+          g.strokeStyle = '#0a2f35';
+          g.lineCap = 'round';
+          g.lineWidth = h * 0.07;
+          g.beginPath();
+          g.moveTo(x, y);
+          g.quadraticCurveTo(x - h * 0.16, y - h * 0.4, x + h * 0.04, y - h * 0.62);
+          g.moveTo(x - h * 0.06, y - h * 0.36);
+          g.lineTo(x - h * 0.3, y - h * 0.66);
+          g.moveTo(x, y - h * 0.5);
+          g.lineTo(x + h * 0.3, y - h * 0.7);
+          g.stroke();
+          const r = mulberry32(Math.round(x));
+          for (let i = 0; i < 16; i++) {
+            g.fillStyle = i % 3 ? '#b8536c' : '#e08a98';
+            g.beginPath();
+            g.arc(x + (r() - 0.5) * h * 0.78, y - h * (0.55 + r() * 0.38), h * (0.045 + r() * 0.05), 0, 6.29);
+            g.fill();
+          }
+        }
+
+        /** Paving stones, strewn with the red paper that firecrackers leave behind. */
+        function paintStreet(g) {
+          g.fillStyle = 'rgba(69,26,3,0.28)';
+          for (let row = 0; row < 3; row++) {
+            const y = GROUND + 9 + row * 13;
+            g.fillRect(0, y, SNOW_W + 2, 1.4);
+            for (let x = (row % 2) * 21; x < SNOW_W; x += 42) g.fillRect(x, y, 1.4, 13);
+          }
+          const r = mulberry32(206);
+          for (let i = 0; i < 170; i++) {
+            const x = 4 + r() * (SNOW_W - 8);
+            const y = GROUND + 1 + r() * 44;
+            g.save();
+            g.translate(x, y);
+            g.rotate(r() * 3);
+            g.fillStyle = ['#dc2626', '#b91c1c', '#ef4444', '#fcd34d'][Math.floor(r() * 4)];
+            g.fillRect(-1.8, -0.9, 3.6, 1.8);
+            g.restore();
+          }
+        }
+
+        /**
+         * A home with a curved tile roof, gold trim and lanterns. It fills the same space as
+         * paintHouse, including the chimney, because both share one hit box.
+         */
+        function paintTileHome(g, hue, ok, phase) {
+          const look = theme.house;
+          const w = 92;
+          const mid = w / 2;
+          const chx = w * 0.68;
+          // Grey brick chimney with a little tiled cap
+          g.fillStyle = '#8b8f98';
+          g.fillRect(chx, -110, 14, 40);
+          g.fillStyle = '#565b66';
+          for (let i = 0; i < 7; i++) {
+            g.fillRect(chx, -106 + i * 5, 14, 0.9);
+            g.fillRect(chx + (i % 2 ? 4 : 9), -110 + i * 5, 0.9, 5);
+          }
+          fillPoly(g, look.cap, [chx - 4, -112, chx - 1, -116, chx + 15, -116, chx + 18, -112, chx + 16, -109, chx - 2, -109]);
+          g.fillStyle = '#fcd34d';
+          g.fillRect(chx - 2, -110, 18, 1.4);
+
+          // Walls on a stone footing, with red posts at the corners
+          g.fillStyle = look.walls[hue];
+          g.fillRect(6, -60, w - 12, 62);
+          if (hue === 1) {
+            g.fillStyle = 'rgba(15,23,42,0.25)';
+            for (let r = 0; r < 10; r++) {
+              g.fillRect(6, -54 + r * 6, w - 12, 0.9);
+              for (let x = 12 + (r % 2) * 6; x < w - 7; x += 12) g.fillRect(x, -54 + r * 6, 0.9, 6);
+            }
+          }
+          g.fillStyle = '#78716c';
+          g.fillRect(5, -5, w - 10, 7);
+          const shade = g.createLinearGradient(0, -58, 0, -42);
+          shade.addColorStop(0, 'rgba(30,5,15,0.6)');
+          shade.addColorStop(1, 'rgba(30,5,15,0)');
+          g.fillStyle = shade;
+          g.fillRect(6, -58, w - 12, 18);
+          g.fillStyle = '#b91c1c';
+          g.fillRect(6, -58, 4, 60);
+          g.fillRect(w - 10, -58, 4, 60);
+
+          // Lattice windows, brighter once an envelope lands
+          for (const x of [14, w - 30]) {
+            g.fillStyle = '#7f1d1d';
+            g.fillRect(x - 1.5, -44, 19, 19);
+            g.fillStyle = ok ? '#fef08a' : '#fbbf24';
+            g.fillRect(x, -42.5, 16, 16);
+            g.fillStyle = '#7f1d1d';
+            for (const at of [4.6, 10.2]) {
+              g.fillRect(x + at, -42.5, 1.2, 16);
+              g.fillRect(x, -42.5 + at, 16, 1.2);
+            }
+          }
+
+          // Double door with gold studs
+          g.fillStyle = '#fcd34d';
+          g.fillRect(mid - 9.5, -36, 19, 38);
+          g.fillStyle = look.doors[hue];
+          g.fillRect(mid - 8, -34, 16, 36);
+          g.fillStyle = '#fcd34d';
+          g.fillRect(mid - 0.5, -34, 1, 36);
+          for (const x of [-5.5, 4.1])
+            for (const y of [-29, -22, -8]) g.fillRect(mid + x, y, 1.5, 1.5);
+          g.beginPath();
+          g.arc(mid - 2.6, -15, 1.5, 0, 6.29);
+          g.arc(mid + 2.6, -15, 1.5, 0, 6.29);
+          g.fill();
+
+          // Sweeping roof whose corners turn up
+          const roof = () => {
+            g.beginPath();
+            g.moveTo(mid - 13, -93);
+            g.quadraticCurveTo(20, -68, -4, -66);
+            g.quadraticCurveTo(4, -55, 16, -55);
+            g.lineTo(w - 16, -55);
+            g.quadraticCurveTo(w - 4, -55, w + 4, -66);
+            g.quadraticCurveTo(w - 20, -68, mid + 13, -93);
+            g.closePath();
+          };
+          const tiles = g.createLinearGradient(0, -93, 0, -55);
+          tiles.addColorStop(0, look.cap);
+          tiles.addColorStop(1, look.capLow);
+          g.fillStyle = tiles;
+          roof();
+          g.fill();
+          g.save();
+          g.clip();
+          g.strokeStyle = 'rgba(2,20,30,0.4)';
+          g.lineWidth = 1.5;
+          g.beginPath();
+          for (let i = -8; i <= 8; i++) {
+            g.moveTo(mid + i * 1.7, -93);
+            g.quadraticCurveTo(mid + i * 3.4, -70, mid + i * 6.4, -54);
+          }
+          g.stroke();
+          g.restore();
+          g.strokeStyle = '#fcd34d';
+          g.lineWidth = 2;
+          g.lineCap = 'round';
+          g.beginPath();
+          g.moveTo(-4, -66);
+          g.quadraticCurveTo(4, -55, 16, -55);
+          g.lineTo(w - 16, -55);
+          g.quadraticCurveTo(w - 4, -55, w + 4, -66);
+          g.stroke();
+          // Ridge with a gold pearl in the middle
+          g.fillStyle = '#b91c1c';
+          roundRect(mid - 16, -95, 32, 4.5, 2, g);
+          g.fill();
+          g.fillStyle = '#fcd34d';
+          g.beginPath();
+          g.arc(mid, -95.5, 3, 0, 6.29);
+          g.fill();
+
+          // A lantern at each corner, taking turns to glow
+          for (const [i, x] of [
+            [0, 11],
+            [1, w - 11],
+          ]) {
+            const lit = ok || i === phase;
+            const glow = g.createRadialGradient(x, -46, 1, x, -46, 13);
+            glow.addColorStop(0, `rgba(255,170,70,${lit ? 0.75 : 0.25})`);
+            glow.addColorStop(1, 'rgba(255,120,50,0)');
+            g.fillStyle = glow;
+            g.fillRect(x - 13, -59, 26, 26);
+            g.fillStyle = '#fcd34d';
+            g.fillRect(x - 0.5, -56, 1, 19);
+            g.fillRect(x - 2.5, -51.5, 5, 11);
+            g.fillStyle = lit ? '#ff5a3c' : '#c81e1e';
+            g.beginPath();
+            g.ellipse(x, -46, 5.6, 4.6, 0, 0, 6.29);
+            g.fill();
+          }
+
+          // Mandarin trees in pots on both sides
+          for (const x of [5, w - 5]) {
+            fillPoly(g, '#1d4ed8', [x - 4.5, -5, x + 4.5, -5, x + 3, 3, x - 3, 3]);
+            g.fillStyle = '#15803d';
+            g.beginPath();
+            g.arc(x, -11, 7, 0, 6.29);
+            g.fill();
+            g.fillStyle = '#fb923c';
+            g.beginPath();
+            for (const [dx, dy] of [
+              [-3.5, -10],
+              [0.5, -14.5],
+              [3.5, -9.5],
+              [-0.5, -7.5],
+            ]) {
+              g.moveTo(x + dx, dy);
+              g.arc(x + dx, dy, 1.7, 0, 6.29);
+            }
+            g.fill();
+          }
+        }
+
+        /** A diamond kite, about as big as its hit circle (radius 15). Its tail is drawn live. */
+        function paintKite(g) {
+          g.lineJoin = 'round';
+          g.strokeStyle = '#f8fafc';
+          g.lineWidth = 2.5;
+          g.beginPath();
+          g.moveTo(0, -17);
+          g.lineTo(17, -1);
+          g.lineTo(0, 17);
+          g.lineTo(-17, -1);
+          g.closePath();
+          g.stroke();
+          fillPoly(g, '#2563eb', [0, -17, 17, -1, 0, -1]);
+          fillPoly(g, '#fde047', [0, -17, -17, -1, 0, -1]);
+          fillPoly(g, '#7c3aed', [-17, -1, 0, 17, 0, -1]);
+          fillPoly(g, '#38bdf8', [17, -1, 0, 17, 0, -1]);
+          // A cross little face
+          g.fillStyle = '#ffffff';
+          g.beginPath();
+          g.arc(-5, -3, 3.6, 0, 6.29);
+          g.arc(5, -3, 3.6, 0, 6.29);
+          g.fill();
+          g.fillStyle = '#0f172a';
+          g.fillRect(-5.5, -4, 2.4, 2.8);
+          g.fillRect(3.5, -4, 2.4, 2.8);
+          g.strokeStyle = '#0f172a';
+          g.lineWidth = 1.8;
+          g.lineCap = 'round';
+          g.beginPath();
+          g.moveTo(-9, -8.5);
+          g.lineTo(-2.5, -6);
+          g.moveTo(9, -8.5);
+          g.lineTo(2.5, -6);
+          g.moveTo(-3, 6);
+          g.quadraticCurveTo(0, 3, 3, 6);
+          g.stroke();
+        }
+
+        /** The kite's tail, rippling below it with three bows. */
+        function drawKiteTail(sx, y) {
+          const at = (k) => sx + Math.sin(idle * 0.14 + k * 0.9) * k * 1.1;
+          ctx.strokeStyle = '#f8fafc';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          for (let k = 0; k <= 6; k++) ctx.lineTo(at(k), y + 17 + k * 4);
+          ctx.stroke();
+          for (const k of [2, 4, 6]) {
+            const x = at(k);
+            const ty = y + 17 + k * 4;
+            fillPoly(ctx, k === 4 ? '#fde047' : '#38bdf8', [x - 4.5, ty - 3, x, ty, x + 4.5, ty - 3, x + 4.5, ty + 3, x, ty, x - 4.5, ty + 3]);
+          }
+        }
+
+        /** A firecracker flying nose first, its fuse spitting sparks behind it. */
+        function paintFirecracker(g) {
+          g.fillStyle = 'rgba(254,243,199,0.5)';
+          g.fillRect(24, -7, 14, 2);
+          g.fillRect(26, 5, 17, 2);
+          g.strokeStyle = '#e7e5e4';
+          g.lineWidth = 2;
+          g.beginPath();
+          g.moveTo(12, 0);
+          g.quadraticCurveTo(17, -5, 21, 0);
+          g.stroke();
+          g.strokeStyle = '#fde047';
+          g.lineWidth = 1.8;
+          g.lineCap = 'round';
+          g.beginPath();
+          for (let i = 0; i < 8; i++) {
+            const a = i * 0.785 + 0.2;
+            g.moveTo(22 + Math.cos(a) * 2, Math.sin(a) * 2);
+            g.lineTo(22 + Math.cos(a) * (i % 2 ? 6 : 9), Math.sin(a) * (i % 2 ? 6 : 9));
+          }
+          g.stroke();
+          g.fillStyle = '#ffffff';
+          g.beginPath();
+          g.arc(22, 0, 2.6, 0, 6.29);
+          g.fill();
+          // Red tube with gold paper bands and a pale rim, so it stands out at night
+          g.fillStyle = '#fef3c7';
+          roundRect(-15.5, -10.5, 30, 21, 5, g);
+          g.fill();
+          const tube = g.createLinearGradient(0, -9, 0, 9);
+          tube.addColorStop(0, '#ff6a55');
+          tube.addColorStop(0.5, '#dc2626');
+          tube.addColorStop(1, '#8f1420');
+          g.fillStyle = tube;
+          roundRect(-14, -9, 27, 18, 4, g);
+          g.fill();
+          g.fillStyle = '#fcd34d';
+          g.fillRect(-10.5, -9, 4, 18);
+          g.fillRect(6, -9, 4, 18);
+          fillPoly(g, '#fcd34d', [-0.2, -5, 4, 0, -0.2, 5, -4.4, 0]);
+        }
+
+        /** The paper dragon's head, its jaw opening and closing. */
+        function paintDragonHead() {
+          const jaw = 0.16 + 0.14 * Math.sin(idle * 0.14);
+          const sway = Math.sin(idle * 0.2);
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          // Mane: flames of silk streaming back
+          for (const [x, y, len, lift, color] of [
+            [-7, 8, 17, 7, '#15a37f'],
+            [-9, 3, 19, 3, '#f59e0b'],
+            [-9, -3, 20, -2, '#15a37f'],
+            [-7, -9, 18, -7, '#f59e0b'],
+          ]) {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(x + 7, y - 5);
+            ctx.quadraticCurveTo(x - len * 0.5, y - 6 + lift * 0.3, x - len, y + lift + sway * 2.5);
+            ctx.quadraticCurveTo(x - len * 0.4, y + 4 + lift * 0.3, x + 7, y + 5);
+            ctx.fill();
+          }
+          // Lower jaw, hinged at the cheek, with a beard
+          ctx.save();
+          ctx.translate(-2, 5);
+          ctx.rotate(jaw);
+          fillPoly(ctx, '#f8fafc', [7, 7, 9, 16 + sway, 12, 8, 14, 14 + sway, 16, 6]);
+          ctx.fillStyle = '#7f1d1d';
+          ctx.fillRect(2, -3, 16, 5);
+          ctx.fillStyle = '#c81e1e';
+          ctx.beginPath();
+          ctx.moveTo(-4, 0);
+          ctx.lineTo(20, 0);
+          ctx.quadraticCurveTo(24, 5, 17, 7);
+          ctx.quadraticCurveTo(5, 10, -5, 5);
+          ctx.fill();
+          ctx.strokeStyle = '#fcd34d';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(-2, 5);
+          ctx.quadraticCurveTo(8, 8.5, 19, 5);
+          ctx.stroke();
+          fillPoly(ctx, '#ffffff', [8, 0.5, 10, -3, 12, 0.5, 14, 0.5, 16, -4, 18, 0.5]);
+          ctx.restore();
+          // Golden horns
+          ctx.strokeStyle = '#b45309';
+          ctx.lineWidth = 5;
+          const horns = () => {
+            ctx.beginPath();
+            ctx.moveTo(-3, -11);
+            ctx.quadraticCurveTo(-7, -20, -16, -23);
+            ctx.moveTo(-7.5, -18);
+            ctx.lineTo(-7, -24);
+            ctx.stroke();
+          };
+          horns();
+          ctx.strokeStyle = '#fcd34d';
+          ctx.lineWidth = 2.8;
+          horns();
+          // Skull and upper jaw
+          const skin = ctx.createLinearGradient(0, -14, 0, 8);
+          skin.addColorStop(0, '#ff5b45');
+          skin.addColorStop(1, '#d01f27');
+          ctx.fillStyle = skin;
+          ctx.beginPath();
+          ctx.moveTo(-11, 7);
+          ctx.quadraticCurveTo(-15, -11, -2, -14);
+          ctx.quadraticCurveTo(7, -15, 10, -7);
+          ctx.quadraticCurveTo(15, -6, 18, -9);
+          ctx.quadraticCurveTo(25, -10, 25, -3);
+          ctx.quadraticCurveTo(25, 3, 20, 4);
+          ctx.quadraticCurveTo(8, 3, 3, 7);
+          ctx.closePath();
+          ctx.fill();
+          // Gold lip, teeth, cheek curl and nostril
+          ctx.strokeStyle = '#fcd34d';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(23, 3);
+          ctx.quadraticCurveTo(10, 2, 3, 7);
+          ctx.stroke();
+          fillPoly(ctx, '#ffffff', [10, 4, 11.5, 8, 13, 3.8, 16, 4, 18, 9, 20, 4]);
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(-5, 0, 3.6, 0.6, 5.4);
+          ctx.stroke();
+          ctx.fillStyle = '#7f1d1d';
+          ctx.beginPath();
+          ctx.arc(21, -5, 1.5, 0, 6.29);
+          ctx.fill();
+          // Big painted eye under a jade brow
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(4, -7, 5, 0, 6.29);
+          ctx.fill();
+          ctx.fillStyle = '#111827';
+          ctx.beginPath();
+          ctx.arc(5.6, -6.6, 2.6, 0, 6.29);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(5.6, -8.4, 1.5, 1.5);
+          ctx.strokeStyle = '#15a37f';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(-3, -11.5);
+          ctx.quadraticCurveTo(4, -16, 10.5, -9.5);
+          ctx.stroke();
+          // Whisker
+          ctx.strokeStyle = '#fde68a';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(22, -7);
+          ctx.quadraticCurveTo(31, -13 + sway * 2, 27, -19 + sway * 3);
+          ctx.stroke();
+        }
+
+        const DRAGON_LIFT = 6; // how far the dancers hold the body above their own centres
+
+        /**
+         * The dragon's silk body, from the back of the head through every dancer and on to the
+         * tail, so it shortens as dancers are lost.
+         */
+        function paintDragonBody(hx, hy, pts) {
+          const line = [[hx + 8, hy - 4], ...pts.map(([x, y]) => [x, y - DRAGON_LIFT])];
+          const [ax, ay] = line[line.length - 2];
+          const [bx, by] = line[line.length - 1];
+          const d = Math.hypot(bx - ax, by - ay) || 1;
+          line.push([bx + ((bx - ax) / d) * 20, by + ((by - ay) / d) * 20 - 3]);
+          const trace = () => {
+            ctx.beginPath();
+            line.forEach(([x, y]) => ctx.lineTo(x, y));
+          };
+          // Tail: a fan of flames
+          const [tx, ty] = line[line.length - 1];
+          const wag = Math.sin(idle * 0.2) * 3;
+          fillPoly(ctx, '#15a37f', [tx + 4, ty - 4, tx - 14, ty - 9 + wag, tx - 8, ty - 2, tx - 18, ty + wag, tx - 8, ty + 3, tx - 13, ty + 9 + wag, tx + 4, ty + 4]);
+          // Fins along the back
+          for (let i = 1; i < line.length; i++) {
+            const [x0, y0] = line[i - 1];
+            const [x1, y1] = line[i];
+            const len = Math.hypot(x1 - x0, y1 - y0) || 1;
+            const ux = (x1 - x0) / len;
+            const uy = (y1 - y0) / len;
+            for (let at = 3; at < len - 3; at += 8) {
+              // (uy, -ux) turned to point up, since the body runs right to left
+              const x = x0 + ux * at - uy * 6;
+              const y = y0 + uy * at + ux * 6;
+              fillPoly(ctx, '#fbbf24', [x - ux * 4, y - uy * 4, x + ux * 5 - uy * 6, y + uy * 5 + ux * 6, x + ux * 4, y + uy * 4]);
+            }
+          }
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          for (const [width, color, dash] of [
+            [15, '#8f1420', []],
+            [12.5, '#e0302a', []],
+            [8, '#fcd34d', [1, 9]],
+            [4, '#e0302a', [1, 9]],
+          ]) {
+            ctx.setLineDash(dash);
+            ctx.lineWidth = width;
+            ctx.strokeStyle = color;
+            trace();
+            ctx.stroke();
+          }
+          ctx.setLineDash([]);
+        }
+
+        /** A dancer holding one hoop of the dragon up on a pole, centred on (x, y). */
+        function paintDancer(x, y, phase, alpha, tilt) {
+          const step = Math.sin(idle * 0.3 + phase);
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.globalAlpha = alpha;
+          ctx.lineCap = 'round';
+          // Legs, running on air
+          ctx.lineWidth = 3.6;
+          for (const [side, color] of [
+            [-1, '#b45309'],
+            [1, '#f59e0b'],
+          ]) {
+            ctx.strokeStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(0, 13);
+            ctx.lineTo(side * step * 5 + 1, 17);
+            ctx.lineTo(side * step * 6 - 2, 21);
+            ctx.stroke();
+          }
+          // Pole, then the hoop of the dragon's body it carries
+          ctx.strokeStyle = '#92400e';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(4, 11);
+          ctx.lineTo(1, -4);
+          ctx.stroke();
+          ctx.save();
+          ctx.translate(0, -DRAGON_LIFT);
+          ctx.rotate(tilt);
+          ctx.fillStyle = '#fcd34d';
+          roundRect(-5, -8.5, 10, 17, 4);
+          ctx.fill();
+          ctx.fillStyle = '#15a37f';
+          roundRect(-2.8, -8.5, 5.6, 17, 2.5);
+          ctx.fill();
+          ctx.restore();
+          // Jacket, sash and arms up on the pole
+          ctx.fillStyle = '#fde047';
+          roundRect(-4.5, 6, 9, 9, 3);
+          ctx.fill();
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(-4.5, 11.5, 9, 2);
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(-3, 8);
+          ctx.lineTo(3, 5.5);
+          ctx.stroke();
+          // Head with a red headband
+          ctx.fillStyle = '#eab68a';
+          ctx.beginPath();
+          ctx.arc(-1, 3.5, 4, 0, 6.29);
+          ctx.fill();
+          ctx.fillStyle = '#1c1009';
+          ctx.beginPath();
+          ctx.arc(-1, 3, 4.2, Math.PI * 0.95, Math.PI * 1.95);
+          ctx.fill();
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(-5, 1.6, 8, 1.7);
+          ctx.restore();
+        }
+
+        /** The dragon's golden pearl, wrapped in flame, leaning by `swing` radians. */
+        function paintPearl(x, y, swing, alpha, dull) {
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.translate(x, y);
+          ctx.rotate(swing);
+          for (const [k, color] of [
+            [1, dull ? '#475569' : '#ea580c'],
+            [0.72, dull ? '#64748b' : '#fbbf24'],
+          ]) {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(-11 * k, 3);
+            ctx.quadraticCurveTo(-13 * k, -7 * k, -7 * k, -13 * k);
+            ctx.quadraticCurveTo(-6 * k, -8 * k, -3 * k, -9 * k);
+            ctx.quadraticCurveTo(-2 * k, -15 * k, 3 * k, -18 * k);
+            ctx.quadraticCurveTo(3 * k, -11 * k, 7 * k, -10 * k);
+            ctx.quadraticCurveTo(13 * k, -5 * k, 11 * k, 3);
+            ctx.fill();
+          }
+          const pearl = ctx.createRadialGradient(-3, -1, 1, 0, 2, 10);
+          pearl.addColorStop(0, '#ffffff');
+          pearl.addColorStop(0.45, dull ? '#cbd5e1' : '#fde68a');
+          pearl.addColorStop(1, dull ? '#64748b' : '#d97706');
+          ctx.fillStyle = pearl;
+          ctx.beginPath();
+          ctx.arc(0, 2, 9, 0, 6.29);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        /** Luck pickup: a mandarin orange with its leaves on. */
+        function paintMandarin(x, y) {
+          const r = 13 + Math.sin(idle * 0.15) * 0.6;
+          ctx.fillStyle = '#fff7ed';
+          ctx.beginPath();
+          ctx.ellipse(x, y + 1, r + 2, r + 1, 0, 0, 6.29);
+          ctx.fill();
+          const skin = ctx.createRadialGradient(x - 4, y - 4, 2, x, y + 1, r);
+          skin.addColorStop(0, '#fdba74');
+          skin.addColorStop(1, '#ea580c');
+          ctx.fillStyle = skin;
+          ctx.beginPath();
+          ctx.ellipse(x, y + 1, r, r - 1, 0, 0, 6.29);
+          ctx.fill();
+          paintLeaf(ctx, x, y - 10, 15, -0.5, '#16a34a');
+          paintLeaf(ctx, x, y - 10, 12, -2.5, '#15803d');
+          ctx.strokeStyle = '#78350f';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(x, y - 9);
+          ctx.lineTo(x + 1, y - 14);
+          ctx.stroke();
+        }
+
+        /** A silk pouch tied with a cord. */
+        function paintPouch(x, y, color, cord) {
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.moveTo(x - 4, y - 5);
+          ctx.quadraticCurveTo(x - 16, y + 9, x - 7, y + 10);
+          ctx.lineTo(x + 7, y + 10);
+          ctx.quadraticCurveTo(x + 16, y + 9, x + 4, y - 5);
+          ctx.lineTo(x + 8, y - 12);
+          ctx.lineTo(x + 3, y - 10);
+          ctx.lineTo(x, y - 13);
+          ctx.lineTo(x - 3, y - 10);
+          ctx.lineTo(x - 8, y - 12);
+          ctx.fill();
+          ctx.strokeStyle = cord;
+          ctx.lineWidth = 2.6;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(x - 5, y - 5.5);
+          ctx.lineTo(x + 5, y - 5.5);
+          ctx.stroke();
+          fillPoly(ctx, cord, [x, y - 2, x + 4.5, y + 3, x, y + 8, x - 4.5, y + 3]);
+          fillPoly(ctx, color, [x, y + 1, x + 1.8, y + 3, x, y + 5, x - 1.8, y + 3]);
+        }
+
+        /** A falling red envelope with a gold seal. */
+        function paintRedEnvelope(x, y, r) {
+          ctx.fillStyle = '#fcd34d';
+          ctx.fillRect(x - r - 1, y - r * 1.5 - 1, r * 2 + 2, r * 3 + 2);
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(x - r, y - r * 1.5, r * 2, r * 3);
+          ctx.fillStyle = '#991b1b';
+          ctx.beginPath();
+          ctx.moveTo(x - r, y - r * 1.5);
+          ctx.quadraticCurveTo(x, y - r * 0.1, x + r, y - r * 1.5);
+          ctx.fill();
+          ctx.fillStyle = '#fcd34d';
+          ctx.beginPath();
+          ctx.arc(x, y + r * 0.1, r * 0.48, 0, 6.29);
+          ctx.fill();
+        }
+
+        /** A jade ring on a red cord. */
+        function paintJade(x, y) {
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(x, y - 7);
+          ctx.lineTo(x, y - 14);
+          ctx.moveTo(x, y + 9);
+          ctx.lineTo(x, y + 14);
+          ctx.stroke();
+          ctx.lineWidth = 6;
+          ctx.strokeStyle = '#34d399';
+          ctx.beginPath();
+          ctx.arc(x, y + 1, 6.5, 0, 6.29);
+          ctx.stroke();
+          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = '#d1fae5';
+          ctx.beginPath();
+          ctx.arc(x, y + 1, 7.5, 3.4, 5);
+          ctx.stroke();
+        }
+
+        /** A steaming cup of tea. */
+        function paintTea(x, y) {
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath();
+          ctx.moveTo(x - 9, y - 2);
+          ctx.quadraticCurveTo(x - 7, y + 9, x - 3, y + 9);
+          ctx.lineTo(x + 3, y + 9);
+          ctx.quadraticCurveTo(x + 7, y + 9, x + 9, y - 2);
+          ctx.fill();
+          ctx.fillStyle = '#65a30d';
+          ctx.beginPath();
+          ctx.ellipse(x, y - 2, 8, 2.2, 0, 0, 6.29);
+          ctx.fill();
+          ctx.strokeStyle = '#2563eb';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(x - 6.5, y + 4);
+          ctx.lineTo(x + 6.5, y + 4);
+          ctx.stroke();
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(x - 3, y - 6);
+          ctx.quadraticCurveTo(x - 6, y - 9, x - 3, y - 12);
+          ctx.moveTo(x + 3, y - 6);
+          ctx.quadraticCurveTo(x, y - 9, x + 3, y - 12);
+          ctx.stroke();
+        }
+
+        /** A pleated dumpling. */
+        function paintDumpling(x, y) {
+          ctx.fillStyle = '#fef3c7';
+          ctx.beginPath();
+          ctx.moveTo(x - 12, y + 6);
+          ctx.quadraticCurveTo(x - 9, y - 9, x, y - 9);
+          ctx.quadraticCurveTo(x + 9, y - 9, x + 12, y + 6);
+          ctx.quadraticCurveTo(x, y + 11, x - 12, y + 6);
+          ctx.fill();
+          ctx.strokeStyle = '#d6a35c';
+          ctx.lineWidth = 1.6;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          for (const k of [-2, -1, 0, 1, 2]) {
+            ctx.moveTo(x + k * 3, y - 7.5 + Math.abs(k) * 1.2);
+            ctx.lineTo(x + k * 3.8, y - 1 + Math.abs(k) * 0.8);
+          }
+          ctx.stroke();
+        }
+
+        /** A scrap of gold paper, turning as it falls. `v` is its own fall speed, used to vary the spin. */
+        function confettiPath(x, y, r, v) {
+          const a = idle * 0.04 * (v - 0.4) + v * 20;
+          const c = Math.cos(a) * r * 1.5;
+          const s = Math.sin(a) * r * 1.5;
+          ctx.moveTo(x + c, y + s);
+          ctx.lineTo(x - s * 0.55, y + c * 0.55);
+          ctx.lineTo(x - c, y - s);
+          ctx.lineTo(x + s * 0.55, y - c * 0.55);
+        }
+
+        /** Lunar New Year: gold coins on a red cord. They go one by one as the luck runs out. */
+        function paintCoinMeter(m) {
+          const tip = m.x + (m.end - m.x) * m.share;
+          meterLine(m, m.x, m.end);
+          m.outline();
+          // The cord, with a knot and tassel at the near end
+          meterLine(m, m.x - 8, m.end);
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = '#ef4444';
+          ctx.stroke();
+          fillPoly(ctx, '#dc2626', [m.x - 12, m.y - 7, m.x - 5, m.y, m.x - 12, m.y + 7, m.x - 19, m.y]);
+          ctx.beginPath();
+          for (const dy of [-4, 0, 4]) {
+            ctx.moveTo(m.x - 17, m.y);
+            ctx.lineTo(m.x - 23, m.y + dy);
+          }
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+          if (m.share <= 0) return;
+          const n = Math.round((m.end - m.x) / 19);
+          const gap = (m.end - m.x) / n;
+          for (let i = 0; i < n; i++) {
+            // The last coin shrinks away before the next one starts to go
+            const k = clamp((tip - m.x) / gap - i, 0, 1);
+            if (k <= 0) break;
+            const x = m.x + (i + 0.5) * gap;
+            const r = 9.5 * Math.sqrt(k);
+            ctx.fillStyle = m.alarm ? '#be123c' : '#92400e';
+            ctx.beginPath();
+            ctx.arc(x, m.y, r, 0, 6.29);
+            ctx.fill();
+            ctx.fillStyle = m.alarm ? '#fb7185' : '#fcd34d';
+            ctx.beginPath();
+            ctx.arc(x, m.y, r * 0.84, 0, 6.29);
+            ctx.fill();
+            ctx.fillStyle = m.alarm ? '#fecdd3' : '#fef3c7';
+            ctx.beginPath();
+            ctx.arc(x, m.y, r * 0.84, 3.3, 5.2);
+            ctx.arc(x, m.y, r * 0.62, 5.2, 3.3, true);
+            ctx.fill();
+            ctx.fillStyle = '#7c2d12';
+            ctx.fillRect(x - r * 0.28, m.y - r * 0.28, r * 0.56, r * 0.56);
+          }
+        }
+
         function drawBackground(scroll) {
           ctx.drawImage(art.sky.img, 0, 0, VW, H);
 
@@ -4642,13 +5692,18 @@
         function drawChain(sleighX, sleighY, pts, alpha, bob) {
           if (!pts.length) return;
           ctx.save();
-          ctx.globalAlpha = alpha * 0.85;
-          ctx.strokeStyle = theme.rope;
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.moveTo(sleighX - REIN_HITCH_X, sleighY + REIN_HITCH_Y);
-          for (let k = 0; k < pts.length; k++) ctx.lineTo(pts[k].sx + 9, pts[k].y + bob(k) - 1);
-          ctx.stroke();
+          if (theme.body) {
+            ctx.globalAlpha = alpha;
+            theme.body(sleighX - REIN_HITCH_X, sleighY + REIN_HITCH_Y, pts.map((p, k) => [p.sx, p.y + bob(k)]));
+          } else {
+            ctx.globalAlpha = alpha * 0.85;
+            ctx.strokeStyle = theme.rope;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(sleighX - REIN_HITCH_X, sleighY + REIN_HITCH_Y);
+            for (let k = 0; k < pts.length; k++) ctx.lineTo(pts[k].sx + 9, pts[k].y + bob(k) - 1);
+            ctx.stroke();
+          }
           ctx.restore();
           for (let k = pts.length - 1; k >= 0; k--) {
             const p = pts[k];
