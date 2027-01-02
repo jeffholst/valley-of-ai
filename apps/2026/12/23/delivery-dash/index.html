@@ -673,7 +673,8 @@
        * - The calendar theme (see THEMES) changes art, music and wording only. The sim never
        *   reads it, so courses, scores and replays are the same under every theme.
        * - All art is drawn with canvas paths (no emoji glyphs via fillText, which render
-       *   blank on Safari). All audio is synthesised with Web Audio.
+       *   blank on Safari). Sound effects are synthesised with Web Audio; the music is one
+       *   recorded track per theme, in the music folder (credits in music/CREDITS.md).
        */
       (() => {
         'use strict';
@@ -955,14 +956,13 @@
           if (m) raceData = decodeRun(decodeURIComponent(m[1]));
         }
 
-        /* ---------------- Audio (Web Audio, synthesised) ---------------- */
+        /* ---------------- Audio (Web Audio) ---------------- */
         let ac = null;
         let quiet = false; // true while a run is being re-flown off screen (see scoreTimeline)
         let sfxBus = null; // every sound effect plays through this
         let musicBus = null; // exists only while music is playing
-        let musicTimer = null;
-        let nextNoteAt = 0;
-        let noteIdx = 0;
+        let musicSrc = null;
+        let track = null; // the theme's recording: { id, buffer }, without a buffer until it has loaded
 
         /** Create/resume the audio context. Must be called from a user gesture. */
         function wakeAudio() {
@@ -971,10 +971,34 @@
             if (!Ctx) return;
             ac = new Ctx();
             sfxBus = ac.createGain();
-            sfxBus.gain.value = save.sfx ? 0.5 : 0;
+            sfxBus.gain.value = save.sfx ? 1 : 0;
             sfxBus.connect(ac.destination);
           }
           if (ac.state === 'suspended') ac.resume();
+        }
+
+        /**
+         * Fetch and decode the theme's track ahead of the first run, so it starts with the
+         * first tap. Only one is kept: decoded, each takes about 40 MB. Without it (offline,
+         * say) the game just plays without music, and the next call tries again.
+         */
+        async function loadTrack() {
+          if (!save.music || (track && track.id === theme.id)) return;
+          const mine = { id: theme.id, buffer: null };
+          track = mine;
+          try {
+            const res = await fetch(`music/${mine.id}.mp3`);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const bytes = await res.arrayBuffer();
+            // Decoding needs no user gesture in an offline context, unlike the real one
+            const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+            const buffer = await new Promise((done, fail) => new Ctx(2, 1, 44100).decodeAudioData(bytes, done, fail));
+            if (track !== mine) return; // another theme was picked meanwhile
+            mine.buffer = buffer;
+            syncMusic();
+          } catch {
+            if (track === mine) track = null;
+          }
         }
 
         /**
@@ -984,24 +1008,41 @@
         function syncMusic() {
           const want = state === 'play' && save.music;
           if (want && !musicBus && ac) {
+            if (!track || !track.buffer) {
+              loadTrack(); // it calls back here when the track is ready
+              return;
+            }
             musicBus = ac.createGain();
-            musicBus.gain.value = 0.5;
+            musicBus.gain.value = 0.4;
             musicBus.connect(ac.destination);
-            nextNoteAt = ac.currentTime + 0.05;
-            scheduleMusic();
-            musicTimer = setInterval(scheduleMusic, 120);
+            musicSrc = ac.createBufferSource();
+            musicSrc.buffer = track.buffer;
+            // The recording goes on a little past the loop's end, so the seam cannot be heard
+            musicSrc.loop = true;
+            [musicSrc.loopStart, musicSrc.loopEnd] = theme.loop;
+            musicSrc.connect(musicBus);
+            musicSrc.start();
           } else if (!want && musicBus) {
-            clearInterval(musicTimer);
-            // Notes are queued slightly ahead, so cut their bus (with a tiny fade to avoid a click)
             const bus = musicBus;
+            const now = ac.currentTime;
             musicBus = null;
-            bus.gain.setTargetAtTime(0, ac.currentTime, 0.015);
-            setTimeout(() => bus.disconnect(), 120);
+            if (state === 'dead' && save.music) {
+              // The end of a run slows the record to a halt
+              musicSrc.playbackRate.setValueAtTime(1, now);
+              musicSrc.playbackRate.linearRampToValueAtTime(0.2, now + 0.7);
+              bus.gain.setTargetAtTime(0, now + 0.3, 0.15);
+              musicSrc.stop(now + 1.2);
+            } else {
+              bus.gain.setTargetAtTime(0, now, 0.03);
+              musicSrc.stop(now + 0.25);
+            }
+            musicSrc.onended = () => bus.disconnect();
+            musicSrc = null;
           }
         }
 
-        /** Play one enveloped oscillator note, as a sound effect unless given another bus. */
-        function tone(freq, at, dur, type, vol, slideTo, bus = sfxBus) {
+        /** Play one enveloped oscillator note. */
+        function tone(freq, at, dur, type, vol, slideTo) {
           if (!ac || !freq || quiet) return;
           const o = ac.createOscillator();
           const g = ac.createGain();
@@ -1011,13 +1052,13 @@
           g.gain.setValueAtTime(0.0001, at);
           g.gain.exponentialRampToValueAtTime(vol, at + 0.012);
           g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-          o.connect(g).connect(bus);
+          o.connect(g).connect(sfxBus);
           o.start(at);
           o.stop(at + dur + 0.02);
         }
 
-        /** Short filtered noise burst (crash / snow puff), now and as a sound effect unless told otherwise. */
-        function noise(dur, vol, at = 0, bus = sfxBus) {
+        /** Short filtered noise burst (crash / snow puff). */
+        function noise(dur, vol) {
           if (!ac || quiet) return;
           const buf = ac.createBuffer(1, Math.floor(ac.sampleRate * dur), ac.sampleRate);
           const data = buf.getChannelData(0);
@@ -1026,178 +1067,9 @@
           const g = ac.createGain();
           g.gain.value = vol;
           src.buffer = buf;
-          src.connect(g).connect(bus);
-          src.start(at);
+          src.connect(g).connect(sfxBus);
+          src.start();
         }
-
-        /** One step of a drum pattern: D a deep beat, d a lighter one, c a cymbal, . nothing. */
-        function drum(hit, at) {
-          if (hit === 'D') tone(150, at, 0.3, 'sine', 0.34, 52, musicBus);
-          if (hit === 'd') tone(230, at, 0.14, 'sine', 0.2, 95, musicBus);
-          if (hit === 'c') noise(0.14, 0.05, at, musicBus);
-        }
-
-        // Tunes, one note per step (frequencies in Hz, 0 = rest), with a bass note every
-        // `beat` steps (4 unless given) and a sleigh-bell tick unless tick is false
-        const N = { C3: 130.8, F2: 87.3, G2: 98, A2: 110, E3: 164.8, G3: 196, Gs3: 207.7, A3: 220, B3: 246.9, C4: 261.6, D4: 293.7, E4: 329.6, F4: 349.2, G4: 392, Gs4: 415.3, A4: 440, B4: 493.9, C5: 523.3, D5: 587.3, Ds5: 622.3, E5: 659.3, F5: 698.5, G5: 784, Gs5: 830.6, A5: 880, B5: 987.8, C6: 1046.5, D6: 1174.7, E6: 1318.5 };
-        // Original sleigh-bell loop
-        const TUNE_SLEIGH = {
-          melody: [
-            N.E5, N.G5, N.C6, N.G5, N.A5, N.G5, N.E5, 0,
-            N.D5, N.F5, N.A5, N.F5, N.G5, N.E5, N.C5, 0,
-            N.E5, N.G5, N.C6, N.E6, N.D6, N.C6, N.A5, 0,
-            N.G5, N.A5, N.G5, N.F5, N.E5, N.D5, N.C5, 0,
-          ],
-          bass: [N.C3, N.A2, N.F2, N.G2, N.C3, N.A2, N.F2, N.G2],
-        };
-        // Auld Lang Syne (traditional)
-        const TUNE_AULD = {
-          melody: [
-            N.C5, 0, 0, N.C5, N.C5, 0, N.E5, 0,
-            N.D5, 0, 0, N.C5, N.D5, 0, N.E5, 0,
-            N.C5, 0, 0, N.C5, N.E5, 0, N.G5, 0,
-            N.A5, 0, 0, 0, 0, 0, N.A5, 0,
-            N.G5, 0, 0, N.E5, N.E5, 0, N.C5, 0,
-            N.D5, 0, 0, N.C5, N.D5, 0, N.E5, 0,
-            N.C5, 0, 0, N.A4, N.A4, 0, N.G4, 0,
-            N.C5, 0, 0, 0, 0, 0, N.G4, 0,
-          ],
-          bass: [N.C3, N.C3, N.G2, N.G2, N.C3, N.C3, N.F2, N.F2, N.C3, N.C3, N.G2, N.G2, N.A2, N.F2, N.C3, N.C3],
-        };
-        // Original, calmer loop for the rest of the year
-        const TUNE_WINTER = {
-          melody: [
-            N.A4, N.C5, N.E5, 0, N.G5, 0, N.E5, 0,
-            N.F5, N.E5, N.C5, 0, N.D5, 0, N.C5, 0,
-            N.A4, N.C5, N.E5, 0, N.A5, 0, N.G5, 0,
-            N.E5, N.D5, N.C5, 0, N.D5, 0, N.G4, 0,
-          ],
-          bass: [N.A2, N.C3, N.F2, N.G2, N.A2, N.F2, N.C3, N.G2],
-        };
-        // Original waltz: two steps to a beat, three beats to a bar
-        const WALTZ_C = [N.C3, N.E4, N.G4];
-        const WALTZ_AM = [N.A2, N.C4, N.E4];
-        const WALTZ_F = [N.F2, N.A3, N.C4];
-        const WALTZ_G = [N.G2, N.B3, N.D4];
-        const TUNE_WALTZ = {
-          beat: 2,
-          tick: false,
-          melody: [
-            N.E5, 0, N.G5, 0, N.C6, 0, N.B5, 0, N.A5, 0, N.G5, 0,
-            N.A5, 0, 0, 0, N.E5, 0, N.A5, 0, 0, 0, 0, 0,
-            N.F5, 0, N.A5, 0, N.C6, 0, N.D6, 0, N.C6, 0, N.A5, 0,
-            N.B5, 0, 0, 0, N.G5, 0, N.B5, 0, 0, 0, 0, 0,
-            N.E5, N.G5, N.C6, 0, N.G5, 0, N.A5, N.C6, N.E6, 0, N.C6, 0,
-            N.D6, 0, N.C6, 0, N.A5, 0, N.G5, 0, N.B5, 0, N.D6, 0,
-            N.E6, 0, 0, N.D6, N.C6, 0, N.A5, 0, N.B5, 0, N.D6, 0,
-            N.C6, 0, 0, 0, N.G5, 0, N.C6, 0, 0, 0, 0, 0,
-          ],
-          bass: [
-            WALTZ_C, WALTZ_C, WALTZ_AM, WALTZ_AM, WALTZ_F, WALTZ_F, WALTZ_G, WALTZ_G,
-            WALTZ_C, WALTZ_AM, WALTZ_F, WALTZ_G, WALTZ_C, WALTZ_G, WALTZ_C, WALTZ_C,
-          ].flat(),
-        };
-
-        // Original five-note tune over a parade drum and cymbal pattern
-        const TUNE_DRAGON = {
-          tick: false,
-          drums: 'D..dD.ddD.dcDdDc',
-          melody: [
-            N.G5, 0, N.A5, N.G5, N.E5, 0, N.G5, 0, N.D5, N.E5, N.G5, N.E5, N.D5, 0, N.C5, 0,
-            N.D5, 0, N.E5, N.G5, N.A5, 0, N.G5, N.E5, N.G5, 0, 0, N.A5, N.G5, 0, 0, 0,
-            N.C6, 0, N.D6, N.C6, N.A5, 0, N.G5, N.A5, N.C6, N.A5, N.G5, N.E5, N.G5, 0, N.E5, 0,
-            N.D5, N.E5, N.G5, 0, N.A5, N.G5, N.E5, N.D5, N.C5, 0, N.G5, 0, N.C6, 0, 0, 0,
-          ],
-          bass: [N.C3, N.A2, N.G2, N.C3, N.G2, N.A2, N.C3, N.G2, N.F2, N.A2, N.C3, N.A2, N.G2, N.A2, N.C3, N.C3],
-        };
-
-        // Original skipping tune over an oom-pah bass: a low note, then the chord above it
-        const OOM_C = [N.C3, N.G3, N.E3, N.G3];
-        const OOM_F = [N.F2, N.C4, N.A3, N.C4];
-        const OOM_G = [N.G2, N.D4, N.B3, N.D4];
-        const OOM_AM = [N.A2, N.C4, N.E3, N.C4];
-        const TUNE_BEE = {
-          beat: 2,
-          tick: false,
-          drums: '..c...c.',
-          melody: [
-            N.E5, 0, N.G5, N.E5, N.C5, 0, N.G5, 0, N.A5, N.G5, N.E5, 0, N.G5, 0, 0, 0,
-            N.F5, 0, N.A5, N.F5, N.D5, 0, N.A5, 0, N.B5, N.A5, N.G5, 0, N.D5, 0, 0, 0,
-            N.C6, 0, N.B5, N.A5, N.E5, 0, N.A5, 0, N.A5, N.G5, N.F5, 0, N.A5, 0, N.C6, 0,
-            N.B5, 0, N.G5, N.A5, N.B5, 0, N.D6, 0, N.C6, N.G5, N.E5, N.G5, N.C6, 0, 0, 0,
-          ],
-          bass: [OOM_C, OOM_C, OOM_F, OOM_G, OOM_AM, OOM_F, OOM_G, OOM_C].flat(),
-        };
-
-        // Original easy-going tune: long notes over a gently picked bass
-        const PICK_C = [N.C3, N.G3, N.C4, N.G3];
-        const PICK_F = [N.F2, N.A3, N.C4, N.A3];
-        const PICK_AM = [N.A2, N.E3, N.A3, N.E3];
-        const TUNE_BALLOON = {
-          beat: 2,
-          tick: false,
-          melody: [
-            N.E5, 0, 0, N.G5, 0, 0, N.A5, 0, N.G5, 0, 0, 0, N.E5, 0, N.D5, 0,
-            N.C5, 0, 0, N.F5, 0, 0, N.A5, 0, N.G5, 0, 0, 0, 0, 0, N.E5, N.G5,
-            N.C6, 0, 0, N.B5, 0, 0, N.A5, 0, N.E5, 0, 0, N.G5, 0, 0, 0, 0,
-            N.F5, 0, N.A5, 0, N.G5, 0, N.D5, 0, N.C5, 0, 0, 0, 0, 0, 0, 0,
-          ],
-          bass: [PICK_C, PICK_C, PICK_F, PICK_C, PICK_AM, PICK_AM, [N.F2, N.A3, N.G2, N.B3], PICK_C].flat(),
-        };
-
-        // Original synth tune: a running bass under a bright arpeggio
-        const RUN_AM = [N.A2, N.A2, N.A3, N.A2, N.A2, N.A3, N.A2, N.G3];
-        const RUN_F = [N.F2, N.F2, N.F4, N.F2, N.F2, N.C4, N.F2, N.A3];
-        const RUN_C = [N.C3, N.C3, N.C4, N.C3, N.C3, N.G3, N.C3, N.E3];
-        const RUN_G = [N.G2, N.G2, N.G3, N.G2, N.G2, N.D4, N.G2, N.B3];
-        const TUNE_STAR = {
-          beat: 1,
-          tick: false,
-          lead: ['sawtooth', 0.04],
-          low: ['triangle', 0.1],
-          drums: 'D.c.d.cc',
-          melody: [
-            N.A4, N.C5, N.E5, N.A5, N.E5, N.C5, N.B5, N.A5, N.A4, N.C5, N.F5, N.A5, N.C6, N.A5, N.F5, N.C5,
-            N.G4, N.C5, N.E5, N.G5, N.C6, N.G5, N.E5, N.D5, N.G4, N.D5, N.G5, N.B5, N.D6, 0, N.B5, N.G5,
-            N.E6, 0, N.C6, N.A5, N.E5, N.A5, N.C6, N.D6, N.C6, 0, N.A5, N.F5, N.C5, N.F5, N.A5, N.C6,
-            N.G5, 0, N.E5, N.G5, N.C6, 0, N.E6, N.C6, N.D6, N.B5, N.G5, N.D5, N.B5, 0, N.E5, 0,
-          ],
-          bass: [RUN_AM, RUN_F, RUN_C, RUN_G, RUN_AM, RUN_F, RUN_C, RUN_G].flat(),
-        };
-
-        // Original tiptoe tune: a sneaking minor melody over a plucked bass
-        const TIP_AM = [N.A2, N.E3, N.C4, N.E3];
-        const TIP_E = [N.E3, N.B3, N.Gs3, N.B3];
-        const TIP_F = [N.F2, N.C4, N.A3, N.C4];
-        const TUNE_WITCH = {
-          beat: 2,
-          tick: false,
-          low: ['triangle', 0.13],
-          drums: 'd...c..cd.d.c...',
-          melody: [
-            N.A4, 0, N.C5, 0, N.E5, 0, 0, N.Ds5, N.E5, 0, N.C5, 0, N.A4, 0, 0, 0,
-            N.Gs4, 0, N.B4, 0, N.E5, 0, 0, N.Ds5, N.E5, 0, N.B4, 0, N.Gs4, 0, 0, 0,
-            N.A4, N.C5, N.E5, N.A5, 0, N.Gs5, N.A5, 0, N.F5, 0, N.A5, 0, N.C6, 0, N.A5, N.F5,
-            N.E5, 0, N.Ds5, N.E5, 0, N.F5, N.E5, 0, N.D5, N.C5, N.B4, N.Gs4, N.A4, 0, 0, 0,
-          ],
-          bass: [TIP_AM, TIP_AM, TIP_E, TIP_E, TIP_AM, TIP_F, TIP_E, TIP_AM].flat(),
-        };
-
-        // Original barn dance: a fiddle reel over stomps, claps and an oom-pah bass
-        const TUNE_BARN = {
-          beat: 2,
-          tick: false,
-          lead: ['sawtooth', 0.045],
-          low: ['triangle', 0.13],
-          drums: 'D.c.D.cc',
-          melody: [
-            N.E5, N.G5, N.E5, N.D5, N.C5, N.D5, N.E5, N.G5, N.A5, N.G5, N.E5, N.G5, N.A5, 0, N.C6, 0,
-            N.F5, N.A5, N.F5, N.E5, N.D5, N.E5, N.F5, N.A5, N.G5, N.E5, N.D5, N.B4, N.C5, 0, N.G4, 0,
-            N.C6, 0, N.C6, N.B5, N.A5, N.G5, N.E5, N.G5, N.A5, N.B5, N.C6, N.A5, N.G5, 0, N.E5, 0,
-            N.F5, N.G5, N.A5, N.F5, N.G5, N.E5, N.C5, N.E5, N.D5, N.E5, N.D5, N.B4, N.C5, 0, N.C5, 0,
-          ],
-          bass: [OOM_C, OOM_AM, OOM_F, [N.G2, N.D4, N.C3, N.G3], OOM_C, OOM_F, [N.F2, N.A3, N.C3, N.G3], [N.G2, N.D4, N.C3, N.G3]].flat(),
-        };
 
         /* ---------------- Calendar themes ---------------- */
         /**
@@ -1218,8 +1090,8 @@
          *              drawMeter). Without a name it is called Cheer; without a paint it is a plain bar
          *   sleigh     body (top, bottom) and metalwork
          *   rider      coat, hat ('santa', 'party' or 'bobble'), hat colours and beard
-         *   tune       the music in flight, perhaps with drums (see drum) and its own voices: lead and low are
-         *              each a waveform and its loudness
+         *   loop       where its track, music/<id>.mp3, repeats: from and to, in seconds. It opens with
+         *              whatever comes before that
          *
          * Everything else comes from SNOWY, the sleigh in its snowy valley. A theme that is set
          * somewhere else gives its own version of any of these. Parts left out of words, crash and
@@ -1354,7 +1226,7 @@
             meter: { name: 'Sparkle', paint: paintSparklerMeter },
             sleigh: { top: '#fcd34d', bottom: '#b45309', metal: '#e2e8f0' },
             rider: { coat: '#7c3aed', hat: 'party', hatColor: '#e2e8f0', trim: '#db2777', beard: false },
-            tune: TUNE_AULD,
+            loop: [22.5, 112.5],
           },
           {
             id: 'christmas',
@@ -1372,7 +1244,7 @@
             meter: { name: 'Cheer', paint: paintCaneMeter },
             sleigh: { top: '#f43f5e', bottom: '#9f1239', metal: '#fbbf24' },
             rider: { coat: '#dc2626', hat: 'santa', hatColor: '#dc2626', trim: '#ffffff', beard: true },
-            tune: TUNE_SLEIGH,
+            loop: [10.5882, 74.1176],
           },
           {
             id: 'dragon',
@@ -1400,7 +1272,7 @@
             gifts: ['#dc2626', '#0d9488', '#7c3aed', '#c2410c', '#fcd34d'],
             treat: { one: 'mandarin', many: 'mandarin oranges', paint: paintMandarin },
             meter: { name: 'Luck', paint: paintCoinMeter },
-            tune: TUNE_DRAGON,
+            loop: [0, 93.3333],
             words: {
               cargo: 'red envelopes',
               gates: 'lanterns and pagodas',
@@ -1488,7 +1360,7 @@
             gifts: ['#be185d', '#7e22ce', '#e11d48', '#c2410c', '#fff1f2'],
             treat: { one: 'heart', many: 'hearts', paint: paintHeart },
             meter: { name: 'Love', paint: paintArrowMeter },
-            tune: TUNE_WALTZ,
+            loop: [16.2712, 113.8983],
             words: {
               cargo: 'love letters',
               gates: 'thorny roses',
@@ -1578,7 +1450,7 @@
             gifts: ['#0e7490', '#be185d', '#7c3aed', '#c2410c', '#fffbeb'],
             treat: { one: 'honey drop', many: 'honey drops', paint: paintHoneyDrop },
             meter: { name: 'Honey', paint: paintDipperMeter },
-            tune: TUNE_BEE,
+            loop: [5.5814, 106.0465],
             words: {
               cargo: 'pollen',
               gates: 'leafy branches and tall flowers',
@@ -1683,7 +1555,7 @@
             gifts: ['#0d9488', '#2563eb', '#be185d', '#7c3aed', '#fef3c7'],
             treat: { one: 'fuel can', many: 'fuel cans', paint: paintFuelCan },
             meter: { name: 'Hot Air', paint: paintBurnerMeter },
-            tune: TUNE_BALLOON,
+            loop: [0, 85.7143],
             words: {
               cargo: 'picnic baskets',
               gates: 'canyon arches and cacti',
@@ -1783,7 +1655,7 @@
             meter: { name: 'Warmth', paint: paintScarfMeter },
             sleigh: { top: '#2dd4bf', bottom: '#115e59', metal: '#fbbf24' },
             rider: { coat: '#ea580c', hat: 'bobble', hatColor: '#2563eb', trim: '#f8fafc', beard: false },
-            tune: TUNE_WINTER,
+            loop: [6.4, 96],
           },
           {
             id: 'witch',
@@ -1799,7 +1671,7 @@
             gifts: ['#22c55e', '#d946ef', '#f97316', '#0ea5e9', '#f5f0ff'],
             treat: { one: 'candy corn', many: 'candy corn', a: 'some', paint: paintCandyCorn },
             meter: { name: 'Magic', paint: paintBroomMeter },
-            tune: TUNE_WITCH,
+            loop: [6.3158, 94.7368],
             words: {
               cargo: 'candy',
               gates: 'hanging vines and crooked trees',
@@ -1901,7 +1773,7 @@
             gifts: ['#b3202f', '#e8891c', '#7c3a9e', '#3f8f3a', '#fff0c8'],
             treat: { one: 'cranberries', many: 'cranberries', a: 'some', paint: paintCranberries },
             meter: { name: 'Pluck', paint: paintFeatherMeter },
-            tune: TUNE_BARN,
+            loop: [7.2727, 109.0909],
             words: {
               cargo: 'pies',
               gates: 'bare branches and cornstalks',
@@ -2002,7 +1874,7 @@
             gifts: ['#0ea5e9', '#d946ef', '#f59e0b', '#22c55e', '#ffffff'],
             treat: { one: 'energy cell', many: 'energy cells', a: 'an', paint: paintEnergyCell },
             meter: { name: 'Power', paint: paintBatteryMeter },
-            tune: TUNE_STAR,
+            loop: [7.5, 82.5],
             words: {
               cargo: 'supply pods',
               gates: 'asteroids and crystal spires',
@@ -2127,22 +1999,6 @@
         };
         useTheme(chosenTheme() || themeFor(new Date()));
 
-        /** Look-ahead scheduler: queues notes ~0.3 s ahead of the audio clock. */
-        function scheduleMusic() {
-          if (!ac || ac.state !== 'running') return;
-          if (nextNoteAt < ac.currentTime) nextNoteAt = ac.currentTime + 0.05;
-          while (nextNoteAt < ac.currentTime + 0.3) {
-            const { melody, bass, beat = 4, tick = true, drums, lead = ['triangle', 0.09], low = ['sine', 0.12] } = theme.tune;
-            const i = noteIdx % melody.length;
-            tone(melody[i], nextNoteAt, 0.22, lead[0], lead[1], 0, musicBus);
-            if (i % beat === 0) tone(bass[i / beat], nextNoteAt, beat === 1 ? 0.2 : 0.5, low[0], low[1], 0, musicBus);
-            if (tick && i % 2 === 0) tone(6200, nextNoteAt, 0.04, 'square', 0.012, 0, musicBus); // sleigh-bell tick
-            if (drums) drum(drums[i % drums.length], nextNoteAt);
-            noteIdx++;
-            nextNoteAt += 0.19;
-          }
-        }
-
         const RALLY_NOTES = [1319, 1568, 1760, 2093, 2637]; // rising chime, one per bell
         const sfx = {
           bell: (i) => {
@@ -2209,8 +2065,9 @@
 
         /** Apply the saved Music and Sound effects settings to the audio and every toggle. */
         function applySound() {
-          if (sfxBus) sfxBus.gain.value = save.sfx ? 0.5 : 0;
+          if (sfxBus) sfxBus.gain.value = save.sfx ? 1 : 0;
           syncMusic();
+          loadTrack();
           for (const b of document.querySelectorAll('[data-snd]')) b.setAttribute('aria-pressed', String(save[b.dataset.snd]));
         }
 
@@ -3340,7 +3197,6 @@
           watch = { ghost, taps: new Set(ghost.taps), back };
           newRun('watch', ghost.seed, null, ghost.rules);
           state = 'play';
-          noteIdx = 0;
           syncMusic();
           for (const id of ['menu', 'themes', 'ghosts', 'over', 'watchEnd', 'ghostPill']) $(id).hidden = true;
           $('hud').hidden = false;
@@ -3476,6 +3332,7 @@
           useTheme(entry || themeFor(new Date()));
           showTheme();
           buildArt();
+          loadTrack();
           showMenu();
           $('btnThemes').focus();
         }
@@ -3589,7 +3446,6 @@
           if (state === 'ready') {
             wakeAudio();
             state = 'play';
-            noteIdx = 0; // each run opens at the start of the tune
             syncMusic();
             tapQueued = true;
           } else if (state === 'play') {
