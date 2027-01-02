@@ -333,6 +333,47 @@
       .bests .new b {
         color: var(--sd-gold);
       }
+      #themeList {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .themeBtn {
+        display: flex;
+        min-width: 0;
+        flex-direction: column;
+        padding: 0;
+        overflow: hidden;
+        border: 2px solid var(--sd-border);
+        border-radius: 14px;
+        background: var(--bg);
+        color: var(--text);
+        font: inherit;
+        font-size: 0.85rem;
+        font-weight: 700;
+        line-height: 1.2;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      .themeBtn canvas {
+        display: block;
+        width: 100%;
+      }
+      .themeBtn span {
+        width: 100%;
+        margin: auto;
+        padding: 7px 4px;
+      }
+      #btnThemeAuto[aria-pressed='true'],
+      .themeBtn[aria-pressed='true'] {
+        border-color: var(--sd-gold);
+        box-shadow: 0 0 0 1px var(--sd-gold);
+      }
+      .themeBtn:focus-visible {
+        outline: 3px solid var(--sd-ice);
+        outline-offset: 2px;
+      }
       .how {
         text-align: left;
         margin: 12px 0 0;
@@ -405,6 +446,7 @@
         }
       }
       #ghostsTitle,
+      #themesTitle,
       #watchTitle,
       #overTitle {
         font-size: 1.2rem;
@@ -524,6 +566,7 @@
             </button>
             <button class="btn btn-ghost" id="btnFree" type="button">Free Flight</button>
             <button class="btn btn-ghost" id="btnGhosts" type="button">Race a ghost</button>
+            <button class="btn btn-ghost" id="btnThemes" type="button">Theme <small id="themeName"></small></button>
             <div class="row">
               <button class="btn btn-ghost" type="button" data-snd="music" aria-pressed="true">
                 Music <small class="onMark">On</small><small class="offMark">Off</small>
@@ -552,6 +595,17 @@
               <li>Everyone gets the same Daily course. Race your own ghost or a top 10 player, or share a run with friends.</li>
             </ul>
             <button class="btn btn-ghost" id="btnBoard" type="button">Global top 10</button>
+          </div>
+        </div>
+
+        <!-- Theme picker -->
+        <div class="overlay" id="themes" hidden>
+          <div class="panel">
+            <h2 id="themesTitle">Choose a theme</h2>
+            <p class="muted">Only the look and sound change. Courses and scores stay the same.</p>
+            <button class="btn btn-ghost" id="btnThemeAuto" type="button">Today's theme <small id="themeToday"></small></button>
+            <div id="themeList"></div>
+            <button class="btn btn-ghost" id="btnThemesBack" type="button">Back</button>
           </div>
         </div>
 
@@ -1147,6 +1201,7 @@
          * range may cross the new year. The first match wins; the last entry has no dates and
          * covers every other day. A holiday that moves gives years instead: { year: [from, to] },
          * within one calendar year, and skip can leave one date in it to another theme.
+         *   name       what the theme picker calls it
          *   greeting   opens the menu's tagline
          *   fireworks  colours of the bursts behind the peaks, if any
          *   star       the guiding star shines over the valley
@@ -1281,6 +1336,7 @@
         const THEMES = [
           {
             id: 'newyear',
+            name: 'New Year',
             from: 1231,
             to: 106,
             greeting: 'Happy New Year! ',
@@ -1298,6 +1354,7 @@
           },
           {
             id: 'christmas',
+            name: 'Christmas',
             from: 1201,
             to: 1230,
             greeting: '',
@@ -1315,6 +1372,7 @@
           },
           {
             id: 'dragon',
+            name: 'Dragon Parade',
             // Lunar New Year's Eve to day 7. It moves each year, so add more years before 2037.
             years: {
               2027: [205, 212],
@@ -1414,6 +1472,7 @@
           },
           {
             id: 'cupid',
+            name: "Cupid's Arrow Run",
             from: 201,
             to: 214,
             greeting: "Cupid's Arrow Run! ",
@@ -1503,6 +1562,7 @@
           },
           {
             id: 'bee',
+            name: 'Bee Line',
             from: 320,
             to: 531,
             greeting: 'Bee Line! ',
@@ -1607,6 +1667,7 @@
           },
           {
             id: 'balloon',
+            name: 'Balloon Drift',
             from: 601,
             to: 831,
             greeting: 'Balloon Drift! ',
@@ -1704,6 +1765,7 @@
           },
           {
             id: 'winter',
+            name: 'Winter Sleigh',
             from: 107,
             to: 319,
             greeting: '',
@@ -1721,6 +1783,7 @@
           },
           {
             id: 'witch',
+            name: "Witch's Night Flight",
             from: 1015,
             to: 1031,
             greeting: "Witch's Night Flight! ",
@@ -1822,6 +1885,7 @@
           },
           {
             id: 'turkey',
+            name: 'Turkey Escape',
             from: 1115,
             to: 1130,
             greeting: 'Turkey Escape! ',
@@ -1924,6 +1988,7 @@
           },
           {
             id: 'star',
+            name: 'Star Courier',
             greeting: 'Star Courier! ',
             fireworks: null,
             star: false,
@@ -2037,12 +2102,26 @@
           });
         }
 
-        // Chosen once, as the page loads, so it never changes mid-run. ?theme=<id> plays one on any day.
-        const previewId = new URLSearchParams(window.location.search).get('theme');
-        const theme = { ...SNOWY, ...(THEMES.find((t) => t.id === previewId) || themeFor(new Date())) };
-        for (const part of ['words', 'crash', 'scene']) theme[part] = { ...SNOWY[part], ...theme[part] };
-        const { words, scene } = theme;
-        const meter = { name: 'Cheer', paint: paintBarMeter, ...theme.meter };
+        // The theme in use. It changes only from the menu, never mid-run (see pickTheme).
+        let theme;
+        let words;
+        let scene;
+        let meter;
+
+        /** Put a theme in use. The art and the page's wording follow in buildArt and showTheme. */
+        function useTheme(entry) {
+          theme = { ...SNOWY, ...entry };
+          for (const part of ['words', 'crash', 'scene']) theme[part] = { ...SNOWY[part], ...theme[part] };
+          ({ words, scene } = theme);
+          meter = { name: 'Cheer', paint: paintBarMeter, ...theme.meter };
+        }
+
+        /** The theme that ?theme=<id> asks for, if any. It plays on any day. */
+        const chosenTheme = () => {
+          const id = new URLSearchParams(window.location.search).get('theme');
+          return THEMES.find((t) => t.id === id);
+        };
+        useTheme(chosenTheme() || themeFor(new Date()));
 
         /** Look-ahead scheduler: queues notes ~0.3 s ahead of the audio clock. */
         function scheduleMusic() {
@@ -3256,7 +3335,7 @@
           state = 'play';
           noteIdx = 0;
           syncMusic();
-          for (const id of ['menu', 'ghosts', 'over', 'watchEnd', 'ghostPill']) $(id).hidden = true;
+          for (const id of ['menu', 'themes', 'ghosts', 'over', 'watchEnd', 'ghostPill']) $(id).hidden = true;
           $('hud').hidden = false;
           $('watchBar').hidden = false;
           $('watchPill').textContent = `Watching ${ghost.name}`;
@@ -3311,6 +3390,7 @@
           syncMusic();
           $('over').hidden = true;
           $('ghosts').hidden = true;
+          $('themes').hidden = true;
           $('hud').hidden = true;
           $('menu').hidden = false;
           renderBests($('menuBests'));
@@ -3318,6 +3398,79 @@
           const br = $('btnRace');
           br.hidden = !raceData;
           if (raceData) br.textContent = `Race your friend \u2014 beat ${raceData.score.toLocaleString()}`;
+        }
+
+        /** Put the theme's wording and colours on the page around the game. */
+        function showTheme() {
+          $('greeting').textContent = theme.greeting;
+          for (const el of document.querySelectorAll('[data-word]')) el.textContent = words[el.dataset.word];
+          $('wrap').style.background = scene.edge;
+          $('treatName').textContent = theme.treat.many;
+          $('meterName').textContent = meter.name;
+          $('themeName').textContent = theme.name;
+        }
+
+        /** Open the theme picker: a tile for each theme, with the current choice marked. */
+        function showThemes() {
+          const chosen = chosenTheme();
+          $('themeToday').textContent = `(${themeFor(new Date()).name})`;
+          $('btnThemeAuto').setAttribute('aria-pressed', !chosen);
+          const inUse = theme;
+          const tiles = THEMES.map((entry) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'themeBtn';
+            b.setAttribute('aria-pressed', entry === chosen);
+            const name = document.createElement('span');
+            name.textContent = entry.name;
+            useTheme(entry);
+            b.append(paintTile(), name);
+            b.addEventListener('click', () => pickTheme(entry));
+            return b;
+          });
+          useTheme(inUse);
+          draw(); // covers the pictures left on the game's canvas (see paintTile)
+          $('themeList').replaceChildren(...tiles);
+          $('menu').hidden = true;
+          $('themes').hidden = false;
+          const current = $('themes').querySelector('[aria-pressed="true"]');
+          current.focus();
+          current.scrollIntoView({ block: 'nearest' });
+        }
+
+        /**
+         * A small picture of the theme in use: its flyer and one of its team in its sky. They are
+         * painted on the game's canvas, where their painters draw, then copied.
+         */
+        function paintTile() {
+          const tile = document.createElement('canvas');
+          tile.width = 300;
+          tile.height = 126;
+          ctx.save();
+          ctx.setTransform(2, 0, 0, 2, 0, 0);
+          const sky = ctx.createLinearGradient(0, 0, 0, 63);
+          scene.sky.forEach((color, i) => sky.addColorStop([0, 0.55, 1][i], color));
+          ctx.fillStyle = sky;
+          ctx.fillRect(0, 0, 150, 63);
+          theme.mate(50, 38, 0, 1, 0);
+          drawFlyer(94, 36, 0, 1, false);
+          ctx.restore();
+          tile.getContext('2d').drawImage(canvas, 0, 0, 300, 126, 0, 0, 300, 126);
+          return tile;
+        }
+
+        /** Switch to a theme, or back to the calendar's if none is given, and return to the menu. */
+        function pickTheme(entry) {
+          // Kept in the address, so a reload or a bookmark opens the same theme
+          const url = new URL(window.location.href);
+          if (entry) url.searchParams.set('theme', entry.id);
+          else url.searchParams.delete('theme');
+          window.history.replaceState(window.history.state, '', url);
+          useTheme(entry || themeFor(new Date()));
+          showTheme();
+          buildArt();
+          showMenu();
+          $('btnThemes').focus();
         }
 
         /** Open the ghost picker from the menu or the game-over panel; Back returns there. */
@@ -13171,6 +13324,12 @@
         $('btnRace').addEventListener('click', () => startRace(raceData));
         $('btnGhosts').addEventListener('click', showGhosts);
         $('btnOverGhosts').addEventListener('click', showGhosts);
+        $('btnThemes').addEventListener('click', showThemes);
+        $('btnThemeAuto').addEventListener('click', () => pickTheme(null));
+        $('btnThemesBack').addEventListener('click', () => {
+          showMenu();
+          $('btnThemes').focus();
+        });
         $('btnGhostsBack').addEventListener('click', () => {
           if (state === 'dead') {
             $('ghosts').hidden = true;
@@ -13196,8 +13355,8 @@
         });
 
         $('btnShare').addEventListener('click', () => {
-          // The link carries this run's seed and taps, so the friend races its ghost.
-          const url = `${window.location.origin}${window.location.pathname}#race=${encodeRun(run)}`;
+          // The link carries this run's seed and taps, so the friend races its ghost, in the same theme.
+          const url = `${window.location.origin}${window.location.pathname}?theme=${theme.id}#race=${encodeRun(run)}`;
           if (window.voaShare) {
             window.voaShare({
               text: `I scored ${run.score.toLocaleString()} in ${APP_NAME}! Can you beat it? Race my ghost:`,
@@ -13227,11 +13386,7 @@
         window.addEventListener('resize', resize);
 
         /* ---------------- Init ---------------- */
-        $('greeting').textContent = theme.greeting;
-        for (const el of document.querySelectorAll('[data-word]')) el.textContent = words[el.dataset.word];
-        $('wrap').style.background = scene.edge;
-        $('treatName').textContent = theme.treat.many;
-        $('meterName').textContent = meter.name;
+        showTheme();
         applySound();
         resize();
         newRun('daily', dailySeed(), null); // backdrop behind the menu
